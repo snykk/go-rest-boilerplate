@@ -23,21 +23,32 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+## [v0.4.1] - 2026-11-28
+
+The fifth release teaches the release tooling the example lines that grow beside master: a pull request from
+`release/<line>/vX.Y.Z` merged into `examples/<line>` is tagged `<line>/vX.Y.Z` and published from that
+line's own changelog, CI runs on those lines, and RELEASING.md describes how they are released and kept in
+step with master. AGENTS.md also says which problem code a new module gives a refused value.
+
 ### Added
 
 - **Releases of example lines**: a pull request from `release/<line>/vX.Y.Z` merged into `examples/<line>` is
   tagged `<line>/vX.Y.Z` and published from `CHANGELOG.<line>.md`, never as the latest release, and CI runs on
   the example lines ([RELEASING.md](RELEASING.md#example-lines)).
+  ([e9dae49](https://github.com/snykk/go-rest-boilerplate/commit/e9dae4916b96ba48999b15e31851e05640828e1f),
+  [d946274](https://github.com/snykk/go-rest-boilerplate/commit/d9462745d5f9fa6c073ede4d309855dd0658e99a))
 
 ### Changed
 
 - **Tooling changes are patch releases**: the versioning guide counts a change to CI or the release workflow as
   a patch.
+  ([d946274](https://github.com/snykk/go-rest-boilerplate/commit/d9462745d5f9fa6c073ede4d309855dd0658e99a))
 
 ### Fixed
 
 - **The problem code of a refused value is documented**: AGENTS.md says a new module answers a value its domain
   refuses with 422 `validation_failed` naming the field, while `article` keeps its codes per field.
+  ([cdbd32a](https://github.com/snykk/go-rest-boilerplate/commit/cdbd32af7c5eae60243560f71ee6a6376720faac))
 
 ## [v0.4.0] - 2026-11-28
 
@@ -215,6 +226,7 @@ docker-compose, and unit tests on testify mocks, on Go 1.19.
 Its known issues are listed in its
 [GitHub Release](https://github.com/snykk/go-rest-boilerplate/releases/tag/v0.1.0).
 
+[v0.4.1]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.0...v0.4.1
 [v0.4.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.1.0...v0.2.0
