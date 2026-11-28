@@ -1,12 +1,12 @@
 name: CI
 
-# Changes reach master through release branches and pull requests (RELEASING.md), so CI runs on both before
-# anything is merged.
+# Changes reach master and the example lines (examples/<line>) through release branches and pull requests
+# (RELEASING.md), so CI runs on both before anything is merged.
 on:
   push:
-    branches: [master, "release/**"]
+    branches: [master, "release/**", "examples/**"]
   pull_request:
-    branches: [master]
+    branches: [master, "examples/**"]
 
 permissions:
   contents: read
