@@ -6,8 +6,9 @@ Changed, Removed and Fixed, in that order. Versions follow [Semantic Versioning]
 `v` prefix.
 
 Each version is an annotated git tag on `master`. Merging a release's pull request tags its merge commit, and
-the release workflow publishes the version's section below as the GitHub Release notes;
-[RELEASING.md](RELEASING.md) describes the flow.
+the release workflow publishes the version's section below as the GitHub Release notes. An example line
+records its releases in `CHANGELOG.<line>.md`, tagged `<line>/vX.Y.Z`; [RELEASING.md](RELEASING.md) describes
+the flow.
 
 ## Versioning guide
 
@@ -15,11 +16,23 @@ Before v1.0.0:
 
 - **MINOR** (`v0.4.0`): new capabilities, and any change to the layout or the rules that a project built on
   the boilerplate follows.
-- **PATCH** (`v0.3.1`): fixes only, in the code, the tests or the documents.
+- **PATCH** (`v0.3.1`): fixes only, in the code, the tests or the documents, and changes to the
+  repository's tooling, such as CI or the release workflow.
 
 ## Unreleased
 
 Changes on `master` that are not in a release yet.
+
+### Added
+
+- **Releases of example lines**: a pull request from `release/<line>/vX.Y.Z` merged into `examples/<line>` is
+  tagged `<line>/vX.Y.Z` and published from `CHANGELOG.<line>.md`, never as the latest release, and CI runs on
+  the example lines ([RELEASING.md](RELEASING.md#example-lines)).
+
+### Changed
+
+- **Tooling changes are patch releases**: the versioning guide counts a change to CI or the release workflow as
+  a patch.
 
 ## [v0.4.0] - 2026-11-28
 
