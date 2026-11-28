@@ -14,12 +14,15 @@ there is no version file. Binaries get it at build time (`VERSION` in `deploymen
   the boilerplate follows;
 - a patch version (`v0.3.1`) only fixes.
 
+A change to the repository's tooling, such as CI or the release workflow, is a patch.
+
 ## Branches
 
 - A change is made on a topic branch named after its commit type and what it does, such as
   `feat/platform-mailer`, `fix/client-ip-behind-proxies` or `docs/releasing`. Types: `feat`, `fix`,
   `refactor`, `test`, `docs`, `chore`, `ci`.
-- A topic branch starts from `origin/master`. Never start a branch at another branch's tip.
+- A topic branch starts from `origin/master`, or from `origin/examples/<line>` when it targets an example line
+  (see Example lines). Never start a branch at another branch's tip.
 - A branch that needs another branch that is not released yet takes it with a merge commit,
   `git merge --no-ff <dependency>` ("Merge branch 'feat/x' into feat/y"). Merge only direct dependencies.
 - Commit messages follow AGENTS.md: `<type>(<scope>): <title>` and a body of one paragraph.
@@ -115,8 +118,94 @@ a release's notes with its changelog section on `master`, run the workflow by ha
 gh workflow run release.yml -f tag=vX.Y.Z
 ```
 
+A run by hand reads the changelog of the branch it starts from (a line's tag is published by hand from its
+own branch: see Example lines).
+
+## Example lines
+
+An example line is a long-lived branch, `examples/<line>`, that shows the boilerplate built into a service. A
+line is named in lower-case letters, digits and hyphens. It starts from a release tag on `master`, and it
+receives only release merges: the pull request of a release branch, and nothing pushed to it directly. Its
+releases are tagged `<line>/vX.Y.Z` and recorded in `CHANGELOG.<line>.md`, beside `CHANGELOG.md`, which stays
+the record of `master`.
+
+A line's minor version follows the `master` minor it is built on, and its patch counts its own releases. For a
+line called `example` that starts from `v0.4.1`:
+
+- `example/v0.4.0` is its first release, built on `v0.4.1`;
+- a fix that only the example needs is `example/v0.4.1`;
+- a sync with a later `master` release, `v0.5.0`, is `example/v0.5.0`.
+
+Creating a line is the owner's decision, made once, from a release tag of `master`:
+
+```sh
+git push origin 'vX.Y.Z^{commit}:refs/heads/examples/<line>'
+```
+
+The `^{commit}` is needed because a branch cannot point at an annotated tag, and the plain form is refused.
+From then on the repository's ruleset protects the line.
+
+A line's release goes the way of a release on `master`, with these substitutions:
+
+1. A line's topic branches start from `origin/examples/<line>`, not `master`. Create
+   `release/<line>/vX.Y.Z` from `origin/examples/<line>`, and merge the finished topic branches into it with
+   `--no-ff`:
+
+   ```sh
+   git fetch origin
+   git switch -c release/example/v0.4.1 origin/examples/example
+   ```
+
+2. Close it as step 2 does, with `CHANGELOG.<line>.md` instead of `CHANGELOG.md`: the entries are under
+   `## Unreleased` of that file, and the section `## [<line>/vX.Y.Z] - YYYY-MM-DD` takes them. Its link at
+   the end of the file compares with the line's previous tag, or, for the first release of a line, with the
+   `vX.Y.Z` it is built on (`[example/v0.4.0]: .../compare/v0.4.1...example/v0.4.0`). In the README,
+   update the list of the line's releases in the example's own section, not the Versions table, which lists
+   the releases of `master`.
+3. Check the release branch as step 3 does. `bash .github/scripts/release.sh tag release/example/v0.4.1
+   examples/example` prints the tag the merge will make, `example/v0.4.1`, and `tag-message` and `notes` take
+   a line's tag the same way they take `vX.Y.Z`:
+
+   ```sh
+   bash .github/scripts/release.sh tag-message example/v0.4.1 "<title>"
+   bash .github/scripts/release.sh notes example/v0.4.1
+   ```
+
+4. Push, wait for CI as step 4 does (CI runs on `examples/**` as well as on `master`), and open the pull
+   request into `examples/<line>`:
+
+   ```sh
+   gh pr create --base examples/example --head release/example/v0.4.1 \
+     --title "go-rest-boilerplate <what it brings> example release" --body-file pr.md
+   ```
+
+5. The owner merges it with **Create a merge commit**. The `release` workflow puts the annotated tag
+   `<line>/vX.Y.Z` on the merge commit and publishes the GitHub Release from `CHANGELOG.<line>.md`. A line's
+   release is never marked as the latest release: that stays the newest `vX.Y.Z` of `master`. Its notes link
+   to the changes since the previous tag of the same line, or, for the first release of a line, since the
+   `vX.Y.Z` tag it is built on.
+
+   If the workflow fails, or to publish a tag made before it existed, run it by hand. A run by hand reads the
+   changelog of the branch it starts from, so a line's tag is published from `examples/<line>`, which holds
+   `CHANGELOG.<line>.md`, and never from `master`, where that file does not exist:
+
+   ```sh
+   gh workflow run release.yml --ref examples/<line> -f tag=<line>/vX.Y.Z
+   ```
+
+A sync takes a release of `master` into the line: merge its tag into a release branch of the line, never
+rebase the line, so that the line's history and its tags stay as they were published:
+
+```sh
+git switch -c release/example/v0.5.0 origin/examples/example
+git merge --no-ff -m "Merge tag 'v0.5.0' into release/example/v0.5.0" v0.5.0
+```
+
+The release branch is then closed and merged like any other release of the line.
+
 ## Repository settings
 
 - Pull requests: merge commits are the way to merge a release; the default merge commit title is the pull
   request's title (GitHub appends ` (#N)`), with an empty message.
 - `master`: protect it, requiring a pull request and green CI.
+- The repository's ruleset protects `master` and `examples/**` alike against deletion and force-pushes.
