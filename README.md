@@ -210,6 +210,15 @@ records.
 | 7 | `feat(seed): add seed data that runs twice` | `cmd/seed`: development data through the application's own handler |
 | 8 | `docs: describe the standard example and run CI on example branches` | this section, and the compose smoke test that CI runs on the line |
 
+### Releases of this example
+
+| Release | Built on | What it brings |
+|---|---|---|
+| [`standard-blog/v0.4.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0) | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | The `identity` module with JWT sign-in and roles, the `comment` module, and seed data |
+
+Each release is a tag `standard-blog/vX.Y.Z` on `examples/standard-blog`, built on a release of `master`;
+[CHANGELOG.standard-blog.md](CHANGELOG.standard-blog.md) records what each one changed.
+
 ## Configuration
 
 Variables come from the environment and, when present, from `./.env`; the environment wins. An empty value
