@@ -1,9 +1,12 @@
-# Publishes the releases of go-rest-boilerplate. Merging a pull request from release/vX.Y.Z into master
-# releases that version: this workflow puts the annotated tag vX.Y.Z on the merge commit, then publishes the
-# GitHub Release, titled with the tag, such as "v0.3.0", whose notes are the version's section of
-# CHANGELOG.md. A version tag pushed by hand is published the same way, and the workflow can run by hand
-# (workflow_dispatch) for an existing tag, to publish it or to replace its notes with the changelog on
-# master. RELEASING.md describes the whole process.
+# Publishes the releases of go-rest-boilerplate, of two kinds. Merging a pull request from release/vX.Y.Z into
+# master releases that version; merging one from release/<line>/vX.Y.Z into examples/<line> releases that
+# example line's version, tagged <line>/vX.Y.Z. Either way this workflow puts the annotated tag on the merge
+# commit, then publishes the GitHub Release, titled with the tag, such as "v0.3.0" or "<line>/v0.4.1", whose
+# notes are the tag's section of CHANGELOG.md or of CHANGELOG.<line>.md. release.sh tag pairs the release
+# branch with its base and refuses any other pairing. A tag of either kind pushed by hand is published the
+# same way, and the workflow can run by hand (workflow_dispatch) for an existing tag, to publish it or to
+# replace its notes with the changelog on the branch the run starts from. Only a version is ever the latest
+# release of the repository; a line's release never is. RELEASING.md describes the whole process.
 #
 # A tag that this workflow pushes starts no other workflow, as GitHub does for every push made with
 # GITHUB_TOKEN, so the same run publishes its release.
@@ -13,13 +16,13 @@ name: release
 on:
   pull_request:
     types: [closed]
-    branches: [master]
+    branches: [master, "examples/**"]
   push:
-    tags: ["v*.*.*"]
+    tags: ["v*.*.*", "*/v*.*.*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to publish, such as v0.3.0"
+        description: "Existing tag to publish, such as v0.3.0 or <line>/v0.4.1"
         required: true
 
 permissions:
@@ -32,11 +35,12 @@ defaults:
 jobs:
   release:
     name: Tag and publish the release
-    # A closed pull request counts only when it was merged from a release branch of this repository.
+    # A closed pull request counts only when it was merged from a release branch of this repository; which
+    # base it was merged into is checked by release.sh tag.
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.merged &&
-      startsWith(github.event.pull_request.head.ref, 'release/v') &&
+      startsWith(github.event.pull_request.head.ref, 'release/') &&
       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -52,17 +56,18 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref }}
           TITLE: ${{ github.event.pull_request.title }}
           MERGE_COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
-          tag="${BRANCH#release/}"
-          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::$BRANCH does not name a version such as release/v0.3.0"
+          # On failure release.sh prints its reason, which becomes the error.
+          if ! tag="$(bash .github/scripts/release.sh tag "$BRANCH" "$BASE" 2>&1)"; then
+            echo "::error::$tag"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [ "$(git rev-list --parents -n 1 "$MERGE_COMMIT" | wc -w)" -lt 3 ]; then
-            echo "::warning::$BRANCH was not merged with a merge commit, so master lost its topic merges"
+            echo "::warning::$BRANCH was not merged with a merge commit, so $BASE lost its topic merges"
           fi
           # A run that is started again finds its tag in place.
           existing="$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
@@ -99,15 +104,15 @@ jobs:
           echo "----- notes -----"
           cat release-notes.md
 
-      # The repository's latest release is its newest version, whichever tag was published last. A run for a
-      # tag already published replaces its notes.
+      # The repository's latest release is its newest version, whichever tag was published last; the release
+      # of an example line is never the latest. A run for a tag already published replaces its notes.
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           latest=false
-          if [ "$TAG" = "$(git tag -l 'v*.*.*' --sort=-v:refname | head -n 1)" ]; then
+          if [ "$TAG" = "$(git tag -l 'v*.*.*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)" ]; then
             latest=true
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
