@@ -112,6 +112,10 @@ The steps in detail are in [internal/modules/README.md](internal/modules/README.
 - Problem codes are stable, lower snake case words: `not_found`, `method_not_allowed`, `slug_taken`,
   `validation_failed`, `malformed_json`, `body_too_large`, `invalid_query`, `unauthenticated`, `forbidden`,
   `invalid_level`, `internal`. A module maps its domain errors to codes in its `transport/rest/errors.go`.
+- In a new module, a submitted value that a domain rule refuses is answered with 422 `validation_failed`,
+  naming the field in `errors`, as a request that fails its struct checks already is. `article` keeps
+  `invalid_slug`, `invalid_title`, `invalid_body` and `body_too_long` for compatibility. Conflicts such as
+  `slug_taken` and `slug_locked` keep codes of their own in every module.
 - An error with no mapping answers 500 `internal`; its cause is logged and never returned.
 - Routes that need a caller sit on a group with `auth.Authenticate`, and `auth.Require` for a role, created in
   `internal/app/routes.go`. A handler reads the caller with `auth.PrincipalFrom` and passes what the use case

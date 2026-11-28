@@ -34,6 +34,11 @@ Changes on `master` that are not in a release yet.
 - **Tooling changes are patch releases**: the versioning guide counts a change to CI or the release workflow as
   a patch.
 
+### Fixed
+
+- **The problem code of a refused value is documented**: AGENTS.md says a new module answers a value its domain
+  refuses with 422 `validation_failed` naming the field, while `article` keeps its codes per field.
+
 ## [v0.4.0] - 2026-11-28
 
 The fourth release adds the platform packages a service needs to sign users in and to email them: HS256 access
