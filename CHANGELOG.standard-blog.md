@@ -14,27 +14,45 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+## [standard-blog/v0.4.0] - 2026-11-28
+
+The first release of the standard example grows the core into a blog with users: an identity module with JWT
+sign-in, email verification, rotating refresh tokens, password resets and roles; a comment module that reaches
+articles and authors only through their module APIs and removes a deleted article's comments on an in-process
+event; development seed data; and a compose stack with Mailpit, all on master v0.4.1.
+
 ### Added
 
 - **The identity module**: users register with an email and a password, verify the email with a mailed code,
   and sign in for short-lived JWT access tokens and refresh tokens that rotate at each use; a refresh token
   used again after its grace revokes its whole sign-in. A forgotten password is reset with a mailed token, a
-  signed-in user changes it by giving the current one, and both revoke every session. Every user has the role
-  `reader`, and article changes and drafts need the role `editor`; failed sign-ins in a row lock the account
-  for a while; and the mail goes out through the platform's mail queue, to Mailpit in the compose stack for
-  local development.
+  signed-in user changes it by giving the current one, and both revoke every session. Everyone who registers
+  is a `reader`, and article changes and drafts need the role `editor`; failed sign-ins in a row lock the
+  account for a while; and the mail goes out through the platform's mail queue, to Mailpit in the compose
+  stack for local development.
+  ([0e82707](https://github.com/snykk/go-rest-boilerplate/commit/0e827075031ffde28f3d1587aaa05c3652ebe505),
+  [d983c19](https://github.com/snykk/go-rest-boilerplate/commit/d983c19ce123b4b90405aaf9fe8438528b1c92f0),
+  [60abb12](https://github.com/snykk/go-rest-boilerplate/commit/60abb121f6a1ec4864a2f73c61c9d28e943e5eb4),
+  [e9e5194](https://github.com/snykk/go-rest-boilerplate/commit/e9e5194ce28c0e8fbce61af2e07336e5433e990f))
 - **The comment module**: a signed-in user comments on a published article, anyone lists an article's comments
   newest first, all of them or one author's, and the comment's author or an editor deletes it. The module asks
   whether an article is published and for the author's display name only through the article and identity
   modules' APIs and keeps that name with the comment; when the article module announces `ArticleDeleted`, the
   article's comments are removed with it.
+  ([31585f3](https://github.com/snykk/go-rest-boilerplate/commit/31585f3fe3ae468b2ab10db26ac8248e2e92a3c9),
+  [d8ea324](https://github.com/snykk/go-rest-boilerplate/commit/d8ea3245d0e51eda238efa5fe74369404d3d8732))
 - **Seed data**: `make seed`, or the compose stack's `seed` profile, fills a development database with two
   verified accounts, an editor and a reader, two published articles and a draft, and two comments by the
   reader, created through the API with its rules. It skips what already exists, so it is safe to run twice,
   and finishes what an interrupted run left; it refuses `APP_ENV=production`, and the production image does
   not contain it.
+  ([34aa80e](https://github.com/snykk/go-rest-boilerplate/commit/34aa80ed8be35b0bc4162b7abe7470980f4c04ab))
 - **The example's documentation and a smoke test**: the README's example section says what the line adds to
   `master`, how to run it with its seed data, which flows to try with curl, which commits to read in order,
-  and how an operator grants the editor role in production; the OpenAPI document and the article card show
-  that article changes and drafts need an editor's access token. CI builds the seed image too, and a smoke
-  test starts the compose stack, seeds it, signs in, comments, and finds a verification email in Mailpit.
+  and the API section shows how an operator grants the editor role in production; the OpenAPI document and
+  the article card show that article changes and drafts need an editor's access token. CI builds the seed
+  image too, and a smoke test starts the compose stack, seeds it, signs in, comments, and finds a
+  verification email in Mailpit.
+  ([a86e909](https://github.com/snykk/go-rest-boilerplate/commit/a86e9090ff8802613880ee4b61c6f58499d3c672))
+
+[standard-blog/v0.4.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...standard-blog/v0.4.0
