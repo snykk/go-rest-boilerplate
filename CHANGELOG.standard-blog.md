@@ -28,3 +28,8 @@ Changes on `examples/standard-blog` that are not in a release yet.
   whether an article is published and for the author's display name only through the article and identity
   modules' APIs and keeps that name with the comment; when the article module announces `ArticleDeleted`, the
   article's comments are removed with it.
+- **Seed data**: `make seed`, or the compose stack's `seed` profile, fills a development database with two
+  verified accounts, an editor and a reader, two published articles and a draft, and two comments by the
+  reader, created through the API with its rules. It skips what already exists, so it is safe to run twice,
+  and finishes what an interrupted run left; it refuses `APP_ENV=production`, and the production image does
+  not contain it.

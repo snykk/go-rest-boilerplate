@@ -20,13 +20,7 @@ type modules struct {
 // cannot be built.
 func newModules(config Config, deps Deps) (modules, error) {
 	bus := events.NewBus(deps.Log, deps.Telemetry.TracerProvider)
-	users, err := identity.New(identity.Deps{
-		Pool:    deps.Pool,
-		Log:     deps.Log,
-		Mail:    deps.Mail,
-		Service: config.Platform.Service,
-		Config:  config.Identity,
-	})
+	users, err := NewIdentity(config, deps)
 	if err != nil {
 		return modules{}, err
 	}
@@ -51,4 +45,17 @@ func newModules(config Config, deps Deps) (modules, error) {
 		identity: users,
 		comment:  comments,
 	}, nil
+}
+
+// NewIdentity builds the identity module as NewHandler builds the one it serves: on deps' pool, logger and mail
+// queue, with config's service name and identity settings. It returns the error of identity.New, such as for
+// JWT settings or a bcrypt cost the module refuses.
+func NewIdentity(config Config, deps Deps) (*identity.Module, error) {
+	return identity.New(identity.Deps{
+		Pool:    deps.Pool,
+		Log:     deps.Log,
+		Mail:    deps.Mail,
+		Service: config.Platform.Service,
+		Config:  config.Identity,
+	})
 }
