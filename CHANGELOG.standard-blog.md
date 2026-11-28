@@ -33,3 +33,8 @@ Changes on `examples/standard-blog` that are not in a release yet.
   reader, created through the API with its rules. It skips what already exists, so it is safe to run twice,
   and finishes what an interrupted run left; it refuses `APP_ENV=production`, and the production image does
   not contain it.
+- **The example's documentation and a smoke test**: the README's example section says what the line adds to
+  `master`, how to run it with its seed data, which flows to try with curl, which commits to read in order,
+  and how an operator grants the editor role in production; the OpenAPI document and the article card show
+  that article changes and drafts need an editor's access token. CI builds the seed image too, and a smoke
+  test starts the compose stack, seeds it, signs in, comments, and finds a verification email in Mailpit.
