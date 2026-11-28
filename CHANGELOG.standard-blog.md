@@ -23,3 +23,8 @@ Changes on `examples/standard-blog` that are not in a release yet.
   `reader`, and article changes and drafts need the role `editor`; failed sign-ins in a row lock the account
   for a while; and the mail goes out through the platform's mail queue, to Mailpit in the compose stack for
   local development.
+- **The comment module**: a signed-in user comments on a published article, anyone lists an article's comments
+  newest first, all of them or one author's, and the comment's author or an editor deletes it. The module asks
+  whether an article is published and for the author's display name only through the article and identity
+  modules' APIs and keeps that name with the comment; when the article module announces `ArticleDeleted`, the
+  article's comments are removed with it.
