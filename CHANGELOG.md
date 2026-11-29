@@ -23,6 +23,12 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Added
+
+- **A weekly merge check of the example lines**: a scheduled workflow fails when an example line would
+  conflict with `master` and warns when one lags behind `master`'s newest version, so either is known before
+  a sync is tried.
+
 ## [v0.4.1] - 2026-11-28
 
 The fifth release teaches the release tooling the example lines that grow beside master: a pull request from
