@@ -41,11 +41,15 @@ type Article struct {
 
 // Stored is the state of an article as a store keeps it, for Restore.
 type Stored struct {
-	ID, Slug, Title, Body string
-	Status                Status
+	ID     string
+	Slug   string
+	Title  string
+	Body   string
+	Status Status
 	// PublishedAt is nil for a draft.
-	PublishedAt          *time.Time
-	CreatedAt, UpdatedAt time.Time
+	PublishedAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // New returns a draft created at now, with its title trimmed. It returns ErrInvalidSlug, ErrInvalidTitle,
