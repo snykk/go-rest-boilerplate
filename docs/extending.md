@@ -16,6 +16,7 @@ marked *in core* are built and tested; the others are patterns to follow when a 
 | [Queries with a shape of their own](#queries-and-read-models) | a query port and a read model | pattern |
 | [Caching](#caching) | a decorator over a port | pattern |
 | [Calling an external API](#external-apis) | `<module>/gateway/<provider>/` | pattern |
+| [Logs of a request](#logs-of-a-request) | `httpserver.AccessLog`; `httpserver.AddLogAttrs` on the request's path; `errstack` in gateways | in core |
 | [Tracing](#tracing-with-opentelemetry) | `internal/platform/telemetry`; spans around use cases and outgoing calls | in core |
 | [Metrics](#metrics) | `internal/platform/telemetry`; business metrics in a decorator | in core |
 | [Rate limits and idempotency keys](#rate-limits-and-idempotency-keys) | middleware on a route group | pattern |
@@ -321,6 +322,9 @@ func (o observed) Publish(ctx context.Context, id string) (usecase.ArticleView, 
 
 - `New` passes the decorator to every transport in place of the service.
 - A decorator changes no behaviour: it returns exactly what the use case returns.
+- The access record exists only for HTTP requests, and `httpserver.AddLogAttrs` does nothing outside one. A
+  job or a consumer writes its own records, such as one per run or per message with its outcome and its
+  error, from the component or from a decorator.
 - A module with many use cases can move to one handler type per use case, wrapped by generic decorators, as the
   Wild Workouts example does. The core keeps one use case type per aggregate until a module needs more.
 
@@ -365,6 +369,39 @@ lookup by primary key in well under a millisecond.
   errors.
 - The base URL and the credentials are module settings.
 - Tests: the use case against a mock of the port, the gateway against an `httptest.Server`.
+
+## Logs of a request
+
+*In core.* `httpserver.AccessLog` writes one record, `http request`, after each request: its route, path,
+status and duration, its query and body redacted by key, the problem's `code`, the caller's `user_id` and,
+for an unexpected error, `error` and `error_stack`. The README's [Observability](../README.md#observability)
+section lists every attribute, the levels and the redaction rules. A request is found by its `request_id`,
+and its record tells who sent it, with what data, and where it failed.
+
+What a module adds:
+
+- **An attribute of its own**, such as the order a request works on. A handler, a middleware or a gateway
+  adds it to the request's record:
+
+  ```go
+  httpserver.AddLogAttrs(ctx, slog.String("order_id", order.ID))
+  ```
+
+  A later attribute with the same key replaces an earlier one, and one with a key the access record writes
+  itself, such as `status`, or the logger adds, such as `request_id` or the `service`, `version` and `env`
+  every record carries, is dropped. A use case imports no platform package, so the handler adds what the use
+  case returns, such as the ID of what it created.
+- **A step's data**, when the steps of a use case are worth following: the use case takes a `*slog.Logger`
+  in its deps and logs the step at `DEBUG` through the `…Context` methods, such as
+  `u.log.DebugContext(ctx, "stock reserved", slog.Int("quantity", quantity))`. The record carries the
+  request's `request_id`, and `LOG_LEVEL=debug` or `PUT /admin/log-level` shows it while an incident lasts.
+- **The origin of an error.** A gateway wraps the infrastructure errors it meets, such as a failed query,
+  with `errstack.Wrap(err, "<operation>")`, as `article`'s Postgres gateway does in `translate`. The message
+  names the operation, never a value: `error` is written as it is, never redacted. The first wrap records the
+  stack, and the transport's `errors.go` hands an error it cannot map to `httpserver.RecordError`, which
+  writes `error` and `error_stack` into the request's record, from the gateway up through the use case and
+  the handler, without the frames of the HTTP middleware (`httpserver`, `auth`). A domain error, such as
+  `domain.ErrNotFound`, stays a plain sentinel: it answers 4xx and needs no stack.
 
 ## Tracing with OpenTelemetry
 

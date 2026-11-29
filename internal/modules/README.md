@@ -118,7 +118,9 @@ Dependencies point inwards, and `internal/archtest` checks them.
    use case returns an output model built from the entity, never the entity.
 3. Write the gateway on a `database.Querier` and its integration tests with
    `testenv.Postgres(t, migrations.FS)`. Translate driver errors (unique violations, malformed IDs, no rows)
-   into domain errors.
+   into domain errors, and wrap any other infrastructure error with `errstack.Wrap(err, "<operation>")`, so
+   the request's record shows where it failed. The message names the operation, never a value: the record
+   writes `error` as it is, never redacted.
 4. Create the table: `make migrate-create name=<name>_<action>`, then fill in `-- +goose Up` and
    `-- +goose Down`.
 5. Write the transport: the `UseCases` interface, one file per endpoint with its swag annotations and

@@ -21,7 +21,8 @@ In scope are bugs in this repository that let a request or a configuration:
 - read or change data it should not, or act as another caller, such as getting past `auth.Authenticate` or
   `auth.Require`;
 - reach the operator endpoints under `/admin` without `ADMIN_TOKEN`;
-- carry a secret or a submitted value into a response, a problem document or a log record;
+- carry a secret into a response, a problem document or a log record, or a submitted value into a response or
+  a problem document;
 - forge the client IP or another value the server trusts;
 - crash the process, or exhaust its memory or connections beyond the configured limits.
 
