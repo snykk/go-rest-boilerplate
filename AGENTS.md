@@ -120,7 +120,9 @@ The steps in detail are in [internal/modules/README.md](internal/modules/README.
 - Routes that need a caller sit on a group with `auth.Authenticate`, and `auth.Require` for a role, created in
   `internal/app/routes.go`. A handler reads the caller with `auth.PrincipalFrom` and passes what the use case
   needs, such as the caller's ID, in the use case's input.
-- A submitted value never appears in a problem or a log record.
+- A submitted value never appears in a problem. The access record carries the request's data, redacted by
+  key; a use case may log a step's data at `DEBUG`; logs therefore hold personal data, whose readers and
+  retention the operator limits.
 - A transport's request and response types are unexported. Each one names its OpenAPI schema with swag's
   `// @name` after its closing brace (`} // @name CreateArticleRequest`), and shared types such as
   `httpserver.Problem` do the same, so the API contract never carries a Go package or type name.
@@ -179,11 +181,20 @@ The steps in detail are in [internal/modules/README.md](internal/modules/README.
 
 - Use `log/slog` through the `…Context` methods (`log.InfoContext(ctx, …)`). The logger adds `request_id`,
   `trace_id` and `span_id` from the context and `source` from the call site, so never add them by hand.
-- Never log a secret or a submitted value. The logger redacts the value of any key that contains `password`,
-  `secret`, `token`, `authorization`, `cookie`, `api_key` or `private_key`. That is a safety net, not a
-  permission.
-- An error is logged once, as `slog.String("error", err.Error())`, where the response is decided: the
-  transport's `errors.go`.
+- Never log a secret. The logger redacts the value of any key that contains `password`, `passwd`, `secret`,
+  `token`, `authorization`, `cookie`, `api_key`, `apikey` or `private_key`, in any case. The access record
+  does the same at any depth of a request's body and query, where it also redacts the key names
+  `LOG_REDACT_KEYS` lists. That is a safety net, not a permission.
+- Nothing else is redacted. The path is logged as sent, cut at 2048 bytes, so a secret never goes in a path
+  segment; `LOG_BODY_MAX_BYTES=0` keeps no body or query, but the path stays. `error`, `panic` and the
+  attributes a module adds are written as they are, so an error message never quotes a submitted value, and
+  an `errstack.Wrap` message names an operation, never a value.
+- An unexpected error is recorded once, with `httpserver.RecordError`, where the response is decided: the
+  transport's `errors.go`. It joins the request's access record as `error` and `error_stack`. A gateway wraps
+  an infrastructure error with `errstack.Wrap(err, "<operation>")`, so `error_stack` runs from the gateway
+  that met it up through the use case that called it; a domain error stays a plain sentinel.
+- Code on a request's path, such as a handler, a middleware or a gateway, adds an attribute to the request's
+  access record with `httpserver.AddLogAttrs`, such as `slog.String("order_id", id)`.
 - HTTP requests and SQL queries get spans and metrics without code in the modules. A span around a use case
   or an outgoing call, and a business metric, go where
   [docs/extending.md](docs/extending.md#tracing-with-opentelemetry) shows.

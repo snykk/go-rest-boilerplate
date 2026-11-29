@@ -24,7 +24,11 @@ import (
 
 // envelope is what a test SMTP server received in one session.
 type envelope struct {
-	from, to, data, user, password string
+	from     string
+	to       string
+	data     string
+	user     string
+	password string
 }
 
 type smtpOptions struct {
@@ -168,7 +172,9 @@ var htmlFixture = "<p>Hello Zoë,</p>\n<p>" + strings.Repeat("open the link to v
 
 // part is one part of a received multipart message, its body decoded.
 type part struct {
-	contentType, encoding, body string
+	contentType string
+	encoding    string
+	body        string
 }
 
 // parseAlternative checks that data is a multipart/alternative message and returns its parts in order.

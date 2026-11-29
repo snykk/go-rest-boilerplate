@@ -36,9 +36,8 @@ type Options struct {
 
 // New returns a logger that writes records at options.Level and above to output. Every record carries options.Attrs,
 // the request_id, trace_id and span_id of its context when it has them, and source when options.Source is set. The
-// value of every attribute whose key contains password, passwd, secret, token, authorization, cookie, api_key, apikey
-// or private_key, in any case and in any group, is written as Redacted. New returns an error for a format
-// other than "text" or "json".
+// value of every attribute whose key SecretKey reports as secret, in any group, is written as Redacted. New returns
+// an error for a format other than "text" or "json".
 func New(output io.Writer, options Options) (*slog.Logger, error) {
 	handlerOptions := &slog.HandlerOptions{Level: options.Level, ReplaceAttr: redact}
 	var handler slog.Handler
@@ -84,12 +83,21 @@ func (h contextHandler) WithGroup(name string) slog.Handler {
 	return contextHandler{Handler: h.Handler.WithGroup(name), source: h.source}
 }
 
-func redact(_ []string, attribute slog.Attr) slog.Attr {
-	key := strings.ToLower(attribute.Key)
+// SecretKey reports whether key contains password, passwd, secret, token, authorization, cookie, api_key, apikey
+// or private_key, in any case.
+func SecretKey(key string) bool {
+	key = strings.ToLower(key)
 	for _, word := range secretWords {
 		if strings.Contains(key, word) {
-			return slog.String(attribute.Key, Redacted)
+			return true
 		}
+	}
+	return false
+}
+
+func redact(_ []string, attribute slog.Attr) slog.Attr {
+	if SecretKey(attribute.Key) {
+		return slog.String(attribute.Key, Redacted)
 	}
 	return attribute
 }

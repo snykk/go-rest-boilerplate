@@ -33,6 +33,26 @@ func newJSONLogger(t *testing.T, logs *bytes.Buffer) *slog.Logger {
 	return log
 }
 
+// logRecord returns the one JSON record in logs.
+func logRecord(t *testing.T, logs *bytes.Buffer) map[string]any {
+	t.Helper()
+	var record map[string]any
+	if err := json.Unmarshal(logs.Bytes(), &record); err != nil {
+		t.Fatalf("log %q is not one JSON record: %v", logs.String(), err)
+	}
+	return record
+}
+
+// wantAttrs reports each attribute of want that record lacks or holds with another value.
+func wantAttrs(t *testing.T, record, want map[string]any) {
+	t.Helper()
+	for key, value := range want {
+		if record[key] != value {
+			t.Errorf("%s = %v, want %v", key, record[key], value)
+		}
+	}
+}
+
 // Chain applies the first middleware outermost.
 func TestChain(t *testing.T) {
 	var order []string
@@ -122,15 +142,20 @@ func TestRequestID(t *testing.T) {
 	}
 }
 
-// AccessLog writes one record per request with its route pattern, status, client IP and request ID. The
-// record is written at ERROR when the status is 500 or higher.
+// AccessLog writes one record per request with its route pattern, path, status, client IP and request ID. The
+// path is escaped, and one over 2048 bytes is cut there with its length appended, whatever RequestData keeps. A
+// record that carries a panic is written at ERROR, whatever its status or path. Any other record is written
+// at DEBUG for a quiet path, at ERROR for a status of 500 or higher, at WARN for a status of 400 or higher,
+// and at INFO otherwise.
 func TestAccessLog(t *testing.T) {
+	longPath := "/v1/articles/" + strings.Repeat("a", 5000-len("/v1/articles/"))
 	tCases := []struct {
 		name      string
 		target    string
 		status    int
 		wantRoute string
 		wantLevel string
+		wantPath  string // "" means target
 	}{
 		{
 			name:      "a matched request logs its route pattern",
@@ -140,11 +165,33 @@ func TestAccessLog(t *testing.T) {
 			wantLevel: "INFO",
 		},
 		{
-			name:      "an unmatched request logs as unmatched",
+			name:      "the path is logged in its escaped form",
+			target:    "/v1/articles/a%2Fb",
+			status:    204,
+			wantRoute: "GET /v1/articles/{id}",
+			wantLevel: "INFO",
+		},
+		{
+			name:      "a path over 2048 bytes is cut there",
+			target:    longPath,
+			status:    204,
+			wantRoute: "GET /v1/articles/{id}",
+			wantLevel: "INFO",
+			wantPath:  longPath[:2048] + "…[truncated, 5000 bytes]",
+		},
+		{
+			name:      "an unmatched request logs as unmatched at warn level",
 			target:    "/nope",
 			status:    404,
 			wantRoute: "unmatched",
-			wantLevel: "INFO",
+			wantLevel: "WARN",
+		},
+		{
+			name:      "a refused request logs at warn level",
+			target:    "/v1/refuse",
+			status:    422,
+			wantRoute: "GET /v1/refuse",
+			wantLevel: "WARN",
 		},
 		{
 			name:      "a server error logs at error level",
@@ -155,43 +202,61 @@ func TestAccessLog(t *testing.T) {
 		},
 		{
 			name:      "a request to a quiet path logs at debug level",
-			target:    "/health",
+			target:    "/ready",
 			status:    200,
-			wantRoute: "GET /health",
+			wantRoute: "GET /ready",
 			wantLevel: "DEBUG",
+		},
+		{
+			name:      "a panic after the handler wrote 200 logs at error level",
+			target:    "/v1/late-panic",
+			status:    200,
+			wantRoute: "GET /v1/late-panic",
+			wantLevel: "ERROR",
+		},
+		{
+			name:      "a panic on a quiet path logs at error level",
+			target:    "/health",
+			status:    500,
+			wantRoute: "GET /health",
+			wantLevel: "ERROR",
 		},
 	}
 
 	for _, tc := range tCases {
 		t.Run(tc.name, func(t *testing.T) {
 			var logs bytes.Buffer
+			log := newJSONLogger(t, &logs)
 			mux := http.NewServeMux()
 			mux.HandleFunc("GET /v1/articles/{id}", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
+			mux.HandleFunc("GET /v1/refuse", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(422) })
 			mux.HandleFunc("GET /v1/fail", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(500) })
-			mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {})
+			mux.HandleFunc("GET /v1/late-panic", func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(200)
+				panic("boom")
+			})
+			mux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {})
+			mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { panic("boom") })
 			handler := httpserver.Chain(mux, httpserver.RequestID(),
-				httpserver.AccessLog(newJSONLogger(t, &logs), nil, "/health", "/ready"))
+				httpserver.AccessLog(log, nil, httpserver.RequestData{}, "/health", "/ready"), httpserver.Recover(log))
 			request := httptest.NewRequest("GET", tc.target, nil)
 			request.RemoteAddr = "203.0.113.7:1234"
 			request.Header.Set("X-Forwarded-For", "1.2.3.4") // ignored: the peer is not a trusted proxy
 
 			handler.ServeHTTP(httptest.NewRecorder(), request)
 
-			var line map[string]any
-			if err := json.Unmarshal(logs.Bytes(), &line); err != nil {
-				t.Fatalf("log %q is not one JSON line: %v", logs.String(), err)
+			wantPath := tc.wantPath
+			if wantPath == "" {
+				wantPath = tc.target
 			}
-			want := map[string]any{
+			line := logRecord(t, &logs)
+			wantAttrs(t, line, map[string]any{
 				"route":     tc.wantRoute,
+				"path":      wantPath,
 				"status":    float64(tc.status),
 				"level":     tc.wantLevel,
 				"client_ip": "203.0.113.7",
-			}
-			for key, value := range want {
-				if line[key] != value {
-					t.Errorf("%s = %v, want %v", key, line[key], value)
-				}
-			}
+			})
 			if line["request_id"] == nil {
 				t.Error("request_id is missing from the access log")
 			}
@@ -199,24 +264,55 @@ func TestAccessLog(t *testing.T) {
 	}
 }
 
-// Recover turns a panic into a 500 problem that hides the panic value, which it logs instead. It lets
+// Recover turns a panic into a 500 problem that hides the panic value. It adds the value and the stack to the
+// request's access record and, without an access log, writes them in a "panic" record instead. It lets
 // http.ErrAbortHandler through.
 func TestRecover(t *testing.T) {
 	tCases := []struct {
 		name      string
+		accessLog bool
 		panicWith any
-		wantPanic bool // the middleware must re-panic
+		want      map[string]any // attributes of the one record, which also holds a stack
+		wantPanic bool           // the middleware must re-panic
 	}{
-		{name: "a panic becomes a 500 problem with its value logged", panicWith: "boom"},
-		{name: "an aborted response is re-panicked for the server", panicWith: http.ErrAbortHandler, wantPanic: true},
+		{
+			name:      "a panic inside an access log is in the request's record",
+			accessLog: true,
+			panicWith: "boom",
+			want: map[string]any{
+				"msg":    "http request",
+				"level":  "ERROR",
+				"status": float64(500),
+				"code":   "internal",
+				"panic":  "boom",
+			},
+		},
+		{
+			name:      "a panic without an access log gets a record of its own",
+			panicWith: "boom",
+			want: map[string]any{
+				"msg":   "panic",
+				"level": "ERROR",
+				"panic": "boom",
+			},
+		},
+		{
+			name:      "an aborted response is re-panicked for the server",
+			panicWith: http.ErrAbortHandler,
+			wantPanic: true,
+		},
 	}
 
 	for _, tc := range tCases {
 		t.Run(tc.name, func(t *testing.T) {
 			var logs bytes.Buffer
-			handler := httpserver.Recover(newJSONLogger(t, &logs))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			log := newJSONLogger(t, &logs)
+			handler := httpserver.Recover(log)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				panic(tc.panicWith)
 			}))
+			if tc.accessLog {
+				handler = httpserver.AccessLog(log, nil, httpserver.RequestData{})(handler)
+			}
 			recorder := httptest.NewRecorder()
 			if tc.wantPanic {
 				defer func() {
@@ -236,8 +332,10 @@ func TestRecover(t *testing.T) {
 			if strings.Contains(recorder.Body.String(), "boom") {
 				t.Errorf("body = %s, want the panic value kept out", recorder.Body)
 			}
-			if !strings.Contains(logs.String(), "boom") {
-				t.Errorf("log = %s, want the panic value", logs.String())
+			record := logRecord(t, &logs)
+			wantAttrs(t, record, tc.want)
+			if stack, _ := record["stack"].(string); stack == "" {
+				t.Errorf("stack = %q, want the goroutine's stack", stack)
 			}
 		})
 	}
@@ -299,9 +397,10 @@ func TestSecurityHeaders(t *testing.T) {
 func TestCORS(t *testing.T) {
 	handler := httpserver.CORS([]string{"https://a.example"})(ok)
 	tCases := []struct {
-		name, origin string
-		headers      string // Access-Control-Request-Headers, lowercase and sorted as browsers send it; "" means none
-		wantAllow    string
+		name      string
+		origin    string
+		headers   string // Access-Control-Request-Headers, lowercase and sorted as browsers send it; "" means none
+		wantAllow string
 	}{
 		{name: "a listed origin is allowed", origin: "https://a.example", wantAllow: "https://a.example"},
 		{name: "another origin is not", origin: "https://evil.example", wantAllow: ""},

@@ -71,7 +71,10 @@ func TestLogLevel(t *testing.T) {
 			if recorder.Code != tc.wantStatus {
 				t.Fatalf("status = %d, want %d; body %s", recorder.Code, tc.wantStatus, recorder.Body)
 			}
-			var body struct{ Level, Code string }
+			var body struct {
+				Level string
+				Code  string
+			}
 			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
 				t.Fatalf("body %s is not JSON: %v", recorder.Body, err)
 			}
