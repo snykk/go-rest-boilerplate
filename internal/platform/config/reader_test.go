@@ -18,6 +18,9 @@ func TestReader(t *testing.T) {
 		"BAD_DURATION": "abc",
 		"SIZE":         "5",
 		"ZERO":         "0",
+		"BIG":          "4096",
+		"NEGATIVE":     "-1",
+		"WORDS":        "abc",
 		"FLAG":         "true",
 		"MODE":         "c",
 		"LIST":         " a, ,b ",
@@ -70,6 +73,33 @@ func TestReader(t *testing.T) {
 			read:        func(reader *config.Reader) any { return reader.PositiveInt("ZERO", 1) },
 			want:        int64(1),
 			wantProblem: "ZERO",
+		},
+		{
+			name: "zero is a valid non-negative integer",
+			read: func(reader *config.Reader) any { return reader.NonNegativeInt("ZERO", 7) },
+			want: int64(0),
+		},
+		{
+			name: "a non-negative integer is parsed",
+			read: func(reader *config.Reader) any { return reader.NonNegativeInt("BIG", 7) },
+			want: int64(4096),
+		},
+		{
+			name: "an unset non-negative integer takes its default",
+			read: func(reader *config.Reader) any { return reader.NonNegativeInt("UNSET", 7) },
+			want: int64(7),
+		},
+		{
+			name:        "a negative integer is reported and takes its default",
+			read:        func(reader *config.Reader) any { return reader.NonNegativeInt("NEGATIVE", 7) },
+			want:        int64(7),
+			wantProblem: "NEGATIVE: must be an integer of 0 or more",
+		},
+		{
+			name:        "a non-numeric value is reported as not a non-negative integer",
+			read:        func(reader *config.Reader) any { return reader.NonNegativeInt("WORDS", 7) },
+			want:        int64(7),
+			wantProblem: "WORDS: must be an integer of 0 or more",
 		},
 		{
 			name: "a boolean is parsed",
