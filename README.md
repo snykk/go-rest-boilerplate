@@ -44,6 +44,7 @@ in, such as background jobs, an outbox, caching and rate limits.
   architecture's import rules as a test.
 - Tooling: a distroless container image, a compose stack, golangci-lint, and CI with drift checks for the
   generated code.
+- Example lines that grow the core into fuller services, each a branch of its own: see [Examples](#examples).
 
 ## Quick start
 
@@ -211,6 +212,27 @@ rules for ports and for calls between modules.
 [docs/extending.md](docs/extending.md) names the place for each capability a growing service adds: units of
 work, module settings, authentication, background jobs, events and the outbox, caching, external APIs,
 OpenTelemetry, rate limits, idempotency keys, multi-tenancy, feature flags and gRPC.
+
+## Examples
+
+An example line is a branch beside `master` that grows the core into a fuller service and receives only
+release merges; [RELEASING.md](RELEASING.md#example-lines) describes how a line is released and kept in
+step with `master`.
+
+| Line | Built on | Modules | What it shows | Start |
+|---|---|---|---|---|
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+
+**Learning path.** Start on `master`, then go on to a line:
+
+1. On `master`, read [AGENTS.md](AGENTS.md) for the rules of the code, the
+   [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
+   endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
+2. On the line, read the section of its README named after it, such as
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/README.md#examples-standard-blog),
+   for what the line adds and how to run it. Its
+   [learning path](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/README.md#learning-path)
+   then walks the line's commits in order, one step per commit.
 
 ## Testing
 

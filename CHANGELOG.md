@@ -23,6 +23,13 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Added
+
+- **An examples hub**: the README's Examples section lists the example lines, starting with
+  `examples/standard-blog`, and the learning path from `master`; `docs/extending.md` and
+  `internal/modules/README.md` link to the standard example's code for units of work, sign-in, email, events
+  and calls between modules.
+
 ## [v0.4.1] - 2026-11-28
 
 The fifth release teaches the release tooling the example lines that grow beside master: a pull request from
