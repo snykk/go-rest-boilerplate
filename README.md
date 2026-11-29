@@ -44,6 +44,7 @@ in, such as background jobs, an outbox, caching and rate limits.
   architecture's import rules as a test.
 - Tooling: a distroless container image, a compose stack, golangci-lint, and CI with drift checks for the
   generated code.
+- Example lines that grow the core into fuller services, each a branch of its own: see [Examples](#examples).
 
 ## Quick start
 
@@ -212,6 +213,27 @@ rules for ports and for calls between modules.
 work, module settings, authentication, background jobs, events and the outbox, caching, external APIs,
 OpenTelemetry, rate limits, idempotency keys, multi-tenancy, feature flags and gRPC.
 
+## Examples
+
+An example line is a branch beside `master` that grows the core into a fuller service and receives only
+release merges; [RELEASING.md](RELEASING.md#example-lines) describes how a line is released and kept in
+step with `master`.
+
+| Line | Built on | Modules | What it shows | Start |
+|---|---|---|---|---|
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+
+**Learning path.** Start on `master`, then go on to a line:
+
+1. On `master`, read [AGENTS.md](AGENTS.md) for the rules of the code, the
+   [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
+   endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
+2. On the line, read the section of its README named after it, such as
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/README.md#examples-standard-blog),
+   for what the line adds and how to run it. Its
+   [learning path](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/README.md#learning-path)
+   then walks the line's commits in order, one step per commit.
+
 ## Testing
 
 ```sh
@@ -237,6 +259,7 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.3.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.3.0) | go-rest-boilerplate modular core release | A minimal modular monolith on `net/http`: one reference module, platform packages, architecture test |
 | [`v0.4.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.0) | go-rest-boilerplate platform packages release | JWT access tokens, password hashing, random codes and tokens, an SMTP mailer, and secret settings that never print |
 | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | go-rest-boilerplate example lines release | Release tooling for example lines; the problem code of a refused value |
+| [`v0.4.2`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.2) | go-rest-boilerplate examples hub release | The Examples section, guide links to the standard example, and a weekly merge check of the example lines |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.

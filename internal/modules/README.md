@@ -143,3 +143,9 @@ The `article` module is the reference: [article/README.md](article/README.md).
 
 `internal/archtest` enforces the import rules: who may import another module, and through which package.
 Cycles between modules, shared tables and cross-module foreign keys are checked in review.
+
+In the [standard example](../../README.md#examples), the `comment` module reaches two others this way: its
+[gateway/article](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/gateway/article/articles.go)
+asks `article` whether an article is published, and its
+[gateway/identity](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/gateway/identity/authors.go)
+asks `identity` for the display name of a comment's author.
