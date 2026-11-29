@@ -17,9 +17,14 @@ import (
 //
 //	@title			Go REST Boilerplate API
 //	@version		1.0
-//	@description	Minimal REST core: platform packages and the article reference module.
+//	@description	A blog API: editors write and publish articles, readers register, verify their email and comment, and sign-in uses JWT access tokens with rotating refresh tokens.
 //	@license.name	MIT
 //	@BasePath		/v1
+//
+//	@securityDefinitions.apikey	BearerAuth
+//	@in							header
+//	@name						Authorization
+//	@description				An access token from POST /auth/login, sent as "Bearer <access_token>".
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -45,5 +50,5 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	return application.Run(ctx, application.HTTPServer())
+	return application.Run(ctx, application.HTTPServer(), application.MailQueue())
 }

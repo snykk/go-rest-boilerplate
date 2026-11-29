@@ -7,6 +7,9 @@ reference module, `article`, and the seams most services need: units of work, se
 authentication and in-process events. [docs/extending.md](docs/extending.md) shows where everything else plugs
 in, such as background jobs, an outbox, caching and rate limits.
 
+This branch, `examples/standard-blog`, is an example built on that core:
+[Examples: standard-blog](#examples-standard-blog) says what it adds to the core and how to try it.
+
 ## Features
 
 - `net/http` routing with `ServeMux` patterns, graceful shutdown, and health and readiness probes.
@@ -52,13 +55,17 @@ Requires Docker.
 ```sh
 docker compose -f deployment/compose.yml up --build -d
 curl localhost:8080/ready
-curl -X POST localhost:8080/v1/articles -H 'Content-Type: application/json' \
-  -d '{"slug":"hello-world","title":"Hello, world","body":"The first article."}'
+curl -X POST localhost:8080/v1/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"ada@example.com","password":"correct-horse-battery","display_name":"Ada"}'
 docker compose -f deployment/compose.yml down -v
 ```
 
-The stack starts Postgres, applies the migrations once, then serves the API on `:8080`. The Swagger UI is at
+The stack starts Postgres, applies the migrations once, starts Mailpit, then serves the API on `:8080`. The
+verification code of the registration is in Mailpit's inbox at <http://localhost:8025>. The Swagger UI is at
 <http://localhost:8080/swagger/index.html>.
+`docker compose -f deployment/compose.yml --profile seed run --build --rm seed` adds an editor, a reader,
+three articles and two comments for local development; it can run again without adding them twice, and it
+refuses `APP_ENV=production`.
 
 ## Local development
 
@@ -67,11 +74,150 @@ Requires Go 1.26 or newer and a PostgreSQL server.
 ```sh
 cp .env.example .env      # then point DATABASE_URL at your database
 make migrate-up
+make seed     # optional, development only: an editor, a reader, three articles and two comments
 make run
 ```
 
 `make help` lists every target. [AGENTS.md](AGENTS.md) holds the rules for changing the code: architecture,
 conventions, and the definition of done.
+
+## Examples: standard-blog
+
+`examples/standard-blog` shows what a typical single-team service looks like once it grows from the core:
+several modules in one database, users who sign in, modules that call each other without breaking the import
+rules, and a module that reacts to another one through an event. Read its history as a learning path, and copy
+the patterns you need.
+
+### What it adds to `master`
+
+- **Mail.** The core's `internal/platform/mailer` is wired in: `cmd/server` runs its bounded in-memory queue
+  beside the HTTP server, the `MAIL_` settings configure it, and the compose stack runs Mailpit, which keeps
+  every message instead of delivering it.
+- **Sign-in.** The `identity` module: register, verify the email with a mailed code, sign in, refresh with
+  rotating tokens, sign out, reset or change a password, lock an account after repeated failures, and log
+  security events. It builds on the core's `internal/platform/auth/jwt`, `password` and `random`, which sign
+  and verify HS256 access tokens, hash passwords and draw codes. Users are `reader`s or `editor`s.
+- **Roles on the article routes.** Reading published articles stays public; creating, changing, publishing and
+  deleting them, and reading drafts, need a signed-in editor. `internal/app/routes.go` puts
+  `auth.Authenticate` and `auth.Require` on the groups, and the article module's code does not change: its
+  endpoint annotations declare the bearer scheme and the 401 and 403 answers in the OpenAPI document, and a
+  line of its card says so.
+- **A second module that calls two others.** `comment` lets a signed-in user comment on a published article.
+  It reaches `article` and `identity` only through their `contract/` packages, wrapped in its own
+  `gateway/article` and `gateway/identity`.
+- **An event against the direction of a dependency.** `article` publishes `ArticleDeleted` and `comment`
+  removes the article's comments, so `article` never knows `comment`.
+- **Seed data.** `cmd/seed` creates an editor, a reader, three articles and two comments for local
+  development.
+
+### Run it
+
+```sh
+make docker-up        # Postgres, the migrations, Mailpit and the API on :8080
+docker compose -f deployment/compose.yml --profile seed run --build --rm seed
+```
+
+The second command is the seed data; `--rm` leaves no stopped container behind for `make docker-down` to miss.
+Mailpit's inbox, with the emails the API sends, is at <http://localhost:8025>. `make docker-down` stops the
+stack and deletes its database volume. With your own PostgreSQL, as in
+[Local development](#local-development), `make seed` creates the same data; run it after `make migrate-up`.
+
+The seed accounts are `editor@example.com` with the password `editor-password` and `reader@example.com` with
+`reader-password`. Their emails and passwords come from the `SEED_` settings, and running the seed again adds
+nothing twice.
+
+### Flows to try
+
+The commands below use `sed` to pick values out of the JSON answers; `jq` does the same where you have it.
+
+```sh
+api=localhost:8080/v1
+json='Content-Type: application/json'
+field() { sed -E "s/.*\"$1\":\"([^\"]+)\".*/\1/"; }
+login() {
+  curl -s -X POST $api/auth/login -H "$json" -d "{\"email\":\"$1\",\"password\":\"$2\"}" | field access_token
+}
+```
+
+**An editor writes and publishes an article, and anyone reads it.**
+
+```sh
+editor=$(login editor@example.com editor-password)
+article=$(curl -s -X POST $api/articles -H "$json" -H "Authorization: Bearer $editor" \
+  -d '{"slug":"my-first-post","title":"My first post","body":"Written by an editor."}' | field id)
+curl -s -o /dev/null -w '%{http_code}\n' $api/articles/$article                 # 404: a draft is not public
+curl -s $api/articles/drafts -H "Authorization: Bearer $editor"                  # the editor's drafts
+curl -s -X POST $api/articles/$article/publish -H "Authorization: Bearer $editor"
+curl -s $api/articles/$article                                                    # now anyone can read it
+```
+
+**A reader comments; only an editor writes articles.**
+
+```sh
+reader=$(login reader@example.com reader-password)
+curl -s -X POST $api/comments -H "$json" -H "Authorization: Bearer $reader" \
+  -d "{\"article_id\":\"$article\",\"body\":\"Nice post.\"}"
+curl -s "$api/comments?article_id=$article"                                       # anyone lists the comments
+curl -s -X POST $api/articles -H "$json" -H "Authorization: Bearer $reader" \
+  -d '{"slug":"nope","title":"Nope","body":"A reader may not."}'                  # 403 forbidden
+```
+
+**Deleting the article removes its comments.**
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $api/articles/$article -H "Authorization: Bearer $editor"   # 204
+```
+
+The comment module removes the article's comments when it handles `ArticleDeleted`. No request shows that:
+listing the comments of a deleted article answers 404 `not_found` because the article is gone, whether its
+comments are or not. The integration test "deleting an article deletes its comments" in `internal/app` counts
+the article's rows in the `comments` table and finds none left.
+
+**A new account registers, verifies the email, signs in, refreshes and signs out.**
+
+```sh
+curl -s -X POST $api/auth/register -H "$json" \
+  -d '{"email":"ada@example.com","password":"correct-horse-battery","display_name":"Ada"}'
+sleep 1                                                                          # the mail goes out in the background
+code=$(curl -s -G localhost:8025/api/v1/search --data-urlencode 'query=to:ada@example.com' \
+  | sed -E 's/.*verify your email address: ([0-9]{6}).*/\1/')                      # or read it at http://localhost:8025
+curl -s -X POST $api/auth/verification -H "$json" -d "{\"email\":\"ada@example.com\",\"code\":\"$code\"}"   # 204
+pair=$(curl -s -X POST $api/auth/login -H "$json" -d '{"email":"ada@example.com","password":"correct-horse-battery"}')
+curl -s $api/users/me -H "Authorization: Bearer $(echo "$pair" | field access_token)"
+pair=$(curl -s -X POST $api/auth/refresh -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}")
+curl -s -X POST $api/auth/logout -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}"   # 204
+```
+
+The password reset is the same shape: `POST /v1/auth/password/forgot` mails a token that
+`POST /v1/auth/password/reset` takes with the new password.
+
+### Learning path
+
+One commit per step, each of them building and passing its tests.
+`git log --reverse --oneline --no-merges master..HEAD` lists them in this order, among the commits that only
+record changes in `CHANGELOG.standard-blog.md` or prepare a release. The platform packages the steps build on,
+`mailer`, `auth/jwt`, `password` and `random`, came to `master` in v0.4.0, as [CHANGELOG.md](CHANGELOG.md)
+records.
+
+| Step | Commit | What to read |
+|---|---|---|
+| 1 | `feat(identity): add the domain of users, passwords, sessions and secrets` | `internal/modules/identity/domain`: entities that keep their state unexported |
+| 2 | `feat(identity): add use cases for sign-in, verification and resets` | `internal/modules/identity/usecase`: ports, a unit of work and security events |
+| 3 | `feat(identity): add the Postgres and mail gateways and the tables` | `identity/gateway` and the migration: conditional updates, and mail from templates |
+| 4 | `feat(identity): add the REST endpoints and wire sign-in into the app` | `identity/transport/rest` and `internal/app`: where authentication meets the route groups, and the mail queue run as a lifecycle component |
+| 5 | `feat(comment): add comments on published articles through module APIs` | `comment/gateway/article` and `comment/gateway/identity`: calls between modules through `contract/` |
+| 6 | `feat(comment): remove a deleted article's comments on ArticleDeleted` | `comment/transport/event`: an event against the direction of a dependency |
+| 7 | `feat(seed): add seed data that runs twice` | `cmd/seed`: development data through the application's own handler |
+| 8 | `docs: describe the standard example and run CI on example branches` | this section, and the compose smoke test that CI runs on the line |
+
+### Releases of this example
+
+| Release | Built on | What it brings |
+|---|---|---|
+| [`standard-blog/v0.4.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0) | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | The `identity` module with JWT sign-in and roles, the `comment` module, and seed data |
+
+Each release is a tag `standard-blog/vX.Y.Z` on `examples/standard-blog`, built on a release of `master`;
+[CHANGELOG.standard-blog.md](CHANGELOG.standard-blog.md) records what each one changed.
 
 ## Configuration
 
@@ -100,26 +246,91 @@ counts as unset.
 | `METRICS_EXPORT_INTERVAL` | `60s` | How often metrics are pushed |
 | `ADMIN_TOKEN` | none | Bearer token of the operator endpoints under `/admin`, at least 32 characters; unset, they do not exist |
 | `DATABASE_URL` | required | pgx connection string; pool settings through URL parameters such as `pool_max_conns` |
+| `MAIL_SMTP_ADDR` | `localhost:1025` | Host and port of the SMTP server. The default is Mailpit from `deployment/compose.yml`, published on the host at `localhost:1025` (the `api` container uses `mailpit:1025`); its inbox is at `http://localhost:8025` |
+| `MAIL_FROM` | `no-reply@example.com` | The sender of every message, with an optional display name such as `Blog <blog@example.com>` |
+| `MAIL_SMTP_USERNAME` | none | Authenticates with PLAIN when set; sent only over STARTTLS or to the local host |
+| `MAIL_SMTP_PASSWORD` | none | The password for `MAIL_SMTP_USERNAME` |
+| `MAIL_SMTP_STARTTLS` | `false` | `true` upgrades the connection with STARTTLS and fails when the server does not offer it |
+| `MAIL_TIMEOUT` | `10s` | The limit of one delivery as a whole |
+| `MAIL_QUEUE_SIZE` | `100` | Messages held in memory before new ones are dropped; at most `10000` |
 | `ARTICLE_DEFAULT_PAGE_SIZE` | `20` | Articles in a list that asks for no `limit` |
 | `ARTICLE_MAX_PAGE_SIZE` | `100` | The most articles a list returns; not below `ARTICLE_DEFAULT_PAGE_SIZE` |
+| `IDENTITY_JWT_SECRET` | required | Signs and verifies access tokens (HS256); at least 32 bytes, random, kept secret; the development value of `.env.example` is refused in production |
+| `IDENTITY_JWT_ISSUER` | `go-rest-boilerplate` | The `iss` claim of an access token |
+| `IDENTITY_JWT_AUDIENCE` | `go-rest-boilerplate` | The `aud` claim of an access token |
+| `IDENTITY_ACCESS_TTL` | `15m` | Lifetime of an access token, which stays valid until then after a sign-out; at least `1m` |
+| `IDENTITY_REFRESH_TTL` | `720h` | Lifetime of a refresh token; at least `1m` |
+| `IDENTITY_REFRESH_REUSE_GRACE` | `10s` | How long after a refresh the spent token may come again without being taken as stolen |
+| `IDENTITY_CODE_TTL` | `10m` | Lifetime of an email verification code; at least `1m` |
+| `IDENTITY_CODE_ATTEMPTS` | `5` | Wrong guesses that end a verification code |
+| `IDENTITY_RESET_TTL` | `30m` | Lifetime of a password reset token; at least `1m` |
+| `IDENTITY_RESEND_COOLDOWN` | `60s` | How long after a verification code or a reset token was issued a request for another one answers as usual but issues and mails nothing; shorter than `IDENTITY_CODE_TTL` and `IDENTITY_RESET_TTL` |
+| `IDENTITY_BCRYPT_COST` | `12` | From 10 to 14 |
+| `IDENTITY_LOGIN_ATTEMPTS` | `5` | Failed sign-ins in a row that lock an account |
+| `IDENTITY_LOCKOUT` | `15m` | How long a locked account stays locked |
+| `COMMENT_DEFAULT_PAGE_SIZE` | `20` | Comments in a list that asks for no `limit` |
+| `COMMENT_MAX_PAGE_SIZE` | `100` | The most comments a list returns; not below `COMMENT_DEFAULT_PAGE_SIZE` |
+| `SEED_EDITOR_EMAIL` | `editor@example.com` | Local development only: the email of the editor `make seed` creates |
+| `SEED_EDITOR_PASSWORD` | `editor-password` | Local development only: the editor's password, 8 to 72 bytes |
+| `SEED_READER_EMAIL` | `reader@example.com` | Local development only: the email of the reader `make seed` creates |
+| `SEED_READER_PASSWORD` | `reader-password` | Local development only: the reader's password, 8 to 72 bytes |
 
 A setting whose name starts with a module's name, such as `ARTICLE_`, belongs to that module and is read by
-its `config.go`. Every invalid or missing setting is reported at start-up in one error.
+its `config.go`; the `SEED_` settings belong to `cmd/seed`; and the `MAIL_` settings are read by
+`mailer.LoadConfig` in `internal/platform/mailer`, not by `internal/platform/config`. Every invalid or missing
+setting is reported at start-up in one error.
+
+`make seed` and the `SEED_` settings are for local development only: `cmd/seed` refuses to run with
+`APP_ENV=production`, and the production image, the default target of `deployment/Dockerfile`, does not contain it.
 
 ## API
 
-| Method | Path | Success |
-|---|---|---|
-| GET | `/health` | 200 while the process serves |
-| GET | `/ready` | 200 when the database answers, 503 otherwise |
-| POST | `/v1/articles` | 201 with `Location` |
-| GET | `/v1/articles?limit=&offset=` | 200, published articles, newest first |
-| GET | `/v1/articles/{id}` | 200 for a published article, 404 for a draft |
-| GET | `/v1/articles/drafts?limit=&offset=` | 200, drafts, newest first |
-| GET | `/v1/articles/drafts/{id}` | 200 for a draft |
-| PATCH | `/v1/articles/{id}` | 200 |
-| POST | `/v1/articles/{id}/publish` | 200 |
-| DELETE | `/v1/articles/{id}` | 204 |
+| Method | Path | Who | Success |
+|---|---|---|---|
+| GET | `/health` | anyone | 200 while the process serves |
+| GET | `/ready` | anyone | 200 when the database answers, 503 otherwise |
+| POST | `/v1/auth/register` | anyone | 201, an unverified user; the code goes by email |
+| POST | `/v1/auth/verification/resend` | anyone | 202 |
+| POST | `/v1/auth/verification` | anyone | 204 |
+| POST | `/v1/auth/login` | anyone | 200, an access token and a refresh token |
+| POST | `/v1/auth/refresh` | anyone | 200, the next pair |
+| POST | `/v1/auth/logout` | anyone | 204 |
+| POST | `/v1/auth/password/forgot` | anyone | 202; the reset token goes by email |
+| POST | `/v1/auth/password/reset` | anyone | 204 |
+| POST | `/v1/auth/password/change` | signed in | 200, a new pair |
+| GET | `/v1/users/me` | signed in | 200 |
+| POST | `/v1/articles` | editor | 201 with `Location` |
+| GET | `/v1/articles?limit=&offset=` | anyone | 200, published articles, newest first |
+| GET | `/v1/articles/{id}` | anyone | 200 for a published article, 404 for a draft |
+| GET | `/v1/articles/drafts?limit=&offset=` | editor | 200, drafts, newest first |
+| GET | `/v1/articles/drafts/{id}` | editor | 200 for a draft |
+| PATCH | `/v1/articles/{id}` | editor | 200 |
+| POST | `/v1/articles/{id}/publish` | editor | 200 |
+| DELETE | `/v1/articles/{id}` | editor | 204 |
+| POST | `/v1/comments` | signed in | 201, a comment on a published article |
+| GET | `/v1/comments?article_id=&author_id=&limit=&offset=` | anyone | 200, the comments on a published article, newest first |
+| DELETE | `/v1/comments/{id}` | the comment's author, or an editor | 204 |
+
+A signed-in request carries `Authorization: Bearer <access_token>`; without a valid one it answers 401
+`unauthenticated`, and without the role it needs, 403 `forbidden`. Everyone who registers is a reader, and no
+endpoint grants a role; [Editors in production](#editors-in-production) below shows the SQL that grants the
+editor role.
+
+### Editors in production
+
+Seed data is for development only. In production a user registers and verifies their email like anyone else,
+then an operator grants the editor role with one SQL statement on the `users` table of the `identity` module,
+whose `roles` column is `text[]`:
+
+```sql
+UPDATE users SET roles = array_append(roles, 'editor') WHERE email = 'ada@example.com' AND NOT 'editor' = ANY(roles);
+```
+
+Emails are stored in lower case. The statement can run twice without adding the role twice, and no password
+hash is ever written by hand. The role takes effect at the user's next sign-in or refresh; an access token
+already issued keeps the roles it was issued with until it expires (`IDENTITY_ACCESS_TTL`).
+
+### Errors
 
 Errors are `application/problem+json`:
 
@@ -136,8 +347,10 @@ Errors are `application/problem+json`:
 
 A `422 validation_failed` problem adds `"errors": [{"field": "title", "rule": "required", "message": "is
 required"}]`. Every response carries `X-Request-ID`. The error codes of each endpoint are listed in the
-module card, [internal/modules/article/README.md](internal/modules/article/README.md), and in the OpenAPI
-document at `/swagger/doc.json`.
+module cards, [internal/modules/article/README.md](internal/modules/article/README.md),
+[internal/modules/identity/README.md](internal/modules/identity/README.md) and
+[internal/modules/comment/README.md](internal/modules/comment/README.md), and in the OpenAPI document at
+`/swagger/doc.json`.
 
 ## Observability
 
@@ -187,17 +400,24 @@ document at `/swagger/doc.json`.
 ## Project structure
 
 ```
-cmd/server, cmd/migrate     the two binaries
+cmd/server, cmd/migrate     the API and the migrations
+cmd/seed                    development seed data: two accounts, three articles and two comments
 internal/app                composition root: process lifecycle, modules, route map, middleware
 internal/modules/article    the reference module: domain, usecase, transport/rest, gateway/postgres,
                             gateway/eventbus, contract, api.go
-internal/platform/*         config, logger, telemetry, buildinfo, requestid, id, clock, validate, database,
-                            migrate, httpserver, auth, events, lifecycle
+internal/modules/identity   users and sign-in: domain, usecase, transport/rest, gateway/postgres,
+                            gateway/mail, contract, api.go
+internal/modules/comment    comments: domain, usecase, transport/rest, transport/event, gateway/postgres,
+                            gateway/article, gateway/identity
+internal/platform/*         config, logger, telemetry, buildinfo, requestid, id, random, clock, validate,
+                            database, migrate, httpserver, auth (and auth/jwt), password, mailer, events,
+                            lifecycle
 internal/archtest           the import rules as a test
 internal/testenv            Postgres for integration tests
 migrations/                 SQL migrations, embedded into the migrate binary
 api/openapi                 generated OpenAPI document
-deployment/                 Dockerfile, compose.yml and the OpenTelemetry Collector configuration
+deployment/                 Dockerfile (with a seed target), compose.yml (with Mailpit) and the OpenTelemetry
+                            Collector configuration
 docs/extending.md           where each common capability plugs in
 ```
 
