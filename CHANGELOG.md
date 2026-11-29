@@ -23,6 +23,29 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Added
+
+- **Request data in the access record**: each request's record carries its path, its query and its JSON body,
+  with secret keys redacted at any depth and the body cut at `LOG_BODY_MAX_BYTES`, the caller's `user_id` and
+  the problem's `code`; `LOG_REDACT_KEYS` names more keys to redact, and code on a request's path adds
+  attributes with `httpserver.AddLogAttrs`.
+- **The origin of an unexpected error**: `internal/platform/errstack` records the stack where a gateway wraps
+  an infrastructure error, and the request's record shows it as `error_stack`, from the gateway up through the
+  use case that called it.
+
+### Changed
+
+- **A 4xx response is logged at `WARN`**, so each level means one thing: `debug` everything, `info` every
+  request but the health probes, `warn` refused requests and server errors, `error` server errors.
+- **An unexpected error and a panic join the request's record**: `httpserver.RecordError` replaces the
+  transports' own error records and `auth.Authenticate`'s `authentication failed` record, whose error now
+  appears in the access record, and `Recover` writes the panic into the access record.
+- **AGENTS.md's logging rules**: the access record carries the request's data, a use case may log a step's
+  data at `DEBUG`, and logs hold personal data whose readers and retention the operator limits. SECURITY.md's
+  scope no longer counts a submitted value in a log record.
+- **`httpserver.AccessLog` takes the request data settings**: a third parameter, `httpserver.RequestData`,
+  carries `LOG_BODY_MAX_BYTES` and `LOG_REDACT_KEYS`, so a project that calls `AccessLog` itself passes it.
+
 ## [v0.4.2] - 2026-11-29
 
 The sixth release makes `master` the entry point to its example lines: the README's Examples section lists
