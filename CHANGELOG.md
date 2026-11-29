@@ -23,15 +23,26 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+## [v0.4.2] - 2026-11-29
+
+The sixth release makes `master` the entry point to its example lines: the README's Examples section lists
+them with the learning path from the core, the extension guide and the module guide link to the standard
+example's code for units of work, sign-in, email, events and calls between modules, and a weekly workflow
+fails when a line would no longer merge `master` cleanly and warns when it lags behind `master`'s newest
+version.
+
 ### Added
 
 - **An examples hub**: the README's Examples section lists the example lines, starting with
   `examples/standard-blog`, and the learning path from `master`; `docs/extending.md` and
   `internal/modules/README.md` link to the standard example's code for units of work, sign-in, email, events
   and calls between modules.
+  ([6bb7ff6](https://github.com/snykk/go-rest-boilerplate/commit/6bb7ff65022e75f20a404ac7f1e254f429eb1a43),
+  [5399945](https://github.com/snykk/go-rest-boilerplate/commit/539994597aab28012031b36c7a95eddad8128f63))
 - **A weekly merge check of the example lines**: a scheduled workflow fails when an example line would
   conflict with `master` and warns when one lags behind `master`'s newest version, so either is known before
   a sync is tried.
+  ([32c0c1c](https://github.com/snykk/go-rest-boilerplate/commit/32c0c1cf8fc926fa082011147b5fd4f204c2c5d3))
 
 ## [v0.4.1] - 2026-11-28
 
@@ -236,6 +247,7 @@ docker-compose, and unit tests on testify mocks, on Go 1.19.
 Its known issues are listed in its
 [GitHub Release](https://github.com/snykk/go-rest-boilerplate/releases/tag/v0.1.0).
 
+[v0.4.2]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...v0.4.2
 [v0.4.1]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.0...v0.4.1
 [v0.4.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.2.0...v0.3.0
