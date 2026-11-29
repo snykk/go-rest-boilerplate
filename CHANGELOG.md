@@ -46,6 +46,12 @@ Changes on `master` that are not in a release yet.
 - **`httpserver.AccessLog` takes the request data settings**: a third parameter, `httpserver.RequestData`,
   carries `LOG_BODY_MAX_BYTES` and `LOG_REDACT_KEYS`, so a project that calls `AccessLog` itself passes it.
 
+### Fixed
+
+- **The project map lists every platform package and workflow**: the README's project structure names
+  `random`, `auth/jwt`, `password`, `mailer` and `errstack`, and AGENTS.md's map names
+  `workflows/examples.yml`.
+
 ## [v0.4.2] - 2026-11-29
 
 The sixth release makes `master` the entry point to its example lines: the README's Examples section lists
