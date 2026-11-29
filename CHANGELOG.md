@@ -29,6 +29,9 @@ Changes on `master` that are not in a release yet.
   `examples/standard-blog`, and the learning path from `master`; `docs/extending.md` and
   `internal/modules/README.md` link to the standard example's code for units of work, sign-in, email, events
   and calls between modules.
+- **A weekly merge check of the example lines**: a scheduled workflow fails when an example line would
+  conflict with `master` and warns when one lags behind `master`'s newest version, so either is known before
+  a sync is tried.
 
 ## [v0.4.1] - 2026-11-28
 
