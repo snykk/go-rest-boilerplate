@@ -18,7 +18,7 @@ change code. The READMEs it links add the details for their folders.
 | `api/openapi` | The generated OpenAPI document. Never edit it by hand. |
 | `docs/` | `extending.md`: where each common capability plugs in, such as jobs, events, caching or tracing. |
 | `deployment/` | `Dockerfile` (distroless, nonroot), `compose.yml` (Postgres, the migrations once, the API; a `telemetry` profile with an OpenTelemetry Collector and Jaeger) and `otel-collector.yaml`. |
-| `.github/` | `workflows/ci.yml` (the checks below), `workflows/release.yml` and `scripts/release.sh` (the tag and the GitHub Release of a merged release), `workflows/security.yml` (a weekly vulnerability scan), and the issue forms and pull request template. |
+| `.github/` | `workflows/ci.yml` (the checks below), `workflows/release.yml` and `scripts/release.sh` (the tag and the GitHub Release of a merged release), `workflows/security.yml` (a weekly vulnerability scan), `workflows/examples.yml` and `scripts/examples.sh` (a weekly check that every example line still merges `master`), and the issue forms and pull request template. |
 | `CHANGELOG.md`, `RELEASING.md` | Every release, newest first; how a change reaches `master` through a release branch and a pull request. |
 | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | How to propose a change, how to report a vulnerability privately, and the conduct expected of everyone taking part. |
 

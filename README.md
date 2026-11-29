@@ -192,8 +192,9 @@ cmd/server, cmd/migrate     the two binaries
 internal/app                composition root: process lifecycle, modules, route map, middleware
 internal/modules/article    the reference module: domain, usecase, transport/rest, gateway/postgres,
                             gateway/eventbus, contract, api.go
-internal/platform/*         config, logger, telemetry, buildinfo, requestid, id, clock, validate, database,
-                            migrate, httpserver, auth, events, lifecycle
+internal/platform/*         config, logger, errstack, telemetry, buildinfo, requestid, id, random, clock,
+                            validate, database, migrate, httpserver, auth (and auth/jwt), password, mailer,
+                            events, lifecycle
 internal/archtest           the import rules as a test
 internal/testenv            Postgres for integration tests
 migrations/                 SQL migrations, embedded into the migrate binary
