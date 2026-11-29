@@ -1,7 +1,9 @@
 package httpserver_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
@@ -11,20 +13,26 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/validate"
 )
 
-// WriteProblem writes an RFC 9457 problem carrying the request ID of the request's context.
+// WriteProblem writes an RFC 9457 problem carrying the request ID of the request's context, and adds the
+// problem's code to the request's access record.
 func TestWriteProblem(t *testing.T) {
-	request := httptest.NewRequest("GET", "/v1/articles/x", nil)
+	var logs bytes.Buffer
+	handler := httpserver.AccessLog(newJSONLogger(t, &logs), nil, httpserver.RequestData{})(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			httpserver.WriteProblem(w, r, httpserver.Problem{
+				Status: 409,
+				Code:   "slug_taken",
+				Detail: "the slug is taken",
+			})
+		}))
+	request := httptest.NewRequest("POST", "/v1/articles", nil)
 	request = request.WithContext(requestid.With(request.Context(), "rid-1"))
 	recorder := httptest.NewRecorder()
 
-	httpserver.WriteProblem(recorder, request, httpserver.Problem{
-		Status: 404,
-		Code:   "not_found",
-		Detail: "article not found",
-	})
+	handler.ServeHTTP(recorder, request)
 
-	if recorder.Code != 404 {
-		t.Errorf("status = %d, want 404", recorder.Code)
+	if recorder.Code != 409 {
+		t.Errorf("status = %d, want 409", recorder.Code)
 	}
 	if contentType := recorder.Header().Get("Content-Type"); contentType != "application/problem+json" {
 		t.Errorf("Content-Type = %q, want application/problem+json", contentType)
@@ -35,14 +43,17 @@ func TestWriteProblem(t *testing.T) {
 	}
 	want := map[string]any{
 		"type":       "about:blank",
-		"title":      "Not Found",
-		"status":     float64(404),
-		"detail":     "article not found",
-		"code":       "not_found",
+		"title":      "Conflict",
+		"status":     float64(409),
+		"detail":     "the slug is taken",
+		"code":       "slug_taken",
 		"request_id": "rid-1",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("body = %v, want %v", got, want)
+	}
+	if code := logRecord(t, &logs)["code"]; code != "slug_taken" {
+		t.Errorf("record code = %v, want slug_taken", code)
 	}
 }
 
