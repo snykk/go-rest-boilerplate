@@ -373,10 +373,11 @@ lookup by primary key in well under a millisecond.
 ## Logs of a request
 
 *In core.* `httpserver.AccessLog` writes one record, `http request`, after each request: its route, path,
-status and duration, its query and body redacted by key, the problem's `code`, the caller's `user_id` and,
-for an unexpected error, `error` and `error_stack`. The README's [Observability](../README.md#observability)
-section lists every attribute, the levels and the redaction rules. A request is found by its `request_id`,
-and its record tells who sent it, with what data, and where it failed.
+status and duration, its query and body redacted by key, the problem's `code` and invalid fields, the
+caller's `user_id` and, for an unexpected error, `error` and `error_stack`. The README's
+[Observability](../README.md#observability) section lists every attribute, the levels and the redaction
+rules. A request is found by its `request_id`, and its record tells who sent it, with what data, and where
+it failed.
 
 What a module adds:
 
