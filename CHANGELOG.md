@@ -23,23 +23,25 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
-## [v0.5.0] - 2026-11-29
+## [v0.5.0] - 2026-12-03
 
 The seventh release makes a failing request traceable from its logs: each request's record carries its path,
-query and redacted JSON body, the caller, the problem code and, for an unexpected error, the stack from the
-gateway that met it up through the use case that called it, while the log level alone decides what is written,
-with refused requests now at `WARN`. The README's project structure and AGENTS.md's map also list every
-platform package and workflow.
+query and redacted JSON body, the caller, the problem code, the fields that failed validation and, for an
+unexpected error, the stack from the gateway that met it up through the use case that called it, while the
+log level alone decides what is written, with refused requests now at `WARN`. The README's project structure
+and AGENTS.md's map also list every platform package and workflow.
 
 ### Added
 
 - **Request data in the access record**: each request's record carries its path, its query and its JSON body,
-  with secret keys redacted at any depth and the body cut at `LOG_BODY_MAX_BYTES`, the caller's `user_id` and
-  the problem's `code`; `LOG_REDACT_KEYS` names more keys to redact, and code on a request's path adds
-  attributes with `httpserver.AddLogAttrs`.
+  with secret keys redacted at any depth and the body cut at `LOG_BODY_MAX_BYTES`, the caller's `user_id`, the
+  problem's `code` and, for a validation problem, the `field` and `rule` of each invalid field, at most 20, as
+  `errors`; `LOG_REDACT_KEYS` names more keys to redact, and code on a request's path adds attributes with
+  `httpserver.AddLogAttrs`.
   ([cdcf99e](https://github.com/snykk/go-rest-boilerplate/commit/cdcf99ed9c162a460dadec4917fdbc6247d55e30),
   [e9b4827](https://github.com/snykk/go-rest-boilerplate/commit/e9b4827b565df4687267def9afa78780d3cd16d7),
-  [948e634](https://github.com/snykk/go-rest-boilerplate/commit/948e634d8d090ebcf5725c08ee20e6cce4c4fc27))
+  [948e634](https://github.com/snykk/go-rest-boilerplate/commit/948e634d8d090ebcf5725c08ee20e6cce4c4fc27),
+  [e881684](https://github.com/snykk/go-rest-boilerplate/commit/e881684041bf9c424f05c7ac7c8ad0a559427f97))
 - **The origin of an unexpected error**: `internal/platform/errstack` records the stack where a gateway wraps
   an infrastructure error, and the request's record shows it as `error_stack`, from the gateway up through the
   use case that called it.
