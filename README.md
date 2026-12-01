@@ -158,6 +158,8 @@ document at `/swagger/doc.json`.
       sent without the whitespace between its tokens; any other body, one the handler did not read to its
       end, or one over 1 MiB, as a marker such as `[multipart/form-data, 5120 bytes]`;
     - `code`, the problem's code, when the response is a problem;
+    - `errors`, when the problem lists invalid fields, as `validation_failed` does: the `field`, cut at 128
+      bytes, and `rule` of each, at most 20, with `errors_total`, their number, when there are more;
     - `user_id`, when `auth.Authenticate` identified the caller;
     - `error` and `error_stack`, for an unexpected error: its text and, when a gateway wrapped it with
       `errstack`, the frames from that gateway up through the use case and the handler, without those of the
