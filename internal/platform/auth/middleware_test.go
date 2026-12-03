@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/snykk/go-rest-boilerplate/internal/platform/auth"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 )
 
 var errKeyServerDown = errors.New("key server down")
@@ -106,6 +107,82 @@ func TestAuthenticate(t *testing.T) {
 			}
 			if strings.Contains(recorder.Body.String(), errKeyServerDown.Error()) {
 				t.Errorf("body = %s, want the cause kept out of the response", recorder.Body)
+			}
+		})
+	}
+}
+
+// Authenticate, behind AccessLog, adds the caller's user_id to the one access record, which also holds an
+// attribute the handler adds after Authenticate replaced the request's context. An authenticator failure
+// leaves one record, status 500, with the failure in error, and no record of its own.
+func TestAuthenticateAccessRecord(t *testing.T) {
+	alice := auth.Principal{ID: "alice"}
+	tCases := []struct {
+		name         string
+		authenticate auth.AuthenticatorFunc
+		wantStatus   int
+		wantUserID   string // "" means the record has no user_id
+		wantOrderID  string // "" means the handler did not run
+		wantError    string // "" means the record has no error
+	}{
+		{
+			name:         "accepted credentials add the user_id and the handler attribute to one record",
+			authenticate: func(*http.Request) (auth.Principal, error) { return alice, nil },
+			wantStatus:   http.StatusOK,
+			wantUserID:   "alice",
+			wantOrderID:  "o-1",
+		},
+		{
+			name:         "refused credentials leave a record without a user_id",
+			authenticate: func(*http.Request) (auth.Principal, error) { return auth.Principal{}, auth.ErrUnauthenticated },
+			wantStatus:   http.StatusUnauthorized,
+		},
+		{
+			name:         "an authenticator failure leaves one record with the error",
+			authenticate: func(*http.Request) (auth.Principal, error) { return auth.Principal{}, errKeyServerDown },
+			wantStatus:   http.StatusInternalServerError,
+			wantError:    errKeyServerDown.Error(),
+		},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			log := slog.New(slog.NewJSONHandler(&logs, nil))
+			handler := httpserver.Chain(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					httpserver.AddLogAttrs(r.Context(), slog.String("order_id", "o-1"))
+				}),
+				httpserver.AccessLog(log, nil, httpserver.RequestData{}),
+				auth.Authenticate(tc.authenticate, "Bearer", log),
+			)
+			recorder := httptest.NewRecorder()
+
+			handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/v1/articles", nil))
+
+			lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+			if len(lines) != 1 {
+				t.Fatalf("records = %d, want 1; logs: %s", len(lines), logs.String())
+			}
+			var record map[string]any
+			if err := json.Unmarshal([]byte(lines[0]), &record); err != nil {
+				t.Fatalf("record %q is not JSON: %v", lines[0], err)
+			}
+			if record["msg"] != "http request" {
+				t.Errorf("msg = %v, want %q", record["msg"], "http request")
+			}
+			if record["status"] != float64(tc.wantStatus) {
+				t.Errorf("status = %v, want %d", record["status"], tc.wantStatus)
+			}
+			for key, want := range map[string]string{
+				"user_id":  tc.wantUserID,
+				"order_id": tc.wantOrderID,
+				"error":    tc.wantError,
+			} {
+				got, _ := record[key].(string)
+				if got != want {
+					t.Errorf("%s = %q, want %q", key, got, want)
+				}
 			}
 		})
 	}

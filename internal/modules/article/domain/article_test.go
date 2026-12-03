@@ -52,10 +52,12 @@ func stateOf(article *domain.Article) domain.Stored {
 // New builds a draft with its title trimmed, and refuses a slug, title or body outside the rules.
 func TestNew(t *testing.T) {
 	tCases := []struct {
-		name              string
-		slug, title, body string
-		want              domain.Stored
-		wantErr           error
+		name    string
+		slug    string
+		title   string
+		body    string
+		want    domain.Stored
+		wantErr error
 	}{
 		{
 			name:  "a valid article is a draft with its title trimmed",
@@ -232,13 +234,15 @@ func TestArticlePublish(t *testing.T) {
 func TestArticleEdit(t *testing.T) {
 	later := baseTime.Add(time.Minute)
 	tCases := []struct {
-		name              string
-		article           *domain.Article
-		slug, title, body *string
-		wantErr           error
-		wantSlug          string
-		wantTitle         string
-		wantUpdatedAt     time.Time
+		name          string
+		article       *domain.Article
+		slug          *string
+		title         *string
+		body          *string
+		wantErr       error
+		wantSlug      string
+		wantTitle     string
+		wantUpdatedAt time.Time
 	}{
 		{
 			name:          "only the given title changes",
