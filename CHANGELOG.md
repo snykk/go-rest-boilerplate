@@ -23,6 +23,11 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Changed
+
+- **RELEASING describes a sync that adapts the line**: when a line must change with a release of `master`, a
+  `chore/sync-vX.Y.Z` topic merges the tag once, and the topics that adapt the line merge it into themselves.
+
 ## [v0.5.0] - 2026-12-03
 
 The seventh release makes a failing request traceable from its logs: each request's record carries its path,
