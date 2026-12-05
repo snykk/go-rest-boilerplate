@@ -41,6 +41,8 @@ Changes on `master` that are not in a release yet.
 - **The examples hub follows `standard-blog/v0.5.0`**: the README's Examples row says the line is built on
   `v0.5.0` and shows its request logs, and the links of the README and the guides point at
   `standard-blog/v0.5.0`.
+- **RELEASING describes a sync that adapts the line**: when a line must change with a release of `master`, a
+  `chore/sync-vX.Y.Z` topic merges the tag once, and the topics that adapt the line merge it into themselves.
 
 ### Fixed
 
