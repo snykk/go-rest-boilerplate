@@ -80,9 +80,9 @@ func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repo
   transaction of its own, or in a savepoint when its repository runs on a transaction.
 
 The [standard example](../README.md#examples) does this in its `identity` module: the
-[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
+[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
 builds the module's four repositories on one transaction, and
-[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/usecase/login.go)
+[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/usecase/login.go)
 clears the user's failed sign-ins and stores the new session in one unit of work.
 
 ## Module settings
@@ -139,10 +139,10 @@ A module with both public and protected endpoints takes one group of each in its
   answers 500 and is logged.
 
 In the [standard example](../README.md#examples), the
-[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/module.go)
+[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/module.go)
 of the `identity` module creates the issuer and the verifier from the module's settings when `app.open`
 builds the modules, and hands the verifier out as its `Authenticator`.
-[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/routes.go)
+[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/routes.go)
 then mounts it with `auth.Authenticate` on a signed-in group, inside which `auth.Require` makes a group for
 editors.
 
@@ -256,9 +256,9 @@ ended, is dropped and logged. Mail that must not be lost goes through the outbox
 `Sender` succeeds.
 
 The [standard example](../README.md#examples) wires the mailer:
-[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/app.go)
+[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/app.go)
 builds the queue and returns it as the `MailQueue` component that `cmd/server` runs, and
-[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0/internal/modules/identity/gateway/mail)
+[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.5.0/internal/modules/identity/gateway/mail)
 in the `identity` module writes its messages from templates and queues them.
 
 ## Events and the outbox
@@ -293,7 +293,7 @@ on it. `article` shows the publishing side: it announces `ArticleDeleted` after 
   have handled.
 
 The [standard example](../README.md#examples) adds the subscribing side on the in-process bus: a
-[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/transport/event/article_deleted.go)
+[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/comment/transport/event/article_deleted.go)
 in the `comment` module removes the deleted article's comments.
 
 ## Cross-cutting concerns at the use-case boundary
