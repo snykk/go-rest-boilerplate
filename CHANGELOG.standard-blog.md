@@ -35,6 +35,13 @@ Changes on `examples/standard-blog` that are not in a release yet.
   failure while an article is deleted is still logged by the event bus, as `event handler failed`, without a
   stack.
 
+### Fixed
+
+- **The example's README, help and map**: the roles bullet says only the article module's endpoint
+  annotations change, the learning path compares with `origin/master` and lists this release's steps, the
+  Mail bullet points at the identity module's mail gateway, `make help` names Mailpit for `docker-up`, and
+  AGENTS.md's map names CI's `smoke` job.
+
 ## [standard-blog/v0.4.0] - 2026-11-28
 
 The first release of the standard example grows the core into a blog with users: an identity module with JWT

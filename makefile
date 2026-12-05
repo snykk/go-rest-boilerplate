@@ -50,7 +50,7 @@ migrate-create: ## Create a migration: make migrate-create name=<module>_<action
 seed: ## Create the development accounts and sample content; safe to run twice
 	go run ./cmd/seed
 
-docker-up: ## Build and start Postgres, the migrations and the API
+docker-up: ## Build and start Postgres, the migrations, Mailpit and the API
 	$(COMPOSE) up --build -d
 
 docker-down: ## Stop the stack and delete its database volume

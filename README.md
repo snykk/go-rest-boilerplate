@@ -95,7 +95,8 @@ the patterns you need.
 
 - **Mail.** The core's `internal/platform/mailer` is wired in: `cmd/server` runs its bounded in-memory queue
   beside the HTTP server, the `MAIL_` settings configure it, and the compose stack runs Mailpit, which keeps
-  every message instead of delivering it.
+  every message instead of delivering it. On `master`, [docs/extending.md](docs/extending.md) describes the
+  core, where no module sends mail; here the identity module's `gateway/mail` does.
 - **Sign-in.** The `identity` module: register, verify the email with a mailed code, sign in, refresh with
   rotating tokens, sign out, reset or change a password, lock an account after repeated failures, and log
   security events. It builds on the core's `internal/platform/auth/jwt`, `password` and `random`, which sign
@@ -104,9 +105,9 @@ the patterns you need.
   adds to the keys of `LOG_REDACT_KEYS`.
 - **Roles on the article routes.** Reading published articles stays public; creating, changing, publishing and
   deleting them, and reading drafts, need a signed-in editor. `internal/app/routes.go` puts
-  `auth.Authenticate` and `auth.Require` on the groups, and the article module's code does not change: its
-  endpoint annotations declare the bearer scheme and the 401 and 403 answers in the OpenAPI document, and a
-  line of its card says so.
+  `auth.Authenticate` and `auth.Require` on the groups, and of the article module's code only its endpoint
+  annotations change: they declare the bearer scheme and the 401 and 403 answers in the OpenAPI document, and
+  a line of its card says so.
 - **A second module that calls two others.** `comment` lets a signed-in user comment on a published article.
   It reaches `article` and `identity` only through their `contract/` packages, wrapped in its own
   `gateway/article` and `gateway/identity`.
@@ -199,10 +200,11 @@ The password reset is the same shape: `POST /v1/auth/password/forgot` mails a to
 ### Learning path
 
 One commit per step, each of them building and passing its tests.
-`git log --reverse --oneline --no-merges master..HEAD` lists them in this order, among the commits that only
-record changes in `CHANGELOG.standard-blog.md` or prepare a release. The platform packages the steps build on,
-`mailer`, `auth/jwt`, `password` and `random`, came to `master` in v0.4.0, as [CHANGELOG.md](CHANGELOG.md)
-records.
+`git log --reverse --oneline --no-merges origin/master..HEAD` lists them in this order, among commits that
+record changes in `CHANGELOG.standard-blog.md`, prepare a release, or fix or test earlier steps. The platform
+packages the steps build on came to `master` in v0.4.0 (`mailer`, `auth/jwt`, `password` and `random`) and in
+v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use), as
+[CHANGELOG.md](CHANGELOG.md) records.
 
 | Step | Commit | What to read |
 |---|---|---|
@@ -214,6 +216,9 @@ records.
 | 6 | `feat(comment): remove a deleted article's comments on ArticleDeleted` | `comment/transport/event`: an event against the direction of a dependency |
 | 7 | `feat(seed): add seed data that runs twice` | `cmd/seed`: development data through the application's own handler |
 | 8 | `docs: describe the standard example and run CI on example branches` | this section, and the compose smoke test that CI runs on the line |
+| 9 | `feat(identity): record store errors with their origin` | `identity/gateway/postgres` and `identity/transport/rest/errors.go`: `errstack` at the first wrap, `httpserver.RecordError` where the response is decided |
+| 10 | `feat(identity): redact the verification code in request logs` | `identity/module.go` and `internal/app/handler.go`: a module's own secret keys in the access record's redaction |
+| 11 | `feat(comment): record store errors with their origin` | `comment/gateway/postgres` and `comment/transport/rest/errors.go`: the same, and that the event path logs no stack |
 
 ### Releases of this example
 
