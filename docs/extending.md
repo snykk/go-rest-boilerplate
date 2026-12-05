@@ -65,11 +65,14 @@ transaction both are, so the gateway builds each one on the transaction:
 type UnitOfWork struct{ pool *pgxpool.Pool }
 
 func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repositories) error) error {
-	return pgx.BeginFunc(ctx, u.pool, func(transaction pgx.Tx) error {
+	return database.InTransaction(ctx, u.pool, "order unit of work", func(transaction pgx.Tx) error {
 		return work(usecase.Repositories{Orders: NewOrderRepo(transaction), Stock: NewStockRepo(transaction)})
 	})
 }
 ```
+
+A failed begin or commit comes back from `database.InTransaction` wrapped with `errstack`, so the request's
+record shows where the transaction failed, and the error `work` returns comes back unchanged.
 
 - `Repositories` holds only the module's own repositories, so a unit of work never spans two modules. Another
   module learns of the change through an event (see [Events and the outbox](#events-and-the-outbox)).

@@ -119,8 +119,9 @@ Dependencies point inwards, and `internal/archtest` checks them.
 3. Write the gateway on a `database.Querier` and its integration tests with
    `testenv.Postgres(t, migrations.FS)`. Translate driver errors (unique violations, malformed IDs, no rows)
    into domain errors, and wrap any other infrastructure error with `errstack.Wrap(err, "<operation>")`, so
-   the request's record shows where it failed. The message names the operation, never a value: the record
-   writes `error` as it is, never redacted.
+   the request's record shows where it failed. Run a transaction with `database.InTransaction`, which wraps a
+   failed begin or commit the same way. The message names the operation, never a value: the record writes
+   `error` as it is, never redacted.
 4. Create the table: `make migrate-create name=<name>_<action>`, then fill in `-- +goose Up` and
    `-- +goose Down`.
 5. Write the transport: the `UseCases` interface, one file per endpoint with its swag annotations and

@@ -192,7 +192,9 @@ The steps in detail are in [internal/modules/README.md](internal/modules/README.
 - An unexpected error is recorded once, with `httpserver.RecordError`, where the response is decided: the
   transport's `errors.go`. It joins the request's access record as `error` and `error_stack`. A gateway wraps
   an infrastructure error with `errstack.Wrap(err, "<operation>")`, so `error_stack` runs from the gateway
-  that met it up through the use case that called it; a domain error stays a plain sentinel.
+  that met it up through the use case that called it; a domain error stays a plain sentinel. A gateway runs
+  a transaction with `database.InTransaction`, which wraps a failed begin or commit the same way and returns
+  the work's errors as they are.
 - Code on a request's path, such as a handler, a middleware or a gateway, adds an attribute to the request's
   access record with `httpserver.AddLogAttrs`, such as `slog.String("order_id", id)`.
 - HTTP requests and SQL queries get spans and metrics without code in the modules. A span around a use case

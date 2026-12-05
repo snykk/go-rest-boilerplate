@@ -23,6 +23,19 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Added
+
+- **Transactions that report where they failed**: `database.InTransaction(ctx, db, operation, fn)` runs a
+  gateway's transaction, or a savepoint on a transaction. A failed begin or commit comes back wrapped with
+  `errstack` under the operation's name, so the request's record shows `error_stack` from the gateway, and the
+  errors `fn` returns come back unchanged. The Units of work guide, the module guide and AGENTS.md use it.
+
+### Fixed
+
+- **A failed transaction of an article update shows where it failed**: `ArticleRepo.Update`, behind the
+  update and publish endpoints, runs in `database.InTransaction`, so a begin or commit failure is logged with
+  its `error_stack`.
+
 ## [v0.5.0] - 2026-12-03
 
 The seventh release makes a failing request traceable from its logs: each request's record carries its path,
