@@ -14,6 +14,11 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+### Added
+
+- **A test of the sign-in race on Postgres**: a sign-in and a password reset run against each other in both
+  orders on real tables; the sign-in's session ends revoked, or the sign-in is refused.
+
 ### Changed
 
 - **Built on master v0.5.0**: the line merges master's v0.4.2 and v0.5.0, so each request's access record
