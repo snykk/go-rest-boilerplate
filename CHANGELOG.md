@@ -23,6 +23,18 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Added
+
+- **A module's own secret keys**: `docs/extending.md` shows how a module declares the keys of its request
+  bodies that hold a secret no secret word names, such as a verification `code`, and how the application adds
+  them to the access record's redaction.
+
+### Changed
+
+- **The examples hub follows `standard-blog/v0.5.0`**: the README's Examples row says the line is built on
+  `v0.5.0` and shows its request logs, and the links of the README and the guides point at
+  `standard-blog/v0.5.0`.
+
 ## [v0.5.0] - 2026-12-03
 
 The seventh release makes a failing request traceable from its logs: each request's record carries its path,
