@@ -112,15 +112,9 @@ func newHandler(t *testing.T, config app.Config, deps app.Deps) http.Handler {
 
 func newIdentity(t *testing.T, config app.Config, deps app.Deps) *identity.Module {
 	t.Helper()
-	module, err := identity.New(identity.Deps{
-		Pool:    deps.Pool,
-		Log:     deps.Log,
-		Mail:    deps.Mail,
-		Service: config.Platform.Service,
-		Config:  config.Identity,
-	})
+	module, err := app.NewIdentity(config, deps)
 	if err != nil {
-		t.Fatalf("identity.New = %v", err)
+		t.Fatalf("NewIdentity = %v", err)
 	}
 	return module
 }

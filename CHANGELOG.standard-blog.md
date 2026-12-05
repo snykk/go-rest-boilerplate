@@ -19,6 +19,8 @@ Changes on `examples/standard-blog` that are not in a release yet.
 - **The verification code stays out of the logs**: the identity module names `code` among the keys of its
   request bodies that hold a secret, and the application redacts them in the access record besides the keys
   of `LOG_REDACT_KEYS`.
+- **A test of the sign-in race on Postgres**: a sign-in and a password reset run against each other in both
+  orders on real tables; the sign-in's session ends revoked, or the sign-in is refused.
 
 ### Changed
 
