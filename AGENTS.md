@@ -195,6 +195,9 @@ The steps in detail are in [internal/modules/README.md](internal/modules/README.
   that met it up through the use case that called it; a domain error stays a plain sentinel.
 - Code on a request's path, such as a handler, a middleware or a gateway, adds an attribute to the request's
   access record with `httpserver.AddLogAttrs`, such as `slog.String("order_id", id)`.
+- An event handler returns an unexpected error and never logs it itself: the bus records it in
+  `event handler failed` with its `error_stack`, and a gateway on the handler's path wraps it with
+  `errstack.Wrap` as on a request's path.
 - HTTP requests and SQL queries get spans and metrics without code in the modules. A span around a use case
   or an outgoing call, and a business metric, go where
   [docs/extending.md](docs/extending.md#tracing-with-opentelemetry) shows.
