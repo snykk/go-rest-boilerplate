@@ -3,7 +3,6 @@ package postgres
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -11,6 +10,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/comment/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/comment/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 const codeInvalidTextRepresentation = "22P02"
@@ -38,5 +38,5 @@ func translateID(err error, operation string) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrNotFound
 	}
-	return fmt.Errorf("%s: %w", operation, err)
+	return errstack.Wrap(err, operation)
 }

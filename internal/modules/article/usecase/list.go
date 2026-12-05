@@ -17,9 +17,10 @@ type ListInput struct {
 // ListOutput is one page of articles, newest first, with the number of all matches and the page bounds
 // that were used.
 type ListOutput struct {
-	Items         []ArticleView
-	Total         int
-	Limit, Offset int
+	Items  []ArticleView
+	Total  int
+	Limit  int
+	Offset int
 }
 
 // List returns the page of articles that input selects. It returns the store's error when it fails.

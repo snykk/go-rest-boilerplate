@@ -23,7 +23,10 @@ const helloWorld = "hello-world"
 // Accounts are the credentials of the two accounts Seed creates: an editor, who holds the roles reader and
 // editor, and a reader.
 type Accounts struct {
-	EditorEmail, EditorPassword, ReaderEmail, ReaderPassword string
+	EditorEmail    string
+	EditorPassword string
+	ReaderEmail    string
+	ReaderPassword string
 }
 
 // seeder holds what the steps of Seed share.
@@ -114,8 +117,10 @@ func (s *seeder) provision(ctx context.Context, accounts Accounts) error {
 }
 
 type articleSeed struct {
-	slug, title, body string
-	publish           bool
+	slug    string
+	title   string
+	body    string
+	publish bool
 }
 
 func (s *seeder) createArticles(ctx context.Context, editor string) error {

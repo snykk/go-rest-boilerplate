@@ -1,0 +1,34 @@
+# Checks every week that each example line (examples/<line>) still merges master, so that a line in trouble is
+# known before a sync is tried. A line whose merge with master would conflict fails the run, which names the
+# files; a line that lacks master's newest version tag gets a warning. .github/scripts/examples.sh check does
+# the work, and RELEASING.md describes the lines and their syncs. The workflow also runs by hand:
+# gh workflow run examples.yml.
+
+name: examples
+
+on:
+  # Mondays at 08:30 UTC: GitHub delays scheduled runs most at the start of an hour.
+  schedule:
+    - cron: "30 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  merge-check:
+    name: Check that the example lines merge master
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Every branch and tag: the example lines, master and its version tags.
+          fetch-depth: 0
+
+      - name: Check the example lines
+        run: bash .github/scripts/examples.sh check

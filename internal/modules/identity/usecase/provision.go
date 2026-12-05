@@ -4,8 +4,10 @@ import "context"
 
 // ProvisionInput is the account Provision creates.
 type ProvisionInput struct {
-	Email, Password, DisplayName string
-	Roles                        []string
+	Email       string
+	Password    string
+	DisplayName string
+	Roles       []string
 }
 
 // Provision stores a new user with the given roles whose email is already verified. It is for the seed data of

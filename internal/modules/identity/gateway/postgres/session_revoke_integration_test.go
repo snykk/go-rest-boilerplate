@@ -76,8 +76,10 @@ func TestSessionRepoRevokeConcurrent(t *testing.T) {
 	tCases := []struct {
 		name string
 		// holder runs first, in a transaction that stays open while waiter waits for it.
-		holder, waiter               sessionCall
-		wantHolderErr, wantWaiterErr error
+		holder        sessionCall
+		waiter        sessionCall
+		wantHolderErr error
+		wantWaiterErr error
 	}{
 		{name: "a rotation that started first is revoked with its family", holder: rotate, waiter: revoke},
 		{

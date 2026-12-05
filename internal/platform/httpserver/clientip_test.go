@@ -12,8 +12,10 @@ import (
 func TestClientIP(t *testing.T) {
 	trusted := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
 	tCases := []struct {
-		name, remote, want string
-		xff                []string // one entry per X-Forwarded-For header line
+		name   string
+		remote string
+		want   string
+		xff    []string // one entry per X-Forwarded-For header line
 	}{
 		{
 			name:   "an untrusted peer's header is ignored",

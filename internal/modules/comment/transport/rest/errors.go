@@ -2,7 +2,6 @@ package rest
 
 import (
 	"errors"
-	"log/slog"
 	"net/http"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/comment/domain"
@@ -48,7 +47,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		}
 	}
 
-	h.log.LogAttrs(r.Context(), slog.LevelError, "comment request failed", slog.String("error", err.Error()))
+	httpserver.RecordError(r, h.log, err)
 	httpserver.WriteProblem(w, r, httpserver.Problem{
 		Status: http.StatusInternalServerError,
 		Code:   "internal",

@@ -67,8 +67,10 @@ func TestSessionRepoRevokeAllConcurrent(t *testing.T) {
 	tCases := []struct {
 		name string
 		// holder runs first, in a transaction that stays open while waiter waits for it.
-		holder, waiter               func(ctx context.Context, sessions *postgres.SessionRepo, userID string) error
-		wantHolderErr, wantWaiterErr error
+		holder        func(ctx context.Context, sessions *postgres.SessionRepo, userID string) error
+		waiter        func(ctx context.Context, sessions *postgres.SessionRepo, userID string) error
+		wantHolderErr error
+		wantWaiterErr error
 	}{
 		{name: "a rotation that started first is revoked with the rest", holder: rotate, waiter: revokeAll},
 		{

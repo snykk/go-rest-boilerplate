@@ -2,9 +2,9 @@ package postgres
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/comment/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // Create inserts comment.
@@ -14,7 +14,7 @@ func (r *CommentRepo) Create(ctx context.Context, comment *domain.Comment) error
 		comment.ID(), comment.ArticleID(), comment.AuthorID(), comment.AuthorName(), comment.Body(),
 		comment.CreatedAt())
 	if err != nil {
-		return fmt.Errorf("insert comment: %w", err)
+		return errstack.Wrap(err, "insert comment")
 	}
 	return nil
 }

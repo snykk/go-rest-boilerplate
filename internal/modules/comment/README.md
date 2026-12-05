@@ -41,9 +41,10 @@ matches both and neither is more specific.
 |---|---|---|---|
 | `ArticleDeleted` | `article/contract` | `comment.article-deleted` | `DeleteForArticle` removes every comment on the article |
 
-Delivery is in process and at most once. The handler returns a use case's failure to the bus, which logs it with
-the article's ID, and nothing retries the event; the comments of that article stay in the table, and the list
-answers 404 for an article that no longer exists, so they are never shown.
+Delivery is in process and at most once. The handler returns a use case's failure, wrapped with the article's
+ID, to the bus, which logs it as `event handler failed`, with the error's text and no stack. Nothing retries
+the event: the comments of that article stay in the table, and the list answers 404 for an article that no
+longer exists, so they are never shown.
 
 ## Settings
 
@@ -64,6 +65,9 @@ Read by `config.go`; the application reports an invalid value at start-up.
   editor.
 - `DeleteForArticle` removes every comment on an article, and is how the module reacts to `ArticleDeleted`;
   calling it again changes nothing. All times are UTC.
+- An unexpected error is recorded once, in `transport/rest/errors.go` with `httpserver.RecordError`, and joins
+  the request's access record with its `error_stack`; the gateways wrap a store error with `errstack.Wrap`
+  where they first meet it.
 
 ## Table: `comments`
 

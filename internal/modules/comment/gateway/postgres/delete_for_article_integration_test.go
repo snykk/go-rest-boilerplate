@@ -4,10 +4,15 @@ package postgres_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/comment/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/comment/gateway/postgres"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
+	"github.com/snykk/go-rest-boilerplate/internal/testenv"
+	"github.com/snykk/go-rest-boilerplate/migrations"
 )
 
 // DeleteForArticle removes every comment on one article and leaves the comments on the others. An article with
@@ -47,6 +52,39 @@ func TestCommentRepoDeleteForArticle(t *testing.T) {
 			}
 			if _, err := repo.ByID(t.Context(), kept.ID()); err != nil {
 				t.Errorf("ByID of a comment on another article = %v, want it kept", err)
+			}
+		})
+	}
+}
+
+// DeleteForArticle returns an error that carries the frames of the repository code that met it when the store
+// fails.
+func TestCommentRepoDeleteForArticleFrames(t *testing.T) {
+	tCases := []struct {
+		name      string
+		wantFrame string // the prefix of the error's first frame
+	}{
+		{
+			name:      "a store that fails gives an error whose frames start in DeleteForArticle",
+			wantFrame: "internal/modules/comment/gateway/postgres/delete_for_article.go:",
+		},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := testenv.Postgres(t, migrations.FS)
+			if _, err := pool.Exec(t.Context(), "DROP TABLE comments"); err != nil {
+				t.Fatalf("drop the comments table = %v", err)
+			}
+
+			err := postgres.NewCommentRepo(pool).DeleteForArticle(t.Context(), id.New())
+
+			if err == nil {
+				t.Fatalf("DeleteForArticle = nil, want an error")
+			}
+			frames := errstack.Frames(err)
+			if len(frames) == 0 || !strings.HasPrefix(frames[0], tc.wantFrame) {
+				t.Errorf("errstack.Frames(%v) = %q, want it to start with %s", err, frames, tc.wantFrame)
 			}
 		})
 	}

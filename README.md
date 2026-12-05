@@ -31,6 +31,8 @@ This branch, `examples/standard-blog`, is an example built on that core:
 - Production logging with `log/slog`, in text or JSON:
   - the service, version and environment on every record;
   - the request, trace and span IDs of the request, and the file and line of the logging call;
+  - one record per request with its query and body, redacted by key, the caller and, for an unexpected
+    error, the code path from the gateway that met it up through the use case;
   - secrets redacted;
   - a level that operators change while the service runs.
 - OpenTelemetry traces and metrics:
@@ -47,6 +49,7 @@ This branch, `examples/standard-blog`, is an example built on that core:
   architecture's import rules as a test.
 - Tooling: a distroless container image, a compose stack, golangci-lint, and CI with drift checks for the
   generated code.
+- Example lines that grow the core into fuller services, each a branch of its own: see [Examples](#examples).
 
 ## Quick start
 
@@ -92,16 +95,19 @@ the patterns you need.
 
 - **Mail.** The core's `internal/platform/mailer` is wired in: `cmd/server` runs its bounded in-memory queue
   beside the HTTP server, the `MAIL_` settings configure it, and the compose stack runs Mailpit, which keeps
-  every message instead of delivering it.
+  every message instead of delivering it. On `master`, [docs/extending.md](docs/extending.md) describes the
+  core, where no module sends mail; here the identity module's `gateway/mail` does.
 - **Sign-in.** The `identity` module: register, verify the email with a mailed code, sign in, refresh with
   rotating tokens, sign out, reset or change a password, lock an account after repeated failures, and log
   security events. It builds on the core's `internal/platform/auth/jwt`, `password` and `random`, which sign
-  and verify HS256 access tokens, hash passwords and draw codes. Users are `reader`s or `editor`s.
+  and verify HS256 access tokens, hash passwords and draw codes. Users are `reader`s or `editor`s. The
+  verification code is redacted in the access record through the module's `RedactKeys`, which `internal/app`
+  adds to the keys of `LOG_REDACT_KEYS`.
 - **Roles on the article routes.** Reading published articles stays public; creating, changing, publishing and
   deleting them, and reading drafts, need a signed-in editor. `internal/app/routes.go` puts
-  `auth.Authenticate` and `auth.Require` on the groups, and the article module's code does not change: its
-  endpoint annotations declare the bearer scheme and the 401 and 403 answers in the OpenAPI document, and a
-  line of its card says so.
+  `auth.Authenticate` and `auth.Require` on the groups, and of the article module's code only its endpoint
+  annotations change: they declare the bearer scheme and the 401 and 403 answers in the OpenAPI document, and
+  a line of its card says so.
 - **A second module that calls two others.** `comment` lets a signed-in user comment on a published article.
   It reaches `article` and `identity` only through their `contract/` packages, wrapped in its own
   `gateway/article` and `gateway/identity`.
@@ -194,10 +200,11 @@ The password reset is the same shape: `POST /v1/auth/password/forgot` mails a to
 ### Learning path
 
 One commit per step, each of them building and passing its tests.
-`git log --reverse --oneline --no-merges master..HEAD` lists them in this order, among the commits that only
-record changes in `CHANGELOG.standard-blog.md` or prepare a release. The platform packages the steps build on,
-`mailer`, `auth/jwt`, `password` and `random`, came to `master` in v0.4.0, as [CHANGELOG.md](CHANGELOG.md)
-records.
+`git log --reverse --oneline --no-merges origin/master..HEAD` lists them in this order, among commits that
+record changes in `CHANGELOG.standard-blog.md`, prepare a release, or fix or test earlier steps. The platform
+packages the steps build on came to `master` in v0.4.0 (`mailer`, `auth/jwt`, `password` and `random`) and in
+v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use), as
+[CHANGELOG.md](CHANGELOG.md) records.
 
 | Step | Commit | What to read |
 |---|---|---|
@@ -209,12 +216,16 @@ records.
 | 6 | `feat(comment): remove a deleted article's comments on ArticleDeleted` | `comment/transport/event`: an event against the direction of a dependency |
 | 7 | `feat(seed): add seed data that runs twice` | `cmd/seed`: development data through the application's own handler |
 | 8 | `docs: describe the standard example and run CI on example branches` | this section, and the compose smoke test that CI runs on the line |
+| 9 | `feat(identity): record store errors with their origin` | `identity/gateway/postgres` and `identity/transport/rest/errors.go`: `errstack` at the first wrap, `httpserver.RecordError` where the response is decided |
+| 10 | `feat(identity): redact the verification code in request logs` | `identity/module.go` and `internal/app/handler.go`: a module's own secret keys in the access record's redaction |
+| 11 | `feat(comment): record store errors with their origin` | `comment/gateway/postgres` and `comment/transport/rest/errors.go`: the same, and that the event path logs no stack |
 
 ### Releases of this example
 
 | Release | Built on | What it brings |
 |---|---|---|
 | [`standard-blog/v0.4.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0) | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | The `identity` module with JWT sign-in and roles, the `comment` module, and seed data |
+| [`standard-blog/v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.5.0) | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | Master's request logging on the line: `identity` and `comment` record a request's unexpected error with its origin, and the verification code stays out of the logs |
 
 Each release is a tag `standard-blog/vX.Y.Z` on `examples/standard-blog`, built on a release of `master`;
 [CHANGELOG.standard-blog.md](CHANGELOG.standard-blog.md) records what each one changed.
@@ -240,6 +251,8 @@ counts as unset.
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `LOG_FORMAT` | `text` in development, `json` in production | `text` or `json` |
 | `LOG_SOURCE` | `true` | Adds `source`, the file and line of each logging call |
+| `LOG_REDACT_KEYS` | none | Key names, comma-separated, matched whole and in any case: their values in a request's body or query are written as `[REDACTED]` |
+| `LOG_BODY_MAX_BYTES` | `4096` | The longest request body or query a record keeps, after redaction; `0` keeps none |
 | `SWAGGER_ENABLED` | `true` in development, `false` in production | |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | none | OTLP/HTTP base URL of the collector traces and metrics are pushed to, such as `http://collector:4318`; the other `OTEL_EXPORTER_OTLP_*` variables of the process environment also apply, and `OTEL_RESOURCE_ATTRIBUTES` adds resource attributes |
 | `TRACING_SAMPLE_RATIO` | `1` | Share of new traces recorded, 0 to 1; a trace the caller sampled is always recorded; metrics are never sampled |
@@ -356,11 +369,55 @@ module cards, [internal/modules/article/README.md](internal/modules/article/READ
 
 - **Logs.**
   - Every record carries `service`, `version` and `env`. Inside a request it also carries `request_id`,
-    `trace_id` and `span_id`, and with `LOG_SOURCE` it carries `source`, such as
-    `internal/modules/article/transport/rest/errors.go:36`.
-  - The value of a key that names a secret, such as `password`, `token` or `authorization`, is written as
-    `[REDACTED]`.
-  - Probes (`/health`, `/ready`) are logged at `DEBUG`.
+    `trace_id` and `span_id`, and with `LOG_SOURCE` it carries `source`, the file and line of the logging
+    call.
+  - Each request writes one access record, `http request`, with `method`, `route` (the route pattern, or
+    `unmatched`), `path` (as sent, escaped, cut at 2048 bytes), `status`, `bytes`, `duration_ms` and
+    `client_ip`, and, when they apply:
+    - `request.query`, the query's parameters as a JSON object, or a marker when the query does not parse;
+    - `request.body`, the body the handler read: when it is one JSON value, whatever its `Content-Type`, as
+      sent without the whitespace between its tokens; any other body, one the handler did not read to its
+      end, or one over 1 MiB, as a marker such as `[multipart/form-data, 5120 bytes]`;
+    - `code`, the problem's code, when the response is a problem;
+    - `errors`, when the problem lists invalid fields, as `validation_failed` does: the `field`, cut at 128
+      bytes, and `rule` of each, at most 20, with `errors_total`, their number, when there are more;
+    - `user_id`, when `auth.Authenticate` identified the caller;
+    - `error` and `error_stack`, for an unexpected error: its text and, when a gateway wrapped it with
+      `errstack`, the frames from that gateway up through the use case and the handler, without those of the
+      HTTP middleware (`httpserver`, `auth`), innermost first, at most 10;
+    - `panic` and `stack`, for a panic;
+    - the attributes that code on the request's path adds with `httpserver.AddLogAttrs`.
+
+    ```json
+    {"time":"…","level":"ERROR","msg":"http request","service":"go-rest-boilerplate","version":"dev",
+     "env":"development","method":"POST","route":"POST /v1/articles","path":"/v1/articles","status":500,
+     "bytes":167,"duration_ms":81,"client_ip":"192.168.65.1",
+     "request":{"body":"{\"slug\":\"hello\",\"title\":\"Hello\",\"body\":\"B\"}"},
+     "error":"insert article: failed to connect to `user=app database=app`: …",
+     "error_stack":["internal/modules/article/gateway/postgres/article_repo.go:43",
+                    "internal/modules/article/gateway/postgres/create.go:16",
+                    "internal/modules/article/usecase/create.go:24",
+                    "internal/modules/article/transport/rest/create.go:43"],
+     "code":"internal","request_id":"…","trace_id":"…","span_id":"…","source":"…"}
+    ```
+
+  - Levels: probes (`/health`, `/ready`) at `DEBUG`; a response with status 500 or more at `ERROR`, with 400
+    or more at `WARN`, and any other at `INFO`; a request that panicked at `ERROR`, whatever its status or
+    path. `LOG_LEVEL=warn` keeps refused requests and server errors only. A record the level filters out is
+    never built, so it costs no parsing or redaction.
+  - Redaction: in every record, the value of a key that contains `password`, `passwd`, `secret`, `token`,
+    `authorization`, `cookie`, `api_key`, `apikey` or `private_key`, in any case, is written as `[REDACTED]`.
+    In `request.query` and `request.body` that holds at any depth, inside arrays too, and also for the key
+    names `LOG_REDACT_KEYS` lists, matched whole and in any case. The query and a JSON body are then cut at
+    `LOG_BODY_MAX_BYTES` bytes, with `…[truncated, <n> bytes]` appended; `0` keeps neither. The access record
+    holds no header. Nothing else is redacted: `path` is written as sent, cut at 2048 bytes, whatever
+    `LOG_BODY_MAX_BYTES`, so a secret never goes in a path segment; `error`, `panic` and the attributes a
+    module adds are written as they are, so an error message never quotes a submitted value, and an
+    `errstack.Wrap` message names an operation, never a value.
+  - Logs hold personal data: `request.body` keeps what the client sent, such as a name or an email address,
+    unless its key is redacted. Limit who may read the logs and how long they are kept, list a project's
+    sensitive keys in `LOG_REDACT_KEYS`, or set `LOG_BODY_MAX_BYTES=0` where no body or query may be kept;
+    the path stays.
 - **Traces.**
   - A request continues the caller's `traceparent`. Its span is named after its route, such as
     `GET /v1/articles/{id}`.
@@ -409,9 +466,9 @@ internal/modules/identity   users and sign-in: domain, usecase, transport/rest, 
                             gateway/mail, contract, api.go
 internal/modules/comment    comments: domain, usecase, transport/rest, transport/event, gateway/postgres,
                             gateway/article, gateway/identity
-internal/platform/*         config, logger, telemetry, buildinfo, requestid, id, random, clock, validate,
-                            database, migrate, httpserver, auth (and auth/jwt), password, mailer, events,
-                            lifecycle
+internal/platform/*         config, logger, errstack, telemetry, buildinfo, requestid, id, random, clock,
+                            validate, database, migrate, httpserver, auth (and auth/jwt), password, mailer,
+                            events, lifecycle
 internal/archtest           the import rules as a test
 internal/testenv            Postgres for integration tests
 migrations/                 SQL migrations, embedded into the migrate binary
@@ -431,6 +488,27 @@ rules for ports and for calls between modules.
 [docs/extending.md](docs/extending.md) names the place for each capability a growing service adds: units of
 work, module settings, authentication, background jobs, events and the outbox, caching, external APIs,
 OpenTelemetry, rate limits, idempotency keys, multi-tenancy, feature flags and gRPC.
+
+## Examples
+
+An example line is a branch beside `master` that grows the core into a fuller service and receives only
+release merges; [RELEASING.md](RELEASING.md#example-lines) describes how a line is released and kept in
+step with `master`.
+
+| Line | Built on | Modules | What it shows | Start |
+|---|---|---|---|---|
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+
+**Learning path.** Start on `master`, then go on to a line:
+
+1. On `master`, read [AGENTS.md](AGENTS.md) for the rules of the code, the
+   [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
+   endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
+2. On the line, read the section of its README named after it, such as
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/README.md#examples-standard-blog),
+   for what the line adds and how to run it. Its
+   [learning path](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/README.md#learning-path)
+   then walks the line's commits in order, one step per commit.
 
 ## Testing
 
@@ -457,6 +535,8 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.3.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.3.0) | go-rest-boilerplate modular core release | A minimal modular monolith on `net/http`: one reference module, platform packages, architecture test |
 | [`v0.4.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.0) | go-rest-boilerplate platform packages release | JWT access tokens, password hashing, random codes and tokens, an SMTP mailer, and secret settings that never print |
 | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | go-rest-boilerplate example lines release | Release tooling for example lines; the problem code of a refused value |
+| [`v0.4.2`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.2) | go-rest-boilerplate examples hub release | The Examples section, guide links to the standard example, and a weekly merge check of the example lines |
+| [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | go-rest-boilerplate request logging release | Request data, caller and the origin of errors in each request's record, with levels that decide what is written |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.

@@ -3,12 +3,12 @@ package postgres
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // Rotate spends the session with the given token hash, when it is live at now, stores next with the spent
@@ -65,7 +65,7 @@ func rotate(
 		return revokeIfReused(ctx, transaction, tokenHash, now, grace)
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("spend session: %w", err)
+		return "", false, errstack.Wrap(err, "spend session")
 	}
 
 	next.UserID, next.Family = userID, family
@@ -88,7 +88,7 @@ func revokeIfReused(
 		`SELECT user_id, family, spent_at, revoked_at FROM sessions WHERE token_hash = $1`, tokenHash).
 		Scan(&userID, &family, &spentAt, &revokedAt)
 	if err != nil {
-		return "", false, fmt.Errorf("read session: %w", err)
+		return "", false, errstack.Wrap(err, "read session")
 	}
 	if revokedAt != nil || spentAt == nil || spentAt.After(now.Add(-grace)) {
 		return "", false, nil
