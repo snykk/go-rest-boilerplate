@@ -9,11 +9,15 @@ import (
 // ArticleView is an article as the use cases return it: plain data, so no caller outside the use cases holds
 // the entity or changes it.
 type ArticleView struct {
-	ID, Slug, Title, Body string
-	Status                domain.Status
+	ID     string
+	Slug   string
+	Title  string
+	Body   string
+	Status domain.Status
 	// PublishedAt is nil for a draft.
-	PublishedAt          *time.Time
-	CreatedAt, UpdatedAt time.Time
+	PublishedAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // PageSize bounds the pages List returns.

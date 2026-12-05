@@ -62,6 +62,12 @@ type Log struct {
 	Format string
 	// Source adds the file and line of the logging call to every record.
 	Source bool
+	// RedactKeys are request data keys, matched whole and case-insensitively, whose values are written as
+	// redacted in addition to the secret words every log redacts.
+	RedactKeys []string
+	// BodyMaxBytes is the most bytes of a request's body or query, after redaction, a record keeps; 0 keeps
+	// neither.
+	BodyMaxBytes int64
 }
 
 // Telemetry configures OpenTelemetry traces and metrics.
@@ -125,9 +131,11 @@ func FromEnv(source Source) (Config, error) {
 		format = "json"
 	}
 	config.Log = Log{
-		Level:  reader.level("LOG_LEVEL", slog.LevelInfo),
-		Format: reader.OneOf("LOG_FORMAT", format, "text", "json"),
-		Source: reader.Bool("LOG_SOURCE", true),
+		Level:        reader.level("LOG_LEVEL", slog.LevelInfo),
+		Format:       reader.OneOf("LOG_FORMAT", format, "text", "json"),
+		Source:       reader.Bool("LOG_SOURCE", true),
+		RedactKeys:   reader.List("LOG_REDACT_KEYS"),
+		BodyMaxBytes: reader.NonNegativeInt("LOG_BODY_MAX_BYTES", 4096),
 	}
 
 	config.Telemetry = Telemetry{

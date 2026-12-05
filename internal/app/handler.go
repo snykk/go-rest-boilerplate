@@ -40,7 +40,10 @@ func NewHandler(config Config, deps Deps) (http.Handler, error) {
 		httpserver.Instrument(deps.Telemetry.TracerProvider, deps.Telemetry.MeterProvider, deps.Telemetry.Propagator,
 			probes...),
 		httpserver.RequestID(),
-		httpserver.AccessLog(deps.Log, config.Platform.HTTP.TrustedProxies, probes...),
+		httpserver.AccessLog(deps.Log, config.Platform.HTTP.TrustedProxies, httpserver.RequestData{
+			MaxBytes:   config.Platform.Log.BodyMaxBytes,
+			RedactKeys: config.Platform.Log.RedactKeys,
+		}, probes...),
 		httpserver.Recover(deps.Log),
 		httpserver.SecurityHeaders(config.Platform.Production()),
 		httpserver.CORS(config.Platform.HTTP.CORSAllowedOrigins),

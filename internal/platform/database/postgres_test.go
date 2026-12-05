@@ -10,7 +10,8 @@ import (
 // Open refuses a URL it cannot parse and a server it cannot reach, without hanging.
 func TestOpen(t *testing.T) {
 	tCases := []struct {
-		name, url string
+		name string
+		url  string
 	}{
 		{name: "an unparsable URL is refused", url: "postgres://%zz"},
 		{name: "an unreachable server is refused quickly", url: "postgres://u:p@127.0.0.1:1/db?connect_timeout=2"},

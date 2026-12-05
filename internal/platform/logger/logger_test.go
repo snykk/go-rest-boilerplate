@@ -176,3 +176,30 @@ func TestNew(t *testing.T) {
 		})
 	}
 }
+
+// SecretKey reports whether a key contains a secret word, in any case.
+func TestSecretKey(t *testing.T) {
+	tCases := []struct {
+		name string
+		key  string
+		want bool
+	}{
+		{name: "a plain secret word is secret", key: "password", want: true},
+		{name: "a key containing a secret word is secret", key: "user_password", want: true},
+		{name: "a capitalised secret word is secret", key: "Password", want: true},
+		{name: "an upper-case secret word is secret", key: "API_KEY", want: true},
+		{name: "a token key is secret", key: "refresh_token", want: true},
+		{name: "an ordinary key is not secret", key: "email", want: false},
+		{name: "a short key is not secret", key: "code", want: false},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := logger.SecretKey(tc.key)
+
+			if got != tc.want {
+				t.Errorf("SecretKey(%q) = %v, want %v", tc.key, got, tc.want)
+			}
+		})
+	}
+}
