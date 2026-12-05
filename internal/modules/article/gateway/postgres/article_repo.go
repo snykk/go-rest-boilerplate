@@ -3,7 +3,6 @@ package postgres
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -11,6 +10,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 const (
@@ -40,7 +40,7 @@ func translate(err error, operation string) error {
 	if errors.As(err, &pgErr) && pgErr.Code == codeUniqueViolation && pgErr.ConstraintName == slugIndex {
 		return domain.ErrSlugTaken
 	}
-	return fmt.Errorf("%s: %w", operation, err)
+	return errstack.Wrap(err, operation)
 }
 
 func translateID(err error, operation string) error {

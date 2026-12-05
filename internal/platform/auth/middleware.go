@@ -28,7 +28,8 @@ func (f AuthenticatorFunc) Authenticate(r *http.Request) (Principal, error) { re
 // Authenticate returns middleware that identifies the caller of each request with authenticator and passes the request
 // on with the principal in its context (see PrincipalFrom). A request that authenticator refuses answers 401
 // unauthenticated with the header "WWW-Authenticate: <challenge>", such as "Bearer". When authenticator cannot decide,
-// the request answers 500 internal and the error is logged, never returned.
+// the request answers 500 internal and the error is recorded with httpserver.RecordError through log, never returned.
+// An accepted request adds the principal's ID as user_id to the request's access record (see httpserver.AddLogAttrs).
 func Authenticate(authenticator Authenticator, challenge string, log *slog.Logger) httpserver.Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -42,13 +43,15 @@ func Authenticate(authenticator Authenticator, challenge string, log *slog.Logge
 					Detail: "the request needs valid credentials",
 				})
 			case err != nil:
-				log.LogAttrs(r.Context(), slog.LevelError, "authentication failed", slog.String("error", err.Error()))
+				httpserver.RecordError(r, log, err)
 				httpserver.WriteProblem(w, r, httpserver.Problem{
 					Status: http.StatusInternalServerError,
 					Code:   "internal",
 					Detail: "internal server error",
 				})
 			default:
+				httpserver.AddLogAttrs(r.Context(), slog.String("user_id", principal.ID))
+
 				next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), principal)))
 			}
 		})

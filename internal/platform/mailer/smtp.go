@@ -236,7 +236,10 @@ func writeAlternative(rendered *bytes.Buffer, text, html string) error {
 	writeHeaders(rendered, [][2]string{{"Content-Type", contentType}})
 	rendered.WriteString("\r\n")
 
-	for _, version := range []struct{ contentType, body string }{{textPlain, text}, {textHTML, html}} {
+	for _, version := range []struct {
+		contentType string
+		body        string
+	}{{textPlain, text}, {textHTML, html}} {
 		part, err := parts.CreatePart(textproto.MIMEHeader{
 			"Content-Type":              {version.contentType},
 			"Content-Transfer-Encoding": {"quoted-printable"},

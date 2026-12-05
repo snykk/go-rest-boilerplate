@@ -82,6 +82,20 @@ func (r *Reader) PositiveInt(key string, fallback int64) int64 {
 	return parsed
 }
 
+// NonNegativeInt returns the setting key as an integer of 0 or more, or fallback.
+func (r *Reader) NonNegativeInt(key string, fallback int64) int64 {
+	value, ok := r.lookup(key)
+	if !ok {
+		return fallback
+	}
+	parsed, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || parsed < 0 {
+		r.Fail(key, "must be an integer of 0 or more")
+		return fallback
+	}
+	return parsed
+}
+
 // Ratio returns the setting key as a number from 0 to 1, or fallback.
 func (r *Reader) Ratio(key string, fallback float64) float64 {
 	value, ok := r.lookup(key)
