@@ -98,6 +98,9 @@ The verifier accepts an access token up to 10 seconds past its expiry, for clock
   code or a token refused as expired or as guessed at too often stays in its table, still refused, until a new
   one replaces it, so the cooldown counts from it too: exhausting a code does not bring the next one sooner.
 - No problem or log record carries a password, a code or a token; logs name a message by its kind only.
+- An unexpected error is recorded once, in `transport/rest/errors.go` with `httpserver.RecordError`, and joins
+  the request's access record with its `error_stack`; the gateways wrap a store error with `errstack.Wrap`
+  where they first meet it.
 - Security events are log records, not a separate audit stream: the message `security event` with the
   attributes `event` and `user_id`, never an email or a submitted value. The use cases log them once the write
   they report has succeeded:

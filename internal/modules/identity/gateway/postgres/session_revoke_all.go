@@ -2,10 +2,11 @@ package postgres
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // RevokeAll revokes at now every session of the user that is live at now, in every family. It holds the
@@ -24,7 +25,7 @@ func (r *SessionRepo) RevokeAll(ctx context.Context, userID string, now time.Tim
 			  WHERE user_id = $1 AND spent_at IS NULL AND revoked_at IS NULL AND expires_at > $2`,
 			userID, now)
 		if err != nil {
-			return fmt.Errorf("revoke sessions: %w", err)
+			return errstack.Wrap(err, "revoke sessions")
 		}
 		return nil
 	})
@@ -35,7 +36,7 @@ func (r *SessionRepo) RevokeAll(ctx context.Context, userID string, now time.Tim
 func lockUser(ctx context.Context, transaction pgx.Tx, userID string) error {
 	_, err := transaction.Exec(ctx, `SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE`, userID)
 	if err != nil {
-		return fmt.Errorf("lock user: %w", err)
+		return errstack.Wrap(err, "lock user")
 	}
 	return nil
 }

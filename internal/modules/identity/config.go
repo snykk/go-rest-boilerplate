@@ -24,8 +24,10 @@ type Config struct {
 	// JWTSecret signs and verifies access tokens: at least jwt.MinSecretLength bytes, kept secret. It never
 	// prints: fmt, log/slog and JSON show it as [REDACTED].
 	JWTSecret config.Secret
-	// JWTIssuer and JWTAudience are the iss and aud claims of an access token, which the verifier checks.
-	JWTIssuer, JWTAudience string
+	// JWTIssuer is the iss claim of an access token, which the verifier checks.
+	JWTIssuer string
+	// JWTAudience is the aud claim of an access token, which the verifier checks.
+	JWTAudience string
 	// AccessTTL is the lifetime of an access token, which stays valid until then after a sign-out.
 	AccessTTL time.Duration
 	// RefreshTTL is the lifetime of a refresh token.

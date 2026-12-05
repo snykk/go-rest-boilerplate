@@ -5,13 +5,13 @@ package postgres
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 const usersEmailIndex = "users_email_key"
@@ -53,5 +53,5 @@ func translateUser(err error, operation string) error {
 	case violatesUnique(err, usersEmailIndex):
 		return domain.ErrEmailTaken
 	}
-	return fmt.Errorf("%s: %w", operation, err)
+	return errstack.Wrap(err, operation)
 }

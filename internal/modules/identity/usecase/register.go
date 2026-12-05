@@ -7,7 +7,11 @@ import (
 )
 
 // RegisterInput is the account Register creates.
-type RegisterInput struct{ Email, Password, DisplayName string }
+type RegisterInput struct {
+	Email       string
+	Password    string
+	DisplayName string
+}
 
 // Register stores a new unverified user with the role contract.RoleReader and its verification code in one
 // unit of work, then mails the code. It returns domain.ErrInvalidEmail and domain.ErrWeakPassword before the

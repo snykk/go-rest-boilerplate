@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +10,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // SessionRepo stores refresh-token sessions in the sessions table. A session is live while it is neither
@@ -35,7 +35,7 @@ func insertSession(ctx context.Context, querier database.Querier, session domain
 		 VALUES ($1, $2, $3, $4, $5, $6)`,
 		session.ID, session.UserID, session.Family, session.TokenHash, session.ExpiresAt, session.CreatedAt)
 	if err != nil {
-		return fmt.Errorf("insert session: %w", err)
+		return errstack.Wrap(err, "insert session")
 	}
 	return nil
 }
@@ -52,7 +52,7 @@ func lockOwner(ctx context.Context, transaction pgx.Tx, tokenHash string) (famil
 		return "", false, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("lock the user of the session: %w", err)
+		return "", false, errstack.Wrap(err, "lock the user of the session")
 	}
 	return family, true, nil
 }
@@ -62,7 +62,7 @@ func revokeFamily(ctx context.Context, transaction pgx.Tx, family string, now ti
 	_, err := transaction.Exec(ctx, `UPDATE sessions SET revoked_at = $2 WHERE family = $1 AND revoked_at IS NULL`,
 		family, now)
 	if err != nil {
-		return fmt.Errorf("revoke session family: %w", err)
+		return errstack.Wrap(err, "revoke session family")
 	}
 	return nil
 }

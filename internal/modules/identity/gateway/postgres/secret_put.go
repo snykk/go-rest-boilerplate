@@ -2,10 +2,10 @@ package postgres
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // Put stores secret, with its CreatedAt, as its user's only secret of the repository's kind, replacing the one
@@ -23,7 +23,7 @@ func (r *SecretRepo) Put(ctx context.Context, secret domain.Secret, cooldown tim
 		secret.UserID, secret.Hash, secret.ExpiresAt, secret.Attempts, secret.CreatedAt,
 		secret.CreatedAt.Add(-cooldown))
 	if err != nil {
-		return false, fmt.Errorf("put secret: %w", err)
+		return false, errstack.Wrap(err, "put secret")
 	}
 	return tag.RowsAffected() == 1, nil
 }
