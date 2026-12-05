@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 )
 
@@ -212,5 +214,62 @@ func checkSpans(t *testing.T, ended []sdktrace.ReadOnlySpan, parentID string, wa
 	}
 	if !reflect.DeepEqual(names, want) {
 		t.Errorf("handler spans = %v, want %v", names, want)
+	}
+}
+
+// Publish logs a failed handler's record with error_stack, the frames errstack recorded, when the handler's
+// error has them: a stack recorded in the handler runs through the bus. An error without a stack gets no
+// error_stack.
+func TestBusPublishErrorStack(t *testing.T) {
+	tCases := []struct {
+		name        string
+		handlerErr  func() error
+		wantStack   bool
+		wantFirst   string
+		wantThrough string
+	}{
+		{
+			name:        "an error errstack wrapped logs its frames",
+			handlerErr:  func() error { return errstack.Wrap(errHandlerDown, "notify") },
+			wantStack:   true,
+			wantFirst:   "internal/platform/events/bus_test.go:",
+			wantThrough: "internal/platform/events/bus.go:",
+		},
+		{
+			name:       "an error without a stack logs none",
+			handlerErr: func() error { return errHandlerDown },
+		},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			events.Subscribe(f.bus, "failing", func(context.Context, created) error { return tc.handlerErr() })
+
+			f.bus.Publish(context.Background(), created{ID: "1"})
+
+			var record map[string]any
+			if err := json.Unmarshal(f.logs.Bytes(), &record); err != nil {
+				t.Fatalf("log = %q, want one JSON record: %v", f.logs.String(), err)
+			}
+			stack, logged := record["error_stack"]
+			if !tc.wantStack {
+				if logged {
+					t.Errorf("error_stack = %v, want none", stack)
+				}
+				return
+			}
+			frames, isArray := stack.([]any)
+			if !isArray || len(frames) == 0 {
+				t.Fatalf("error_stack = %v, want a JSON array of frames", stack)
+			}
+			if first := fmt.Sprint(frames[0]); !strings.HasPrefix(first, tc.wantFirst) {
+				t.Errorf("error_stack[0] = %q, want a frame starting with %q", first, tc.wantFirst)
+			}
+			through := func(frame any) bool { return strings.HasPrefix(fmt.Sprint(frame), tc.wantThrough) }
+			if !slices.ContainsFunc(frames, through) {
+				t.Errorf("error_stack = %v, want a frame starting with %q", frames, tc.wantThrough)
+			}
+		})
 	}
 }
