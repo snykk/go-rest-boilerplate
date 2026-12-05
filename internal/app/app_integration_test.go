@@ -162,7 +162,8 @@ func (f *fixture) provision(t *testing.T, email, password string, roles ...strin
 
 // tokens is a token pair as the API returned it.
 type tokens struct {
-	access, refresh string
+	access  string
+	refresh string
 }
 
 // signIn signs in through POST /v1/auth/login and returns the pair.

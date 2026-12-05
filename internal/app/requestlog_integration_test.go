@@ -59,12 +59,13 @@ func accessRecords(t *testing.T, logs string) []accessRecord {
 // that met the error up through the use case that called it. No module writes a failure record of its own.
 func TestNewHandlerRequestLog(t *testing.T) {
 	tCases := []struct {
-		name       string
-		editor     bool   // the request carries the access token of a signed-in editor
+		name string
+		// prepare signs in the request's caller and stores what the request needs. It returns the caller's user
+		// ID and access token, "" for no caller, and the request's body.
+		prepare    func(t *testing.T, f *fixture) (userID, token, body string)
 		breakStore string // the statement that makes the store fail
 		target     string
-		body       string
-		wantBody   string
+		wantBody   string // "" means the body as sent
 		wantQuery  string
 		wantError  string   // text the error holds
 		wantStack  string   // the prefix of the first frame of error_stack
@@ -72,11 +73,15 @@ func TestNewHandlerRequestLog(t *testing.T) {
 		secrets    []string // values the record must not hold
 	}{
 		{
-			name:       "an article the store cannot create",
-			editor:     true,
+			name: "an article the store cannot create",
+			prepare: func(t *testing.T, f *fixture) (string, string, string) {
+				editorID := f.provision(t, "editor@example.com", "editor-password",
+					contract.RoleReader, contract.RoleEditor)
+				editor := f.signIn(t, "editor@example.com", "editor-password").access
+				return editorID, editor, `{"slug":"hello","title":"Hello","body":"B"}`
+			},
 			breakStore: "DROP TABLE articles",
 			target:     "/v1/articles?token=t1",
-			body:       `{"slug":"hello","title":"Hello","body":"B"}`,
 			wantBody:   `{"slug":"hello","title":"[REDACTED]","body":"B"}`,
 			wantQuery:  `{"token":"[REDACTED]"}`,
 			wantError:  "insert article",
@@ -85,15 +90,34 @@ func TestNewHandlerRequestLog(t *testing.T) {
 			secrets:    []string{"Hello", "t1"},
 		},
 		{
-			name:       "a sign-in whose user the store cannot read",
+			name: "a sign-in whose user the store cannot read",
+			prepare: func(*testing.T, *fixture) (string, string, string) {
+				return "", "", `{"email":"x@example.com","password":"p4ssword-1"}`
+			},
 			breakStore: "DROP TABLE users CASCADE",
 			target:     "/v1/auth/login",
-			body:       `{"email":"x@example.com","password":"p4ssword-1"}`,
 			wantBody:   `{"email":"x@example.com","password":"[REDACTED]"}`,
 			wantError:  "select user by email",
 			wantStack:  "internal/modules/identity/gateway/postgres/",
 			wantFrame:  "internal/modules/identity/usecase/login.go:",
 			secrets:    []string{"p4ssword-1"},
+		},
+		{
+			name: "a reader's comment the store cannot create, on a published article",
+			prepare: func(t *testing.T, f *fixture) (string, string, string) {
+				f.provision(t, "editor@example.com", "editor-password",
+					contract.RoleReader, contract.RoleEditor)
+				editor := f.signIn(t, "editor@example.com", "editor-password").access
+				articleID := f.publish(t, editor, "hello")
+				readerID := f.provision(t, "reader@example.com", "reader-password", contract.RoleReader)
+				reader := f.signIn(t, "reader@example.com", "reader-password").access
+				return readerID, reader, commentBody(articleID, "Nice one.")
+			},
+			breakStore: "DROP TABLE comments",
+			target:     "/v1/comments",
+			wantError:  "insert comment",
+			wantStack:  "internal/modules/comment/gateway/postgres/",
+			wantFrame:  "internal/modules/comment/usecase/add.go:",
 		},
 	}
 
@@ -102,11 +126,10 @@ func TestNewHandlerRequestLog(t *testing.T) {
 			f := newFixture(t)
 			f.config.Platform.Log.RedactKeys = []string{"title"}
 			f.handler = newHandler(t, f.config, f.deps)
-			var userID, token string
-			if tc.editor {
-				userID = f.provision(t, "editor@example.com", "editor-password",
-					contract.RoleReader, contract.RoleEditor)
-				token = f.signIn(t, "editor@example.com", "editor-password").access
+			userID, token, body := tc.prepare(t, f)
+			wantBody := tc.wantBody
+			if wantBody == "" {
+				wantBody = body
 			}
 
 			if _, err := f.deps.Pool.Exec(t.Context(), tc.breakStore); err != nil {
@@ -114,7 +137,7 @@ func TestNewHandlerRequestLog(t *testing.T) {
 			}
 
 			f.logs.Reset()
-			recorder := f.do("POST", tc.target, tc.body, token)
+			recorder := f.do("POST", tc.target, body, token)
 
 			wantStatus(t, recorder, 500, "POST "+tc.target+" with the store broken")
 			lines := slices.Collect(strings.Lines(f.logs.String()))
@@ -129,8 +152,8 @@ func TestNewHandlerRequestLog(t *testing.T) {
 			if record.Level != "ERROR" {
 				t.Errorf("level = %s, want ERROR", record.Level)
 			}
-			if record.Request.Body != tc.wantBody {
-				t.Errorf("request.body = %s, want %s", record.Request.Body, tc.wantBody)
+			if record.Request.Body != wantBody {
+				t.Errorf("request.body = %s, want %s", record.Request.Body, wantBody)
 			}
 			if record.Request.Query != tc.wantQuery {
 				t.Errorf("request.query = %s, want %s", record.Request.Query, tc.wantQuery)

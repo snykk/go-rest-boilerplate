@@ -15,9 +15,10 @@ type ListInput struct {
 // ListOutput is one page of comments, newest first, with the number of all matches and the page bounds that
 // were used.
 type ListOutput struct {
-	Items         []CommentView
-	Total         int
-	Limit, Offset int
+	Items  []CommentView
+	Total  int
+	Limit  int
+	Offset int
 }
 
 // List returns the page of comments that input selects on a published article. It returns
