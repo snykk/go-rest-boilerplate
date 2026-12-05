@@ -3,11 +3,11 @@ package postgres
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // Use loads the user's secret of the repository's kind and runs check on it while it holds the secret's row
@@ -56,13 +56,13 @@ func (r *SecretRepo) settle(
 	switch {
 	case checked == nil:
 		if _, err := transaction.Exec(ctx, `DELETE FROM `+r.table+` WHERE user_id = $1`, userID); err != nil {
-			return fmt.Errorf("delete secret: %w", err)
+			return errstack.Wrap(err, "delete secret")
 		}
 		return nil
 	case errors.Is(checked, domain.ErrInvalidCode):
 		_, err := transaction.Exec(ctx, `UPDATE `+r.table+` SET attempts = $2 WHERE user_id = $1`, userID, attempts)
 		if err != nil {
-			return fmt.Errorf("count the wrong guess: %w", err)
+			return errstack.Wrap(err, "count the wrong guess")
 		}
 		return nil
 	}
@@ -73,5 +73,5 @@ func translateSecret(err error, operation string) error {
 	if errors.Is(err, pgx.ErrNoRows) || malformedID(err) {
 		return domain.ErrInvalidCode
 	}
-	return fmt.Errorf("%s: %w", operation, err)
+	return errstack.Wrap(err, operation)
 }

@@ -162,7 +162,8 @@ func (f *fixture) provision(t *testing.T, email, password string, roles ...strin
 
 // tokens is a token pair as the API returned it.
 type tokens struct {
-	access, refresh string
+	access  string
+	refresh string
 }
 
 // signIn signs in through POST /v1/auth/login and returns the pair.
@@ -257,10 +258,11 @@ func wantProblem(t *testing.T, recorder *httptest.ResponseRecorder, status int, 
 
 // NewHandler serves the application end to end on a real database: the article lifecycle for an editor, with
 // changes refused to anyone else; the identity flows from registration to sign-out, concurrent refreshes and the
-// reuse of a spent refresh token, password resets and lockouts, with no password or token reaching the logs;
-// comments on published articles, which a reader cannot delete for another and an editor can, and which go when
-// their article is deleted; request IDs that follow the caller's trace; readiness; a Swagger UI that can load
-// its scripts; and an operator endpoint for the log level that exists only with an admin token and requires it.
+// reuse of a spent refresh token, password resets and lockouts, with no password, verification code or token
+// reaching the logs; comments on published articles, which a reader cannot delete for another and an editor
+// can, and which go when their article is deleted; request IDs that follow the caller's trace; readiness; a
+// Swagger UI that can load its scripts; and an operator endpoint for the log level that exists only with an
+// admin token and requires it.
 func TestNewHandler(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "editor@example.com", "editor-password", contract.RoleReader, contract.RoleEditor)
@@ -284,6 +286,20 @@ func TestNewHandler(t *testing.T) {
 	t.Run("a reader comments on a published article and cannot delete another's comment, which an editor can",
 		func(t *testing.T) { commenting(t, f, editor) })
 	t.Run("deleting an article deletes its comments", func(t *testing.T) { deletedArticle(t, f, editor) })
+
+	logs := f.logs.String()
+	passwords := []string{
+		"editor-password", "reader-password", "correct-horse-1", "correct-horse-2", "correct-horse-3",
+		"correct-horse-4", "correct-horse-5", "old-password-1", "new-password-1", "old-password-2",
+		"new-password-2", "new-password-4", "wrong-password", "right-password", "wrong-password-1",
+		"wrong-password-2", "wrong-password-3",
+	}
+	for _, password := range passwords {
+		if line := logRecord(logs, password); line != "" {
+			t.Errorf("record = %s, want no %q in it", line, password)
+		}
+	}
+
 	platformRoutes(t, f)
 }
 
@@ -383,6 +399,16 @@ func signUpAndOut(t *testing.T, f *fixture) {
 	wantStatus(t, f.do("POST", "/v1/auth/logout", refreshBody(refreshed.refresh), ""), 204, "logout")
 	wantProblem(t, f.do("POST", "/v1/auth/refresh", refreshBody(refreshed.refresh), ""), 401, "invalid_token",
 		"refresh after logout")
+
+	var bodies []string
+	for _, record := range routeRecords(t, f.logs.String(), "POST /v1/auth/verification") {
+		if strings.Contains(record.Request.Body, `"email":"`+email+`"`) {
+			bodies = append(bodies, record.Request.Body)
+		}
+	}
+	if want := []string{`{"email":"` + email + `","code":"[REDACTED]"}`}; !slices.Equal(bodies, want) {
+		t.Errorf("verify: request.body of the access records = %s, want %s", bodies, want)
+	}
 }
 
 func unverifiedSignIn(t *testing.T, f *fixture) {
@@ -400,6 +426,22 @@ func unverifiedSignIn(t *testing.T, f *fixture) {
 	}
 	wantProblem(t, f.do("POST", "/v1/auth/verification", `{"email":"`+email+`","code":"`+code+`"}`, ""), 422,
 		"too_many_attempts", "the right code after five wrong ones")
+
+	redacted := `{"email":"` + email + `","code":"[REDACTED]"}`
+	var codes []string
+	for _, record := range routeRecords(t, f.logs.String(), "POST /v1/auth/verification") {
+		if !strings.Contains(record.Request.Body, `"email":"`+email+`"`) {
+			continue
+		}
+		codes = append(codes, record.Code)
+		if record.Status != 422 || record.Request.Body != redacted {
+			t.Errorf("verify: status = %d, request.body = %s; want 422, %s", record.Status, record.Request.Body,
+				redacted)
+		}
+	}
+	if want := append(slices.Repeat([]string{"invalid_code"}, 5), "too_many_attempts"); !slices.Equal(codes, want) {
+		t.Errorf("verify: code of the access records = %v, want %v", codes, want)
+	}
 }
 
 // otherCode returns a six-digit code that is not code.

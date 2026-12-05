@@ -23,8 +23,12 @@ type Comment struct {
 
 // Stored is the state of a comment as a store keeps it, for Restore.
 type Stored struct {
-	ID, ArticleID, AuthorID, AuthorName, Body string
-	CreatedAt                                 time.Time
+	ID         string
+	ArticleID  string
+	AuthorID   string
+	AuthorName string
+	Body       string
+	CreatedAt  time.Time
 }
 
 // New returns a comment created at now on the article with articleID by the user with authorID, shown as

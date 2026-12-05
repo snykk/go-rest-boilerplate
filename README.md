@@ -99,7 +99,9 @@ the patterns you need.
 - **Sign-in.** The `identity` module: register, verify the email with a mailed code, sign in, refresh with
   rotating tokens, sign out, reset or change a password, lock an account after repeated failures, and log
   security events. It builds on the core's `internal/platform/auth/jwt`, `password` and `random`, which sign
-  and verify HS256 access tokens, hash passwords and draw codes. Users are `reader`s or `editor`s.
+  and verify HS256 access tokens, hash passwords and draw codes. Users are `reader`s or `editor`s. The
+  verification code is redacted in the access record through the module's `RedactKeys`, which `internal/app`
+  adds to the keys of `LOG_REDACT_KEYS`.
 - **Roles on the article routes.** Reading published articles stays public; creating, changing, publishing and
   deleting them, and reading drafts, need a signed-in editor. `internal/app/routes.go` puts
   `auth.Authenticate` and `auth.Require` on the groups, and the article module's code does not change: its

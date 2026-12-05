@@ -14,12 +14,24 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+### Added
+
+- **The verification code stays out of the logs**: the identity module names `code` among the keys of its
+  request bodies that hold a secret, and the application redacts them in the access record besides the keys
+  of `LOG_REDACT_KEYS`.
+
 ### Changed
 
 - **Built on master v0.5.0**: the line merges master's v0.4.2 and v0.5.0, so each request's access record
   carries its redacted query and JSON body, its caller and the origin of an unexpected error;
   [CHANGELOG.md](CHANGELOG.md) lists master's changes. The tests that read the logs check that no password or
   token reaches a record, and accept a customer's email in an access record.
+- **`identity` and `comment` record an unexpected error in the request's record**: their gateways wrap a
+  store error with `errstack` where they first meet it, and their handlers record it with
+  `httpserver.RecordError`, so the access record holds `error` and an `error_stack` from the gateway up
+  through the use case; the `identity request failed` and `comment request failed` records are gone. A comment
+  failure while an article is deleted is still logged by the event bus, as `event handler failed`, without a
+  stack.
 
 ## [standard-blog/v0.4.0] - 2026-11-28
 

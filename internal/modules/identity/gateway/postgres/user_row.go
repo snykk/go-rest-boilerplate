@@ -1,10 +1,11 @@
 package postgres
 
 import (
-	"fmt"
+	"errors"
 	"time"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 const userColumns = "id, email, display_name, password_hash, roles, verified_at, failed_logins, locked_until, " +
@@ -28,7 +29,8 @@ type userRow struct {
 func (r userRow) toDomain() (*domain.User, error) {
 	email, err := domain.NewEmail(r.Email)
 	if err != nil {
-		return nil, fmt.Errorf("read user %s: the stored email is not a valid address", r.ID)
+		invalid := errors.New("the stored email of user " + r.ID + " is not a valid address")
+		return nil, errstack.Wrap(invalid, "read user")
 	}
 	return domain.Restore(domain.UserStored{
 		ID:           r.ID,

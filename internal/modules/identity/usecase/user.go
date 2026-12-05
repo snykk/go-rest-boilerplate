@@ -14,10 +14,12 @@ import (
 // UserView is a user as the use cases return it: plain data, so no caller outside the use cases holds the
 // entity or changes it. It never carries the password hash.
 type UserView struct {
-	ID, Email, DisplayName string
-	Roles                  []string
-	Verified               bool
-	CreatedAt              time.Time
+	ID          string
+	Email       string
+	DisplayName string
+	Roles       []string
+	Verified    bool
+	CreatedAt   time.Time
 }
 
 // TokenPair is what a sign-in, a refresh and a password change hand to the client: a short-lived access token

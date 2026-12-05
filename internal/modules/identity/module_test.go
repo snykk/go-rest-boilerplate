@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,5 +63,31 @@ func TestNew(t *testing.T) {
 				t.Errorf("New = %v, want the secret %q kept out", err, used)
 			}
 		})
+	}
+}
+
+// RedactKeys returns the key of the verification code, code, in a new slice on each call, so a change to one
+// result leaves the next as it was.
+func TestModuleRedactKeys(t *testing.T) {
+	module, err := identity.New(identity.Deps{
+		Log:     slog.New(slog.DiscardHandler),
+		Service: "Blog",
+		// The lowest cost keeps the dummy hash New makes quick.
+		Config: configWith(func(c *identity.Config) { c.BcryptCost = 10 }),
+	})
+	if err != nil {
+		t.Fatalf("New = %v", err)
+	}
+
+	want := []string{"code"}
+	first := module.RedactKeys()
+	if !slices.Equal(first, want) {
+		t.Fatalf("RedactKeys = %v, want %v", first, want)
+	}
+
+	first[0] = "email"
+
+	if got := module.RedactKeys(); !slices.Equal(got, want) {
+		t.Errorf("RedactKeys after a change to an earlier result = %v, want %v", got, want)
 	}
 }

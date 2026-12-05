@@ -115,6 +115,13 @@ func (m *Module) Authenticator() auth.Authenticator {
 	return m.verifier
 }
 
+// RedactKeys returns the keys of the module's request bodies whose values are secrets though no secret
+// word of logger.SecretKey names them: the verification code. A request log redacts them as it redacts the
+// keys of LOG_REDACT_KEYS. It returns a new slice on each call.
+func (m *Module) RedactKeys() []string {
+	return []string{"code"}
+}
+
 // RegisterRoutes adds the identity endpoints relative to the groups' prefixes: registration, verification,
 // sign-in, refresh, sign-out and password resets to public, and the password change and GET /users/me to
 // signedIn, which must authenticate its requests with the access tokens the module issues.

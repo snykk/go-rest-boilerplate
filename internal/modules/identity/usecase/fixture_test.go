@@ -167,7 +167,9 @@ func newFixture(t *testing.T) *fixture {
 // loggedEvent is a security event as the use case logs it: its level, its event and the ID of the user it is
 // about, "" when it names none.
 type loggedEvent struct {
-	level, event, userID string
+	level  string
+	event  string
+	userID string
 }
 
 // securityEvents returns the security events the use case logged, in order, or nil when it logged none. It

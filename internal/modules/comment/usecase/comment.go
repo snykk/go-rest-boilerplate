@@ -10,7 +10,9 @@ import (
 // CommentView is a comment as the use cases return it: plain data, so no caller outside the use cases holds the
 // entity.
 type CommentView struct {
-	ID, ArticleID, AuthorID string
+	ID        string
+	ArticleID string
+	AuthorID  string
 	// AuthorName is the display name the author had when writing the comment.
 	AuthorName string
 	Body       string

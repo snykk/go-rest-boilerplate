@@ -11,7 +11,11 @@ import (
 
 // ChangePasswordInput is the password change ChangePassword makes: the user, the password they have now and
 // the one they want.
-type ChangePasswordInput struct{ UserID, Current, New string }
+type ChangePasswordInput struct {
+	UserID  string
+	Current string
+	New     string
+}
 
 // ChangePassword sets the password of the user to the new one when they know the current one. In one unit of
 // work it saves the new hash, revokes every session of the user and starts a new family, and it returns the

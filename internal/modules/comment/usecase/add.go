@@ -7,7 +7,11 @@ import (
 )
 
 // AddInput is the comment Add stores: Body by the user with AuthorID on the article with ArticleID.
-type AddInput struct{ ArticleID, AuthorID, Body string }
+type AddInput struct {
+	ArticleID string
+	AuthorID  string
+	Body      string
+}
 
 // Add stores a comment built from input on a published article, with the display name its author has now. It
 // returns domain.ErrInvalidBody for a body the domain refuses, before it looks up the article or the author;
