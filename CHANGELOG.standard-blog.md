@@ -14,13 +14,23 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+## [standard-blog/v0.5.0] - 2026-12-05
+
+The second release of the standard example builds it on master v0.5.0: the access record v0.5.0 writes for
+each request now covers the line's identity and comment endpoints, those modules record a request's
+unexpected error in it with the stack from the gateway that met it, and the identity module keeps the
+verification code out of it; the tests that read the logs check that no password, code or token reaches a
+record. It also tests the sign-in race on Postgres and fixes the example's README, help and map.
+
 ### Added
 
 - **The verification code stays out of the logs**: the identity module names `code` among the keys of its
   request bodies that hold a secret, and the application redacts them in the access record besides the keys
   of `LOG_REDACT_KEYS`.
+  ([390f17c](https://github.com/snykk/go-rest-boilerplate/commit/390f17c83596761a92ef95111a5c581cf0a5f7b0))
 - **A test of the sign-in race on Postgres**: a sign-in and a password reset run against each other in both
   orders on real tables; the sign-in's session ends revoked, or the sign-in is refused.
+  ([4d68d9d](https://github.com/snykk/go-rest-boilerplate/commit/4d68d9d930d17f450b7781ee947e64b5f9587d60))
 
 ### Changed
 
@@ -28,12 +38,16 @@ Changes on `examples/standard-blog` that are not in a release yet.
   carries its redacted query and JSON body, its caller and the origin of an unexpected error;
   [CHANGELOG.md](CHANGELOG.md) lists master's changes. The tests that read the logs check that no password or
   token reaches a record, and accept a customer's email in an access record.
+  ([10bd3bd](https://github.com/snykk/go-rest-boilerplate/commit/10bd3bdba25abb2db183a94d42787108443ae9b0),
+  [937b0ff](https://github.com/snykk/go-rest-boilerplate/commit/937b0ff8194292c1ee80ebb9b7e2249054eb7ad5))
 - **`identity` and `comment` record an unexpected error in the request's record**: their gateways wrap a
   store error with `errstack` where they first meet it, and their handlers record it with
   `httpserver.RecordError`, so the access record holds `error` and an `error_stack` from the gateway up
   through the use case; the `identity request failed` and `comment request failed` records are gone. A comment
   failure while an article is deleted is still logged by the event bus, as `event handler failed`, without a
   stack.
+  ([19da4a2](https://github.com/snykk/go-rest-boilerplate/commit/19da4a24f77e221ae04697cb721b9bf20c47455a),
+  [4b3672b](https://github.com/snykk/go-rest-boilerplate/commit/4b3672b6b9e0966aeccb96eaa08c85da82386759))
 
 ### Fixed
 
@@ -41,6 +55,7 @@ Changes on `examples/standard-blog` that are not in a release yet.
   annotations change, the learning path compares with `origin/master` and lists this release's steps, the
   Mail bullet points at the identity module's mail gateway, `make help` names Mailpit for `docker-up`, and
   AGENTS.md's map names CI's `smoke` job.
+  ([5ac46b1](https://github.com/snykk/go-rest-boilerplate/commit/5ac46b1b905a558b0782c41d2cb40f22d91ac625))
 
 ## [standard-blog/v0.4.0] - 2026-11-28
 
@@ -83,4 +98,5 @@ event; development seed data; and a compose stack with Mailpit, all on master v0
   verification email in Mailpit.
   ([a86e909](https://github.com/snykk/go-rest-boilerplate/commit/a86e9090ff8802613880ee4b61c6f58499d3c672))
 
+[standard-blog/v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.4.0...standard-blog/v0.5.0
 [standard-blog/v0.4.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...standard-blog/v0.4.0
