@@ -29,12 +29,18 @@ Changes on `master` that are not in a release yet.
   gateway's transaction, or a savepoint on a transaction. A failed begin or commit comes back wrapped with
   `errstack` under the operation's name, so the request's record shows `error_stack` from the gateway, and the
   errors `fn` returns come back unchanged. The Units of work guide, the module guide and AGENTS.md use it.
+- **A module's own secret keys**: `docs/extending.md` shows how a module declares the keys of its request
+  bodies that hold a secret no secret word names, such as a verification `code`, and how the application adds
+  them to the access record's redaction.
 
 ### Changed
 
 - **A failed event handler's record shows where the error came from**: `event handler failed` carries
   `error_stack`, the frames `errstack` recorded where a gateway first wrapped the error, up through the
   handler, the bus and the code that published the event; an error without a stack gets none.
+- **The examples hub follows `standard-blog/v0.5.0`**: the README's Examples row says the line is built on
+  `v0.5.0` and shows its request logs, and the links of the README and the guides point at
+  `standard-blog/v0.5.0`.
 
 ### Fixed
 

@@ -83,9 +83,9 @@ record shows where the transaction failed, and the error `work` returns comes ba
   transaction of its own, or in a savepoint when its repository runs on a transaction.
 
 The [standard example](../README.md#examples) does this in its `identity` module: the
-[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
+[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
 builds the module's four repositories on one transaction, and
-[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/usecase/login.go)
+[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/usecase/login.go)
 clears the user's failed sign-ins and stores the new session in one unit of work.
 
 ## Module settings
@@ -142,10 +142,10 @@ A module with both public and protected endpoints takes one group of each in its
   answers 500 and is logged.
 
 In the [standard example](../README.md#examples), the
-[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/module.go)
+[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/module.go)
 of the `identity` module creates the issuer and the verifier from the module's settings when `app.open`
 builds the modules, and hands the verifier out as its `Authenticator`.
-[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/routes.go)
+[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/routes.go)
 then mounts it with `auth.Authenticate` on a signed-in group, inside which `auth.Require` makes a group for
 editors.
 
@@ -259,9 +259,9 @@ ended, is dropped and logged. Mail that must not be lost goes through the outbox
 `Sender` succeeds.
 
 The [standard example](../README.md#examples) wires the mailer:
-[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/app.go)
+[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/app.go)
 builds the queue and returns it as the `MailQueue` component that `cmd/server` runs, and
-[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0/internal/modules/identity/gateway/mail)
+[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.5.0/internal/modules/identity/gateway/mail)
 in the `identity` module writes its messages from templates and queues them.
 
 ## Events and the outbox
@@ -299,7 +299,7 @@ on it. `article` shows the publishing side: it announces `ArticleDeleted` after 
   have handled.
 
 The [standard example](../README.md#examples) adds the subscribing side on the in-process bus: a
-[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/transport/event/article_deleted.go)
+[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/comment/transport/event/article_deleted.go)
 in the `comment` module removes the deleted article's comments.
 
 ## Cross-cutting concerns at the use-case boundary
@@ -402,6 +402,33 @@ What a module adds:
   in its deps and logs the step at `DEBUG` through the `…Context` methods, such as
   `u.log.DebugContext(ctx, "stock reserved", slog.Int("quantity", quantity))`. The record carries the
   request's `request_id`, and `LOG_LEVEL=debug` or `PUT /admin/log-level` shows it while an incident lasts.
+- **A module's own secret keys.** When a module's request body holds a secret under a key that no secret
+  word names, such as a verification `code`, the module declares the key with a method on its `Module`:
+
+  ```go
+  // RedactKeys returns the keys of the module's request bodies whose values are secrets though no secret
+  // word of logger.SecretKey names them: the verification code. A request log redacts them as it redacts the
+  // keys of LOG_REDACT_KEYS. It returns a new slice on each call.
+  func (m *Module) RedactKeys() []string {
+  	return []string{"code"}
+  }
+  ```
+
+  `internal/app/handler.go` adds the module's keys after those of `LOG_REDACT_KEYS`, in the
+  `httpserver.RequestData` it gives `httpserver.AccessLog`:
+
+  ```go
+  RedactKeys: slices.Concat(config.Platform.Log.RedactKeys, featureModules.identity.RedactKeys()),
+  ```
+
+  `slices.Concat` copies, so the configuration's slice is not changed. The module owns the knowledge: an
+  operator could forget a `LOG_REDACT_KEYS` entry, and the API is not renamed around the log. The record's
+  own `code`, the problem's code, is not request data and stays readable. In the
+  [standard example](../README.md#examples), the `identity` module's
+  [module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/module.go)
+  declares its `code`, and
+  [internal/app/handler.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/handler.go)
+  adds it.
 - **The origin of an error.** A gateway wraps the infrastructure errors it meets, such as a failed query,
   with `errstack.Wrap(err, "<operation>")`, as `article`'s Postgres gateway does in `translate`. The message
   names the operation, never a value: `error` is written as it is, never redacted. The first wrap records the
