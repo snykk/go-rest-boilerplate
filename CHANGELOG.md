@@ -23,6 +23,12 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Changed
+
+- **A failed event handler's record shows where the error came from**: `event handler failed` carries
+  `error_stack`, the frames `errstack` recorded where a gateway first wrapped the error, up through the
+  handler, the bus and the code that published the event; an error without a stack gets none.
+
 ## [v0.5.0] - 2026-12-03
 
 The seventh release makes a failing request traceable from its logs: each request's record carries its path,
