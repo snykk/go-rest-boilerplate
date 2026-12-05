@@ -7,7 +7,11 @@ import (
 )
 
 // CreateInput is the article Create stores.
-type CreateInput struct{ Slug, Title, Body string }
+type CreateInput struct {
+	Slug  string
+	Title string
+	Body  string
+}
 
 // Create stores a new draft built from input. It returns the errors of domain.New before asking the store,
 // domain.ErrSlugTaken when another article uses the slug, and the store's error when it fails.

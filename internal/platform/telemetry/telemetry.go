@@ -30,7 +30,9 @@ type Config struct {
 	// Service, Version and Environment describe the process on every span and metric, with the host name and
 	// a service.instance.id of its own. OTEL_RESOURCE_ATTRIBUTES adds attributes and may set
 	// service.instance.id, but does not replace these three.
-	Service, Version, Environment string
+	Service     string
+	Version     string
+	Environment string
 	// Endpoint is the OTLP/HTTP base URL of a collector, such as http://collector:4318. Spans go to
 	// Endpoint/v1/traces and metrics to Endpoint/v1/metrics. Empty pushes nothing.
 	Endpoint string

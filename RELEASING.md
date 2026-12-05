@@ -203,6 +203,17 @@ git merge --no-ff -m "Merge tag 'v0.5.0' into release/example/v0.5.0" v0.5.0
 
 The release branch is then closed and merged like any other release of the line.
 
+The weekly `examples` workflow checks every line against `master`: a line that would conflict fails the run,
+which names the files, and a line that lags behind `master`'s newest version gets a warning, so either is
+known before a sync is tried. Run it by hand with `gh workflow run examples.yml`. Before a release of
+`master` is merged, run the same check locally on its pushed release branch:
+`bash .github/scripts/examples.sh check origin/release/vX.Y.Z`.
+
+After a line's release, the next release of `master` updates the line's row in the README's Examples table
+and moves every link to the line's previous tag, in the README and the guides, to its new tag, after checking
+that each linked path exists there. The line leaves that table and those links as `master` has them, so its
+syncs merge.
+
 ## Repository settings
 
 - Pull requests: merge commits are the way to merge a release; the default merge commit title is the pull

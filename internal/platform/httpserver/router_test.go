@@ -32,9 +32,11 @@ func TestRouterHandle(t *testing.T) {
 	v1.Group("/admin", mark("admin")).HandleFunc("DELETE", "/things/{id}", reach("delete"))
 	handler := router.Handler()
 	tCases := []struct {
-		name, method, path string
-		wantStatus         int
-		wantTrail          []string
+		name       string
+		method     string
+		path       string
+		wantStatus int
+		wantTrail  []string
 	}{
 		{
 			name:       "a root route runs without group middleware",
@@ -90,11 +92,12 @@ func TestRouterHandler(t *testing.T) {
 	router.HandleFunc("GET", "/v1/things/{id}", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 	handler := router.Handler()
 	tCases := []struct {
-		name         string
-		method, path string
-		wantStatus   int
-		wantCode     string // problem code; "" means the response is not a problem
-		wantAllow    string
+		name       string
+		method     string
+		path       string
+		wantStatus int
+		wantCode   string // problem code; "" means the response is not a problem
+		wantAllow  string
 	}{
 		{name: "a matched route is served", method: "GET", path: "/v1/things/1", wantStatus: 204},
 		{

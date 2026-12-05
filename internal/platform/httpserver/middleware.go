@@ -22,6 +22,12 @@ const (
 		"img-src 'self' data:; frame-ancestors 'none'"
 )
 
+// panicKey is the key of the attribute Recover adds to an access record.
+const panicKey = "panic"
+
+// maxPathBytes is the longest path an access record keeps.
+const maxPathBytes = 2048
+
 // Middleware wraps a handler with behaviour that runs around it.
 type Middleware func(http.Handler) http.Handler
 
@@ -53,44 +59,75 @@ func RequestID() Middleware {
 }
 
 // AccessLog writes one "http request" record after each request with method, route (the ServeMux pattern,
-// or "unmatched"), status, bytes, duration_ms and client_ip (see ClientIP). Requests to the paths in quiet,
-// such as health probes, are logged at DEBUG; of the others, responses with status 500 or more are logged at
-// ERROR and the rest at INFO. The route is read from the request it passes on, so the handlers between it and
-// the ServeMux must pass that same request.
-func AccessLog(log *slog.Logger, trusted []netip.Prefix, quiet ...string) Middleware {
+// or "unmatched"), path (the escaped path), status, bytes, duration_ms, client_ip (see ClientIP) and request
+// (the query and the body the handler read, see RequestData), followed by the attributes added to the
+// request's record (see AddLogAttrs). The path is written whatever data keeps; one longer than 2048 bytes is
+// cut on a UTF-8 boundary at 2048 bytes, and …[truncated, <n> bytes] appended, n its length. A record that
+// carries panic (see Recover) is logged at ERROR, whatever its status or path. Of the others, requests to the
+// paths in quiet, such as health probes, are logged at DEBUG; responses with status 500 or more at ERROR, with
+// status 400 or more at WARN, and the rest at INFO. A record at a level log does not enable is not built. The
+// request it passes on carries the record's attributes in its context and, when data.MaxBytes is above 0, a
+// body that copies what the handler reads. The route is read from that request, so the handlers between it
+// and the ServeMux must pass that same request.
+func AccessLog(log *slog.Logger, trusted []netip.Prefix, data RequestData, quiet ...string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
+			collected := &logAttrs{}
+			r = r.WithContext(withLogAttrs(r.Context(), collected))
+			var body *capture
+			if data.MaxBytes > 0 && r.Body != nil {
+				body = &capture{
+					body:   r.Body,
+					length: r.ContentLength,
+				}
+				r.Body = body
+			}
 			response := &recorder{ResponseWriter: w, status: http.StatusOK}
 
 			next.ServeHTTP(response, r)
+
+			added := collected.take()
+			level := slog.LevelInfo
+			switch {
+			case slices.ContainsFunc(added, func(attr slog.Attr) bool { return attr.Key == panicKey }):
+				level = slog.LevelError
+			case slices.Contains(quiet, r.URL.Path):
+				level = slog.LevelDebug
+			case response.status >= http.StatusInternalServerError:
+				level = slog.LevelError
+			case response.status >= http.StatusBadRequest:
+				level = slog.LevelWarn
+			}
+			if !log.Enabled(r.Context(), level) {
+				return
+			}
 
 			route := r.Pattern
 			if route == "" {
 				route = "unmatched"
 			}
-			level := slog.LevelInfo
-			switch {
-			case slices.Contains(quiet, r.URL.Path):
-				level = slog.LevelDebug
-			case response.status >= http.StatusInternalServerError:
-				level = slog.LevelError
-			}
-
-			log.LogAttrs(r.Context(), level, "http request",
+			attrs := []slog.Attr{
 				slog.String("method", r.Method),
 				slog.String("route", route),
+				slog.String("path", cut(r.URL.EscapedPath(), maxPathBytes)),
 				slog.Int("status", response.status),
 				slog.Int64("bytes", response.bytes),
 				slog.Int64("duration_ms", time.Since(start).Milliseconds()),
 				slog.String("client_ip", ClientIP(r, trusted)),
-			)
+			}
+			if request, ok := data.attr(r, body); ok {
+				attrs = append(attrs, request)
+			}
+			log.LogAttrs(r.Context(), level, "http request", append(attrs, added...)...)
 		})
 	}
 }
 
-// Recover turns a panic in a later handler into a 500 internal problem and logs the panic value and stack
-// at ERROR; the response never carries the panic value. It re-panics http.ErrAbortHandler, which aborts a
+// Recover turns a panic in a later handler into a 500 internal problem; the response never carries the panic
+// value. It adds panic, the panic value, and stack, the goroutine's stack, to the request's access record
+// (see AddLogAttrs), which AccessLog then writes at ERROR. Without AccessLog before it on the request's path,
+// it writes them through log in a record "panic" at ERROR. It re-panics http.ErrAbortHandler, which aborts a
 // response on purpose.
 func Recover(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
@@ -104,8 +141,10 @@ func Recover(log *slog.Logger) Middleware {
 					panic(recovered) // net/http expects it back: it aborts the response without logging a stack
 				}
 
-				log.LogAttrs(r.Context(), slog.LevelError, "panic",
-					slog.Any("panic", recovered), slog.String("stack", string(debug.Stack())))
+				addOrLog(r, log, "panic", nil, []slog.Attr{
+					slog.Any(panicKey, recovered),
+					slog.String("stack", string(debug.Stack())),
+				})
 				WriteProblem(w, r, Problem{
 					Status: http.StatusInternalServerError,
 					Code:   "internal",

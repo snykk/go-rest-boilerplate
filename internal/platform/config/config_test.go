@@ -32,7 +32,7 @@ func defaults(change func(*config.Config)) config.Config {
 			BodyLimitBytes:     1 << 20,
 			CORSAllowedOrigins: []string{"*"},
 		},
-		Log:       config.Log{Level: slog.LevelInfo, Format: "text", Source: true},
+		Log:       config.Log{Level: slog.LevelInfo, Format: "text", Source: true, BodyMaxBytes: 4096},
 		Telemetry: config.Telemetry{SampleRatio: 1, MetricInterval: time.Minute},
 		Database:  config.Database{URL: config.NewSecret("postgres://x")},
 		Swagger:   true,
@@ -103,6 +103,18 @@ func TestFromEnv(t *testing.T) {
 			}),
 		},
 		{
+			name: "the redacted keys are read as a trimmed list and the body size is read",
+			env: map[string]string{
+				"DATABASE_URL":       "postgres://x",
+				"LOG_REDACT_KEYS":    " code , phone ,",
+				"LOG_BODY_MAX_BYTES": "0",
+			},
+			want: defaults(func(want *config.Config) {
+				want.Log.RedactKeys = []string{"code", "phone"}
+				want.Log.BodyMaxBytes = 0
+			}),
+		},
+		{
 			name: "every invalid or missing setting is reported at once",
 			env: map[string]string{
 				"APP_ENV":                     "staging",
@@ -112,9 +124,10 @@ func TestFromEnv(t *testing.T) {
 				"TRACING_SAMPLE_RATIO":        "2",
 				"ADMIN_TOKEN":                 "short",
 				"METRICS_EXPORT_INTERVAL":     "soon",
+				"LOG_BODY_MAX_BYTES":          "-5",
 			},
 			wantErr: []string{"APP_ENV", "HTTP_READ_TIMEOUT", "HTTP_TRUSTED_PROXIES", "DATABASE_URL",
-				"OTEL_EXPORTER_OTLP_ENDPOINT", "TRACING_SAMPLE_RATIO", "ADMIN_TOKEN", "METRICS_EXPORT_INTERVAL"},
+				"OTEL_EXPORTER_OTLP_ENDPOINT", "TRACING_SAMPLE_RATIO", "ADMIN_TOKEN", "METRICS_EXPORT_INTERVAL", "LOG_BODY_MAX_BYTES"},
 		},
 		{
 			name:    "production refuses to start without CORS origins",
