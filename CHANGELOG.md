@@ -30,6 +30,12 @@ Changes on `master` that are not in a release yet.
   `errstack` under the operation's name, so the request's record shows `error_stack` from the gateway, and the
   errors `fn` returns come back unchanged. The Units of work guide, the module guide and AGENTS.md use it.
 
+### Changed
+
+- **A failed event handler's record shows where the error came from**: `event handler failed` carries
+  `error_stack`, the frames `errstack` recorded where a gateway first wrapped the error, up through the
+  handler, the bus and the code that published the event; an error without a stack gets none.
+
 ### Fixed
 
 - **A failed transaction of an article update shows where it failed**: `ArticleRepo.Update`, behind the

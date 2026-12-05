@@ -281,9 +281,12 @@ on it. `article` shows the publishing side: it announces `ArticleDeleted` after 
   own `Subscribe(bus, useCases)`, which calls `events.Subscribe(bus, "comment.article-deleted", h.articleDeleted)`.
 - `Publish` runs the handlers of the event's exact type in the publisher's goroutine, each in a span of its own,
   with the publisher's context: its deadline and cancellation apply to the handler. The type must be concrete;
-  a handler subscribed to an interface type never runs. A handler's error or panic is logged and stops
-  nothing, so the publisher's answer does not depend on its subscribers. Handlers run on every publishing
-  goroutine at once, so they are safe for concurrent use.
+  a handler subscribed to an interface type never runs. A handler's failure is logged at `ERROR`: an error
+  as `event handler failed`, with the handler's name, the event's type, `error` and, when the error carries
+  a stack that `errstack` recorded, `error_stack`; a panic as `event handler panicked`, with the handler's
+  name, the event's type, `panic` and `stack`. Neither stops anything, so the next handlers still run and
+  the publisher's answer does not depend on its subscribers. Handlers run on every publishing goroutine at
+  once, so they are safe for concurrent use.
 - Delivery is at most once. An event is lost if the process stops between the change and its handlers, and
   also when a handler fails, for example because the client went away and cancelled the request's context:
   nothing retries it. Handlers are idempotent, and a subscriber that must not act on stale data checks it, as
@@ -405,7 +408,10 @@ What a module adds:
   stack, and the transport's `errors.go` hands an error it cannot map to `httpserver.RecordError`, which
   writes `error` and `error_stack` into the request's record, from the gateway up through the use case and
   the handler, without the frames of the HTTP middleware (`httpserver`, `auth`). A domain error, such as
-  `domain.ErrNotFound`, stays a plain sentinel: it answers 4xx and needs no stack.
+  `domain.ErrNotFound`, stays a plain sentinel: it answers 4xx and needs no stack. An event handler returns
+  its error, and the bus writes it with its `error_stack` in a record of its own, `event handler failed`,
+  which carries the publishing request's `request_id`. The bus never fails the publisher, so the request's
+  own record does not show the handler's error.
 
 ## Tracing with OpenTelemetry
 
