@@ -196,6 +196,22 @@ func logRecord(logs, text string) string {
 	return ""
 }
 
+// routeRecords returns the access records in logs of route, such as "POST /v1/auth/login", in order. It fails
+// the test, and goes on, when logs hold none.
+func routeRecords(t *testing.T, logs, route string) []accessRecord {
+	t.Helper()
+	var records []accessRecord
+	for _, record := range accessRecords(t, logs) {
+		if record.Route == route {
+			records = append(records, record)
+		}
+	}
+	if len(records) == 0 {
+		t.Errorf("access records of %s = 0, want at least 1", route)
+	}
+	return records
+}
+
 func credentials(email, password string) string {
 	return `{"email":"` + email + `","password":"` + password + `"}`
 }
@@ -241,10 +257,10 @@ func wantProblem(t *testing.T, recorder *httptest.ResponseRecorder, status int, 
 
 // NewHandler serves the application end to end on a real database: the article lifecycle for an editor, with
 // changes refused to anyone else; the identity flows from registration to sign-out, concurrent refreshes and the
-// reuse of a spent refresh token, password resets and lockouts; comments on published articles, which a reader
-// cannot delete for another and an editor can, and which go when their article is deleted; request IDs that
-// follow the caller's trace; readiness; a Swagger UI that can load its scripts; and an operator endpoint for the
-// log level that exists only with an admin token and requires it.
+// reuse of a spent refresh token, password resets and lockouts, with no password or token reaching the logs;
+// comments on published articles, which a reader cannot delete for another and an editor can, and which go when
+// their article is deleted; request IDs that follow the caller's trace; readiness; a Swagger UI that can load
+// its scripts; and an operator endpoint for the log level that exists only with an admin token and requires it.
 func TestNewHandler(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "editor@example.com", "editor-password", contract.RoleReader, contract.RoleEditor)
@@ -420,7 +436,8 @@ func refreshRotation(t *testing.T, f *fixture) {
 	if len(winners) != 1 {
 		t.Fatalf("concurrent refreshes: %d answered 200, want exactly 1", len(winners))
 	}
-	recorder := f.do("POST", "/v1/auth/refresh", refreshBody(pairOf(t, winners[0]).refresh), "")
+	winner := pairOf(t, winners[0])
+	recorder := f.do("POST", "/v1/auth/refresh", refreshBody(winner.refresh), "")
 	wantStatus(t, recorder, 200, "refresh with the winner's token")
 	newest := pairOf(t, recorder)
 
@@ -433,10 +450,20 @@ func refreshRotation(t *testing.T, f *fixture) {
 	wantProblem(t, f.do("POST", "/v1/auth/refresh", refreshBody(newest.refresh), ""), 401, "invalid_token",
 		"the winner's newest token after the reuse")
 
-	reuse := logRecord(f.logs.String(), `"event":"refresh_reused"`)
-	if !strings.Contains(reuse, `"user_id":"`+userID+`"`) || strings.Contains(f.logs.String(), email) {
-		t.Errorf("reuse: security event = %q, email logged = %v; want refresh_reused with user_id %s, false",
-			reuse, strings.Contains(f.logs.String(), email), userID)
+	logs := f.logs.String()
+	reuse := logRecord(logs, `"event":"refresh_reused"`)
+	if !strings.Contains(reuse, `"user_id":"`+userID+`"`) || strings.Contains(reuse, email) {
+		t.Errorf("reuse: security event = %q, want refresh_reused with user_id %s and no email", reuse, userID)
+	}
+	for _, record := range routeRecords(t, logs, "POST /v1/auth/refresh") {
+		if want := `"refresh_token":"[REDACTED]"`; !strings.Contains(record.Request.Body, want) {
+			t.Errorf("refresh: request.body = %s, want %s in it", record.Request.Body, want)
+		}
+	}
+	for _, token := range []string{signedIn.refresh, winner.refresh, newest.refresh} {
+		if line := logRecord(logs, token); line != "" {
+			t.Errorf("record = %s, want no %q in it", line, token)
+		}
 	}
 }
 
@@ -456,6 +483,18 @@ func passwordReset(t *testing.T, f *fixture) {
 	wantProblem(t, f.do("POST", "/v1/auth/login", credentials(email, "old-password-1"), ""), 401,
 		"invalid_credentials", "sign in with the old password")
 	f.signIn(t, email, "new-password-1")
+
+	logs := f.logs.String()
+	for _, record := range routeRecords(t, logs, "POST /v1/auth/password/reset") {
+		if want := `{"token":"[REDACTED]","password":"[REDACTED]"}`; record.Request.Body != want {
+			t.Errorf("reset: request.body = %s, want %s", record.Request.Body, want)
+		}
+	}
+	for _, secret := range []string{token, "new-password-1"} {
+		if line := logRecord(logs, secret); line != "" {
+			t.Errorf("record = %s, want no %q in it", line, secret)
+		}
+	}
 }
 
 func passwordChange(t *testing.T, f *fixture) {
@@ -480,7 +519,7 @@ func passwordChange(t *testing.T, f *fixture) {
 
 func lockout(t *testing.T, f *fixture) {
 	const email = "frank@example.com"
-	f.provision(t, email, "right-password", contract.RoleReader)
+	userID := f.provision(t, email, "right-password", contract.RoleReader)
 
 	for attempt := range 5 {
 		wantProblem(t, f.do("POST", "/v1/auth/login", credentials(email, "wrong-password"), ""), 401,
@@ -490,10 +529,19 @@ func lockout(t *testing.T, f *fixture) {
 		"the right password after five wrong ones")
 
 	logs := f.logs.String()
-	locked := strings.Contains(logs, `"event":"account_locked"`)
-	if leaked := strings.Contains(logs, email) || strings.Contains(logs, "wrong-password"); !locked || leaked {
-		t.Errorf("lockout: an account_locked security event logged = %v, the email or a password logged = %v; "+
-			"want true, false", locked, leaked)
+	locked := logRecord(logs, `"event":"account_locked"`)
+	if !strings.Contains(locked, `"user_id":"`+userID+`"`) || strings.Contains(locked, email) {
+		t.Errorf("lockout: security event = %q, want account_locked with user_id %s and no email", locked, userID)
+	}
+	for _, password := range []string{"wrong-password", "right-password"} {
+		if line := logRecord(logs, password); line != "" {
+			t.Errorf("record = %s, want no %q in it", line, password)
+		}
+	}
+	for _, record := range routeRecords(t, logs, "POST /v1/auth/login") {
+		if want := `"password":"[REDACTED]"`; !strings.Contains(record.Request.Body, want) {
+			t.Errorf("sign-in: request.body = %s, want %s in it", record.Request.Body, want)
+		}
 	}
 }
 

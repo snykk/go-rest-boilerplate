@@ -14,6 +14,13 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+### Changed
+
+- **Built on master v0.5.0**: the line merges master's v0.4.2 and v0.5.0, so each request's access record
+  carries its redacted query and JSON body, its caller and the origin of an unexpected error;
+  [CHANGELOG.md](CHANGELOG.md) lists master's changes. The tests that read the logs check that no password or
+  token reaches a record, and accept a customer's email in an access record.
+
 ## [standard-blog/v0.4.0] - 2026-11-28
 
 The first release of the standard example grows the core into a blog with users: an identity module with JWT

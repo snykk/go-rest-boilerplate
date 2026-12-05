@@ -23,6 +23,78 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+## [v0.5.0] - 2026-12-03
+
+The seventh release makes a failing request traceable from its logs: each request's record carries its path,
+query and redacted JSON body, the caller, the problem code, the fields that failed validation and, for an
+unexpected error, the stack from the gateway that met it up through the use case that called it, while the
+log level alone decides what is written, with refused requests now at `WARN`. The README's project structure
+and AGENTS.md's map also list every platform package and workflow.
+
+### Added
+
+- **Request data in the access record**: each request's record carries its path, its query and its JSON body,
+  with secret keys redacted at any depth and the body cut at `LOG_BODY_MAX_BYTES`, the caller's `user_id`, the
+  problem's `code` and, for a validation problem, the `field` and `rule` of each invalid field, at most 20, as
+  `errors`; `LOG_REDACT_KEYS` names more keys to redact, and code on a request's path adds attributes with
+  `httpserver.AddLogAttrs`.
+  ([cdcf99e](https://github.com/snykk/go-rest-boilerplate/commit/cdcf99ed9c162a460dadec4917fdbc6247d55e30),
+  [e9b4827](https://github.com/snykk/go-rest-boilerplate/commit/e9b4827b565df4687267def9afa78780d3cd16d7),
+  [948e634](https://github.com/snykk/go-rest-boilerplate/commit/948e634d8d090ebcf5725c08ee20e6cce4c4fc27),
+  [e881684](https://github.com/snykk/go-rest-boilerplate/commit/e881684041bf9c424f05c7ac7c8ad0a559427f97))
+- **The origin of an unexpected error**: `internal/platform/errstack` records the stack where a gateway wraps
+  an infrastructure error, and the request's record shows it as `error_stack`, from the gateway up through the
+  use case that called it.
+  ([1af5aa7](https://github.com/snykk/go-rest-boilerplate/commit/1af5aa7c54c628d082de5e6b5e0a64e5b6356a99),
+  [45af37d](https://github.com/snykk/go-rest-boilerplate/commit/45af37d0e0fd156b3f253f34800f205aea15f49b))
+
+### Changed
+
+- **A 4xx response is logged at `WARN`**, so each level means one thing: `debug` everything, `info` every
+  request but the health probes, `warn` refused requests and server errors, `error` server errors.
+  ([e9b4827](https://github.com/snykk/go-rest-boilerplate/commit/e9b4827b565df4687267def9afa78780d3cd16d7))
+- **An unexpected error and a panic join the request's record**: `httpserver.RecordError` replaces the
+  transports' own error records and `auth.Authenticate`'s `authentication failed` record, whose error now
+  appears in the access record, and `Recover` writes the panic into the access record.
+  ([e9b4827](https://github.com/snykk/go-rest-boilerplate/commit/e9b4827b565df4687267def9afa78780d3cd16d7),
+  [948e634](https://github.com/snykk/go-rest-boilerplate/commit/948e634d8d090ebcf5725c08ee20e6cce4c4fc27),
+  [45af37d](https://github.com/snykk/go-rest-boilerplate/commit/45af37d0e0fd156b3f253f34800f205aea15f49b))
+- **AGENTS.md's logging rules**: the access record carries the request's data, a use case may log a step's
+  data at `DEBUG`, and logs hold personal data whose readers and retention the operator limits. SECURITY.md's
+  scope no longer counts a submitted value in a log record.
+  ([d2a1a94](https://github.com/snykk/go-rest-boilerplate/commit/d2a1a943b30cbbe331555654f8e6c51293c750a6))
+- **`httpserver.AccessLog` takes the request data settings**: a third parameter, `httpserver.RequestData`,
+  carries `LOG_BODY_MAX_BYTES` and `LOG_REDACT_KEYS`, so a project that calls `AccessLog` itself passes it.
+  ([e9b4827](https://github.com/snykk/go-rest-boilerplate/commit/e9b4827b565df4687267def9afa78780d3cd16d7))
+
+### Fixed
+
+- **The project map lists every platform package and workflow**: the README's project structure names
+  `random`, `auth/jwt`, `password`, `mailer` and `errstack`, and AGENTS.md's map names
+  `workflows/examples.yml`.
+  ([4e75205](https://github.com/snykk/go-rest-boilerplate/commit/4e752050d73f0635959133b3e214bf7062a05caf))
+
+## [v0.4.2] - 2026-11-29
+
+The sixth release makes `master` the entry point to its example lines: the README's Examples section lists
+them with the learning path from the core, the extension guide and the module guide link to the standard
+example's code for units of work, sign-in, email, events and calls between modules, and a weekly workflow
+fails when a line would no longer merge `master` cleanly and warns when it lags behind `master`'s newest
+version.
+
+### Added
+
+- **An examples hub**: the README's Examples section lists the example lines, starting with
+  `examples/standard-blog`, and the learning path from `master`; `docs/extending.md` and
+  `internal/modules/README.md` link to the standard example's code for units of work, sign-in, email, events
+  and calls between modules.
+  ([6bb7ff6](https://github.com/snykk/go-rest-boilerplate/commit/6bb7ff65022e75f20a404ac7f1e254f429eb1a43),
+  [5399945](https://github.com/snykk/go-rest-boilerplate/commit/539994597aab28012031b36c7a95eddad8128f63))
+- **A weekly merge check of the example lines**: a scheduled workflow fails when an example line would
+  conflict with `master` and warns when one lags behind `master`'s newest version, so either is known before
+  a sync is tried.
+  ([32c0c1c](https://github.com/snykk/go-rest-boilerplate/commit/32c0c1cf8fc926fa082011147b5fd4f204c2c5d3))
+
 ## [v0.4.1] - 2026-11-28
 
 The fifth release teaches the release tooling the example lines that grow beside master: a pull request from
@@ -226,6 +298,8 @@ docker-compose, and unit tests on testify mocks, on Go 1.19.
 Its known issues are listed in its
 [GitHub Release](https://github.com/snykk/go-rest-boilerplate/releases/tag/v0.1.0).
 
+[v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.2...v0.5.0
+[v0.4.2]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...v0.4.2
 [v0.4.1]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.0...v0.4.1
 [v0.4.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.3.0...v0.4.0
 [v0.3.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.2.0...v0.3.0

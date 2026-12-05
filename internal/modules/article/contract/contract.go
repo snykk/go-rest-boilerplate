@@ -18,7 +18,9 @@ type ArticleDeleted struct {
 
 // Article is an article as other modules see it.
 type Article struct {
-	ID, Slug, Title string
+	ID    string
+	Slug  string
+	Title string
 	// Published is true once the article is published; a draft is not.
 	Published bool
 }

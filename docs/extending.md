@@ -16,6 +16,7 @@ marked *in core* are built and tested; the others are patterns to follow when a 
 | [Queries with a shape of their own](#queries-and-read-models) | a query port and a read model | pattern |
 | [Caching](#caching) | a decorator over a port | pattern |
 | [Calling an external API](#external-apis) | `<module>/gateway/<provider>/` | pattern |
+| [Logs of a request](#logs-of-a-request) | `httpserver.AccessLog`; `httpserver.AddLogAttrs` on the request's path; `errstack` in gateways | in core |
 | [Tracing](#tracing-with-opentelemetry) | `internal/platform/telemetry`; spans around use cases and outgoing calls | in core |
 | [Metrics](#metrics) | `internal/platform/telemetry`; business metrics in a decorator | in core |
 | [Rate limits and idempotency keys](#rate-limits-and-idempotency-keys) | middleware on a route group | pattern |
@@ -78,6 +79,12 @@ func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repo
 - A change to one entity needs no unit of work: `Update(ctx, id, change)` already holds the entity's lock in a
   transaction of its own, or in a savepoint when its repository runs on a transaction.
 
+The [standard example](../README.md#examples) does this in its `identity` module: the
+[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
+builds the module's four repositories on one transaction, and
+[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/usecase/login.go)
+clears the user's failed sign-ins and stores the new session in one unit of work.
+
 ## Module settings
 
 *In core.* A module reads its own settings in `<module>/config.go`; `article/config.go` is the example.
@@ -130,6 +137,14 @@ A module with both public and protected endpoints takes one group of each in its
   from `internal/platform/random`.
 - An error from an authenticator that does not wrap `ErrUnauthenticated`, such as an unreachable key server,
   answers 500 and is logged.
+
+In the [standard example](../README.md#examples), the
+[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/module.go)
+of the `identity` module creates the issuer and the verifier from the module's settings when `app.open`
+builds the modules, and hands the verifier out as its `Authenticator`.
+[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/routes.go)
+then mounts it with `auth.Authenticate` on a signed-in group, inside which `auth.Require` makes a group for
+editors.
 
 ## Background work
 
@@ -240,6 +255,12 @@ ended, is dropped and logged. Mail that must not be lost goes through the outbox
 [Events and the outbox](#events-and-the-outbox)), whose relay sends it and marks the row sent only once the
 `Sender` succeeds.
 
+The [standard example](../README.md#examples) wires the mailer:
+[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/app.go)
+builds the queue and returns it as the `MailQueue` component that `cmd/server` runs, and
+[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0/internal/modules/identity/gateway/mail)
+in the `identity` module writes its messages from templates and queues them.
+
 ## Events and the outbox
 
 *In core: the in-process bus; pattern: the outbox.* Events let a module react to another one without depending
@@ -271,6 +292,10 @@ on it. `article` shows the publishing side: it announces `ArticleDeleted` after 
   [Background work](#background-work)). A relay can send a row twice, so subscribers ignore an event ID they
   have handled.
 
+The [standard example](../README.md#examples) adds the subscribing side on the in-process bus: a
+[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/transport/event/article_deleted.go)
+in the `comment` module removes the deleted article's comments.
+
 ## Cross-cutting concerns at the use-case boundary
 
 *Pattern.* HTTP middleware logs, measures and traces requests, but a job or a gRPC call never passes through
@@ -297,6 +322,9 @@ func (o observed) Publish(ctx context.Context, id string) (usecase.ArticleView, 
 
 - `New` passes the decorator to every transport in place of the service.
 - A decorator changes no behaviour: it returns exactly what the use case returns.
+- The access record exists only for HTTP requests, and `httpserver.AddLogAttrs` does nothing outside one. A
+  job or a consumer writes its own records, such as one per run or per message with its outcome and its
+  error, from the component or from a decorator.
 - A module with many use cases can move to one handler type per use case, wrapped by generic decorators, as the
   Wild Workouts example does. The core keeps one use case type per aggregate until a module needs more.
 
@@ -341,6 +369,40 @@ lookup by primary key in well under a millisecond.
   errors.
 - The base URL and the credentials are module settings.
 - Tests: the use case against a mock of the port, the gateway against an `httptest.Server`.
+
+## Logs of a request
+
+*In core.* `httpserver.AccessLog` writes one record, `http request`, after each request: its route, path,
+status and duration, its query and body redacted by key, the problem's `code` and invalid fields, the
+caller's `user_id` and, for an unexpected error, `error` and `error_stack`. The README's
+[Observability](../README.md#observability) section lists every attribute, the levels and the redaction
+rules. A request is found by its `request_id`, and its record tells who sent it, with what data, and where
+it failed.
+
+What a module adds:
+
+- **An attribute of its own**, such as the order a request works on. A handler, a middleware or a gateway
+  adds it to the request's record:
+
+  ```go
+  httpserver.AddLogAttrs(ctx, slog.String("order_id", order.ID))
+  ```
+
+  A later attribute with the same key replaces an earlier one, and one with a key the access record writes
+  itself, such as `status`, or the logger adds, such as `request_id` or the `service`, `version` and `env`
+  every record carries, is dropped. A use case imports no platform package, so the handler adds what the use
+  case returns, such as the ID of what it created.
+- **A step's data**, when the steps of a use case are worth following: the use case takes a `*slog.Logger`
+  in its deps and logs the step at `DEBUG` through the `…Context` methods, such as
+  `u.log.DebugContext(ctx, "stock reserved", slog.Int("quantity", quantity))`. The record carries the
+  request's `request_id`, and `LOG_LEVEL=debug` or `PUT /admin/log-level` shows it while an incident lasts.
+- **The origin of an error.** A gateway wraps the infrastructure errors it meets, such as a failed query,
+  with `errstack.Wrap(err, "<operation>")`, as `article`'s Postgres gateway does in `translate`. The message
+  names the operation, never a value: `error` is written as it is, never redacted. The first wrap records the
+  stack, and the transport's `errors.go` hands an error it cannot map to `httpserver.RecordError`, which
+  writes `error` and `error_stack` into the request's record, from the gateway up through the use case and
+  the handler, without the frames of the HTTP middleware (`httpserver`, `auth`). A domain error, such as
+  `domain.ErrNotFound`, stays a plain sentinel: it answers 4xx and needs no stack.
 
 ## Tracing with OpenTelemetry
 

@@ -8,8 +8,10 @@ import (
 
 // UpdateInput names an article and the fields to change in it; a nil field stays as it is.
 type UpdateInput struct {
-	ID                string
-	Slug, Title, Body *string
+	ID    string
+	Slug  *string
+	Title *string
+	Body  *string
 }
 
 // Update changes the given fields of the article with ID input.ID and saves it; concurrent updates of one article
