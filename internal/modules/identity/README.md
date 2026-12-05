@@ -98,6 +98,9 @@ The verifier accepts an access token up to 10 seconds past its expiry, for clock
   code or a token refused as expired or as guessed at too often stays in its table, still refused, until a new
   one replaces it, so the cooldown counts from it too: exhausting a code does not bring the next one sooner.
 - No problem or log record carries a password, a code or a token; logs name a message by its kind only.
+- The verification code is redacted in the access record through `Module.RedactKeys`, which `internal/app`
+  adds to the keys of `LOG_REDACT_KEYS`, since no secret word of `logger.SecretKey` names its key, `code`.
+  The record's problem `code` is not request data and stays as it is.
 - An unexpected error is recorded once, in `transport/rest/errors.go` with `httpserver.RecordError`, and joins
   the request's access record with its `error_stack`; the gateways wrap a store error with `errstack.Wrap`
   where they first meet it.
@@ -182,6 +185,8 @@ so they keep exported fields; their rules sit in the use cases, the store's cond
 - `api.go`: `(*Module).API()` returns `API`, whose `User(ctx, id)` looks a user up. A consumer wraps it in its
   own `gateway/identity/`.
 - `(*Module).Provision(ctx, input)`: a verified account with roles, for seed data; no route reaches it.
+- `(*Module).RedactKeys()`: the keys of the module's request bodies whose values are secrets though no secret
+  word names them (`code`).
 
 ## Dependencies
 
