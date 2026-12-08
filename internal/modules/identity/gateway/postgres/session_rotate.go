@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
@@ -27,7 +28,7 @@ func (r *SessionRepo) Rotate(
 ) (string, error) {
 	var userID string
 	var reused bool
-	err := pgx.BeginFunc(ctx, r.db, func(transaction pgx.Tx) error {
+	err := database.InTransaction(ctx, r.db, "rotate session", func(transaction pgx.Tx) error {
 		var err error
 		userID, reused, err = rotate(ctx, transaction, tokenHash, next, now, grace)
 		return err

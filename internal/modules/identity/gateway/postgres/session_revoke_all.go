@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
@@ -15,7 +16,7 @@ import (
 // transaction of its own, or in a savepoint when the repository runs on a transaction. It returns nil for a
 // user with no session, and an error when userID is not a UUID.
 func (r *SessionRepo) RevokeAll(ctx context.Context, userID string, now time.Time) error {
-	return pgx.BeginFunc(ctx, r.db, func(transaction pgx.Tx) error {
+	return database.InTransaction(ctx, r.db, "revoke all sessions", func(transaction pgx.Tx) error {
 		if err := lockUser(ctx, transaction, userID); err != nil {
 			return err
 		}

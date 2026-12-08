@@ -53,6 +53,24 @@ func TestSessionRepoRevokeAll(t *testing.T) {
 	}
 }
 
+// RevokeAll reports a transaction that cannot begin with the stack from database.InTransaction through the
+// gateway, and revokes nothing.
+func TestSessionRepoRevokeAllBeginFails(t *testing.T) {
+	pool := newPool(t)
+	user := storeUser(t, pool, "ada@example.com")
+	storeSession(t, pool, sessionOf(user.ID(), id.New(), "a", later))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := postgres.NewSessionRepo(pool).RevokeAll(ctx, user.ID(), baseTime)
+
+	wantBeginFailure(t, err, "revoke all sessions", "session_revoke_all.go")
+	if got := liveTokens(t, pool, baseTime); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("live sessions after RevokeAll = %v, want [a]", got)
+	}
+}
+
 // RevokeAll and Rotate for the same user wait for one another. A rotation that holds the user when RevokeAll
 // starts finishes first, and the session it stored is revoked too; a rotation that starts while RevokeAll
 // holds the user finds its token revoked. Either way no session of the user is live afterwards.

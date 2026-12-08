@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"sync"
@@ -11,12 +12,13 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/gateway/postgres"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // Use runs the check on the user's secret, one use after the other, and keeps what the check's result asks
 // for: a right guess deletes it, a wrong guess saves the count of wrong guesses, and any other result, an
 // expired secret and one guessed at too often among them, changes nothing. A user with no secret gets
-// ErrInvalidCode.
+// ErrInvalidCode. The errors carry no stack.
 func TestSecretRepoUse(t *testing.T) {
 	const maxAttempts = 5
 	errBroken := errors.New("check broken")
@@ -115,6 +117,9 @@ func TestSecretRepoUse(t *testing.T) {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("Use = %v, want %v", err, tc.wantErr)
 				}
+				if tc.wantErr != nil && errstack.Frames(err) != nil {
+					t.Errorf("errstack.Frames(%v) = %q, want nil", err, errstack.Frames(err))
+				}
 			}
 			got, err := repo.ByHash(t.Context(), "code")
 			if tc.want == nil {
@@ -132,8 +137,27 @@ func TestSecretRepoUse(t *testing.T) {
 	}
 }
 
-// Use keeps a secret it refuses as expired or as guessed at too often: the right code stays refused, and the
-// secret stays the user's latest, so a Put within the cooldown of its creation stores nothing.
+// Use reports a transaction that cannot begin with the stack from database.InTransaction through the gateway,
+// and runs no check.
+func TestSecretRepoUseBeginFails(t *testing.T) {
+	pool := newPool(t)
+	user := storeUser(t, pool, "ada@example.com")
+	repo := postgres.NewVerificationRepo(pool)
+	put(t, repo, secretOf(user.ID(), "code"))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := repo.Use(ctx, user.ID(), func(*domain.Secret) error {
+		t.Error("Use ran the check, want no check when the transaction cannot begin")
+		return nil
+	})
+
+	wantBeginFailure(t, err, "use secret", "secret_use.go")
+}
+
+// Use keeps a secret it refuses as expired or as guessed at too often: the right code stays refused, with no
+// stack, and the secret stays the user's latest, so a Put within the cooldown of its creation stores nothing.
 func TestSecretRepoUseEnded(t *testing.T) {
 	const maxAttempts = 5
 	tCases := []struct {
@@ -166,8 +190,12 @@ func TestSecretRepoUseEnded(t *testing.T) {
 			rightCode := func(secret *domain.Secret) error { return secret.Check("code", tc.at, maxAttempts) }
 
 			for attempt := range 2 {
-				if err := repo.Use(t.Context(), user.ID(), rightCode); !errors.Is(err, tc.wantErr) {
+				err := repo.Use(t.Context(), user.ID(), rightCode)
+				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("Use with the right code, attempt %d = %v, want %v", attempt+1, err, tc.wantErr)
+				}
+				if frames := errstack.Frames(err); frames != nil {
+					t.Errorf("errstack.Frames(%v), attempt %d = %q, want nil", err, attempt+1, frames)
 				}
 			}
 			next := secretOf(user.ID(), "next")
