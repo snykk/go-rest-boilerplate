@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
 )
 
 // Update applies change to the user with the given ID and saves every field while it holds the user's row
@@ -18,7 +19,7 @@ func (r *UserRepo) Update(
 	ctx context.Context, userID string, change func(user *domain.User) error,
 ) (*domain.User, error) {
 	var user *domain.User
-	err := pgx.BeginFunc(ctx, r.db, func(transaction pgx.Tx) error {
+	err := database.InTransaction(ctx, r.db, "change user", func(transaction pgx.Tx) error {
 		var err error
 		user, err = queryUser(ctx, transaction, "lock user",
 			`SELECT `+userColumns+` FROM users WHERE id = $1 FOR NO KEY UPDATE`, userID)

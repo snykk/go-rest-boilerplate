@@ -4,6 +4,9 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +15,7 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/gateway/postgres"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
 	"github.com/snykk/go-rest-boilerplate/internal/testenv"
 	"github.com/snykk/go-rest-boilerplate/migrations"
@@ -184,5 +188,31 @@ func put(t *testing.T, repo *postgres.SecretRepo, secret domain.Secret) {
 	t.Helper()
 	if stored, err := repo.Put(t.Context(), secret, 0); !stored || err != nil {
 		t.Fatalf("Put = %t, %v; want true, nil", stored, err)
+	}
+}
+
+// wantBeginFailure fails the test unless err is what a transaction for operation returns when it cannot
+// begin on a cancelled context: an error wrapping context.Canceled whose message starts with operation and
+// ": begin transaction: ", and whose stack starts in database.InTransaction and passes through gatewayFile,
+// a file of this package.
+func wantBeginFailure(t *testing.T, err error, operation, gatewayFile string) {
+	t.Helper()
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("errors.Is(%v, context.Canceled) = false, want true", err)
+	}
+	if want := operation + ": begin transaction: "; !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("err.Error() = %q, want it to start with %q", err, want)
+	}
+	frames := errstack.Frames(err)
+	if len(frames) == 0 {
+		t.Fatalf("errstack.Frames(%v) = %q, want a stack", err, frames)
+	}
+	helper := "internal/platform/database/transaction.go:"
+	if !strings.HasPrefix(frames[0], helper) {
+		t.Errorf("errstack.Frames(%v)[0] = %q, want it to start with %s", err, frames[0], helper)
+	}
+	gateway := "internal/modules/identity/gateway/postgres/" + gatewayFile + ":"
+	if !slices.ContainsFunc(frames, func(frame string) bool { return strings.HasPrefix(frame, gateway) }) {
+		t.Errorf("errstack.Frames(%v) = %q, want a frame in %s", err, frames, gateway)
 	}
 }

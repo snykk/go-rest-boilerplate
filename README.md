@@ -203,8 +203,9 @@ One commit per step, each of them building and passing its tests.
 `git log --reverse --oneline --no-merges origin/master..HEAD` lists them in this order, among commits that
 record changes in `CHANGELOG.standard-blog.md`, prepare a release, or fix or test earlier steps. The platform
 packages the steps build on came to `master` in v0.4.0 (`mailer`, `auth/jwt`, `password` and `random`), in
-v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use) and in v0.6.0 (the stack in
-the bus's record of a failed handler), as [CHANGELOG.md](CHANGELOG.md) records.
+v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use) and in v0.6.0
+(`database.InTransaction`, and the stack in the bus's record of a failed handler), as
+[CHANGELOG.md](CHANGELOG.md) records.
 
 | Step | Commit | What to read |
 |---|---|---|

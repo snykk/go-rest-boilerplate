@@ -21,6 +21,13 @@ Changes on `examples/standard-blog` that are not in a release yet.
   `event handler failed` with its `error_stack`, from the comment gateway that met it through the handler, and
   with the deleting request's `request_id`; the comment card and the README's learning path say so.
 
+### Fixed
+
+- **`identity`'s transactions show where they failed**: the identity gateway's six transactions, over
+  secrets, sessions, the unit of work and a user's update, run in `database.InTransaction`, so a failed
+  begin or commit reaches the request's record with its `error_stack`; the errors they return themselves
+  come back as before.
+
 ## [standard-blog/v0.5.0] - 2026-12-05
 
 The second release of the standard example builds it on master v0.5.0: the access record v0.5.0 writes for

@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"sync"
@@ -11,12 +12,13 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/gateway/postgres"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
 )
 
 // Update saves every field of the change it applies to a stored user and returns the result, applying
 // concurrent changes one after the other. It saves nothing when the change fails, and reports an unknown or
-// malformed ID as not found.
+// malformed ID as not found. Those errors carry no stack.
 func TestUserRepoUpdate(t *testing.T) {
 	changedAt := baseTime.Add(time.Minute)
 	errRefused := errors.New("change refused")
@@ -95,6 +97,9 @@ func TestUserRepoUpdate(t *testing.T) {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("Update = %v, want %v", err, tc.wantErr)
 				}
+				if tc.wantErr != nil && errstack.Frames(err) != nil {
+					t.Errorf("errstack.Frames(%v) = %q, want nil", err, errstack.Frames(err))
+				}
 			}
 			want := domain.Restore(stored.Stored())
 			if tc.wantSaved {
@@ -110,5 +115,25 @@ func TestUserRepoUpdate(t *testing.T) {
 				t.Errorf("Update = %+v, want what is stored: %+v", results[0], read)
 			}
 		})
+	}
+}
+
+// Update reports a transaction that cannot begin with the stack from database.InTransaction through the
+// gateway, returns no user and runs no change.
+func TestUserRepoUpdateBeginFails(t *testing.T) {
+	pool := newPool(t)
+	stored := storeUser(t, pool, "ada@example.com")
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	got, err := postgres.NewUserRepo(pool).Update(ctx, stored.ID(), func(*domain.User) error {
+		t.Error("Update ran the change, want no change when the transaction cannot begin")
+		return nil
+	})
+
+	wantBeginFailure(t, err, "change user", "user_update.go")
+	if got != nil {
+		t.Errorf("Update = %+v, want nil", got)
 	}
 }

@@ -26,7 +26,7 @@ func NewUnitOfWork(querier database.Querier) *UnitOfWork {
 // and rolls back and returns work's error when it does not. It returns an error when the transaction cannot
 // begin or commit.
 func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repositories) error) error {
-	return pgx.BeginFunc(ctx, u.db, func(transaction pgx.Tx) error {
+	return database.InTransaction(ctx, u.db, "identity unit of work", func(transaction pgx.Tx) error {
 		return work(usecase.Repositories{
 			Users:         NewUserRepo(transaction),
 			Verifications: NewVerificationRepo(transaction),
