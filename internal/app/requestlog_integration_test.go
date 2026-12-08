@@ -26,13 +26,32 @@ type accessRecord struct {
 	UserID     string `json:"user_id"`
 	Error      string
 	ErrorStack []string `json:"error_stack"`
+	RequestID  string   `json:"request_id"`
+}
+
+// handlerRecord is an "event handler failed" record as the JSON logger writes it, with the fields the tests
+// read.
+type handlerRecord struct {
+	Level      string
+	Msg        string
+	Handler    string
+	Error      string
+	ErrorStack []string `json:"error_stack"`
+	RequestID  string   `json:"request_id"`
 }
 
 // accessRecords returns the lines of logs whose msg is "http request", decoded, in order. It fails the test when
 // a line is not JSON or an access record does not decode.
 func accessRecords(t *testing.T, logs string) []accessRecord {
 	t.Helper()
-	var records []accessRecord
+	return decodeRecords[accessRecord](t, logs, "http request")
+}
+
+// decodeRecords returns the lines of logs whose msg is msg, each decoded into an R, in order. It fails the test
+// when a line is not JSON or one of those lines does not decode into an R.
+func decodeRecords[R any](t *testing.T, logs, msg string) []R {
+	t.Helper()
+	var records []R
 	for line := range strings.Lines(logs) {
 		var entry struct {
 			Msg string
@@ -40,13 +59,13 @@ func accessRecords(t *testing.T, logs string) []accessRecord {
 		if err := json.Unmarshal([]byte(line), &entry); err != nil {
 			t.Fatalf("log line %s is not JSON: %v", line, err)
 		}
-		if entry.Msg != "http request" {
+		if entry.Msg != msg {
 			continue
 		}
 
-		var record accessRecord
+		var record R
 		if err := json.Unmarshal([]byte(line), &record); err != nil {
-			t.Fatalf("access record %s does not decode: %v", line, err)
+			t.Fatalf("%s record %s does not decode: %v", msg, line, err)
 		}
 		records = append(records, record)
 	}
@@ -181,5 +200,68 @@ func TestNewHandlerRequestLog(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// NewHandler serves an article's deletion during which the comment module's ArticleDeleted handler fails: the
+// bus logs the failure with its stack and the deleting request's request_id, and the request still answers 204.
+func TestNewHandlerEventHandlerRecord(t *testing.T) {
+	f := newFixture(t)
+	f.provision(t, "editor@example.com", "editor-password", contract.RoleReader, contract.RoleEditor)
+	editor := f.signIn(t, "editor@example.com", "editor-password").access
+	articleID := f.publish(t, editor, "hello")
+
+	if _, err := f.deps.Pool.Exec(t.Context(), "DROP TABLE comments"); err != nil {
+		t.Fatalf("DROP TABLE comments = %v", err)
+	}
+
+	f.logs.Reset()
+	recorder := f.do("DELETE", "/v1/articles/"+articleID, "", editor)
+
+	wantStatus(t, recorder, 204, "DELETE /v1/articles/"+articleID+" with the comments table dropped")
+	logs := f.logs.String()
+	if lines := slices.Collect(strings.Lines(logs)); len(lines) != 2 {
+		t.Fatalf("log lines = %d, want 2: %s", len(lines), logs)
+	}
+
+	records := accessRecords(t, logs)
+	if len(records) != 1 {
+		t.Fatalf("access records = %d, want 1: %s", len(records), logs)
+	}
+	record := records[0]
+	if record.Status != 204 || record.Error != "" {
+		t.Errorf("status and error = %d %q, want 204 and none", record.Status, record.Error)
+	}
+	if record.RequestID == "" {
+		t.Errorf("request_id = %q, want one", record.RequestID)
+	}
+
+	failures := decodeRecords[handlerRecord](t, logs, "event handler failed")
+	if len(failures) != 1 {
+		t.Fatalf("event handler failed records = %d, want 1: %s", len(failures), logs)
+	}
+	failure := failures[0]
+	if failure.Level != "ERROR" {
+		t.Errorf("level = %s, want ERROR", failure.Level)
+	}
+	if failure.Handler != "comment.article-deleted" {
+		t.Errorf("handler = %q, want %q", failure.Handler, "comment.article-deleted")
+	}
+	wantError := "delete the comments of article " + articleID
+	if !strings.Contains(failure.Error, wantError) {
+		t.Errorf("error = %q, want it to contain %q", failure.Error, wantError)
+	}
+	wantFirst := "internal/modules/comment/gateway/postgres/delete_for_article.go:"
+	if len(failure.ErrorStack) == 0 || !strings.HasPrefix(failure.ErrorStack[0], wantFirst) {
+		t.Errorf("error_stack = %q, want its first frame to start with %q", failure.ErrorStack, wantFirst)
+	}
+	wantThrough := "internal/modules/comment/transport/event/article_deleted.go:"
+	if !slices.ContainsFunc(failure.ErrorStack, func(frame string) bool {
+		return strings.HasPrefix(frame, wantThrough)
+	}) {
+		t.Errorf("error_stack = %q, want a frame starting with %q", failure.ErrorStack, wantThrough)
+	}
+	if failure.RequestID != record.RequestID {
+		t.Errorf("request_id = %q, want the access record's %q", failure.RequestID, record.RequestID)
 	}
 }

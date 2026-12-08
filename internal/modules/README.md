@@ -119,8 +119,9 @@ Dependencies point inwards, and `internal/archtest` checks them.
 3. Write the gateway on a `database.Querier` and its integration tests with
    `testenv.Postgres(t, migrations.FS)`. Translate driver errors (unique violations, malformed IDs, no rows)
    into domain errors, and wrap any other infrastructure error with `errstack.Wrap(err, "<operation>")`, so
-   the request's record shows where it failed. The message names the operation, never a value: the record
-   writes `error` as it is, never redacted.
+   the request's record shows where it failed. Run a transaction with `database.InTransaction`, which wraps a
+   failed begin or commit the same way. The message names the operation, never a value: the record writes
+   `error` as it is, never redacted.
 4. Create the table: `make migrate-create name=<name>_<action>`, then fill in `-- +goose Up` and
    `-- +goose Down`.
 5. Write the transport: the `UseCases` interface, one file per endpoint with its swag annotations and
@@ -147,7 +148,7 @@ The `article` module is the reference: [article/README.md](article/README.md).
 Cycles between modules, shared tables and cross-module foreign keys are checked in review.
 
 In the [standard example](../../README.md#examples), the `comment` module reaches two others this way: its
-[gateway/article](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/gateway/article/articles.go)
+[gateway/article](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/comment/gateway/article/articles.go)
 asks `article` whether an article is published, and its
-[gateway/identity](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/gateway/identity/authors.go)
+[gateway/identity](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/comment/gateway/identity/authors.go)
 asks `identity` for the display name of a comment's author.

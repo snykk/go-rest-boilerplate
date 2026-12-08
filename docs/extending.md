@@ -65,11 +65,14 @@ transaction both are, so the gateway builds each one on the transaction:
 type UnitOfWork struct{ pool *pgxpool.Pool }
 
 func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repositories) error) error {
-	return pgx.BeginFunc(ctx, u.pool, func(transaction pgx.Tx) error {
+	return database.InTransaction(ctx, u.pool, "order unit of work", func(transaction pgx.Tx) error {
 		return work(usecase.Repositories{Orders: NewOrderRepo(transaction), Stock: NewStockRepo(transaction)})
 	})
 }
 ```
+
+A failed begin or commit comes back from `database.InTransaction` wrapped with `errstack`, so the request's
+record shows where the transaction failed, and the error `work` returns comes back unchanged.
 
 - `Repositories` holds only the module's own repositories, so a unit of work never spans two modules. Another
   module learns of the change through an event (see [Events and the outbox](#events-and-the-outbox)).
@@ -80,9 +83,9 @@ func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repo
   transaction of its own, or in a savepoint when its repository runs on a transaction.
 
 The [standard example](../README.md#examples) does this in its `identity` module: the
-[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
+[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
 builds the module's four repositories on one transaction, and
-[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/usecase/login.go)
+[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/usecase/login.go)
 clears the user's failed sign-ins and stores the new session in one unit of work.
 
 ## Module settings
@@ -139,10 +142,10 @@ A module with both public and protected endpoints takes one group of each in its
   answers 500 and is logged.
 
 In the [standard example](../README.md#examples), the
-[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/identity/module.go)
+[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/module.go)
 of the `identity` module creates the issuer and the verifier from the module's settings when `app.open`
 builds the modules, and hands the verifier out as its `Authenticator`.
-[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/routes.go)
+[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/routes.go)
 then mounts it with `auth.Authenticate` on a signed-in group, inside which `auth.Require` makes a group for
 editors.
 
@@ -256,9 +259,9 @@ ended, is dropped and logged. Mail that must not be lost goes through the outbox
 `Sender` succeeds.
 
 The [standard example](../README.md#examples) wires the mailer:
-[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/app/app.go)
+[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/app.go)
 builds the queue and returns it as the `MailQueue` component that `cmd/server` runs, and
-[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0/internal/modules/identity/gateway/mail)
+[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.5.0/internal/modules/identity/gateway/mail)
 in the `identity` module writes its messages from templates and queues them.
 
 ## Events and the outbox
@@ -278,9 +281,12 @@ on it. `article` shows the publishing side: it announces `ArticleDeleted` after 
   own `Subscribe(bus, useCases)`, which calls `events.Subscribe(bus, "comment.article-deleted", h.articleDeleted)`.
 - `Publish` runs the handlers of the event's exact type in the publisher's goroutine, each in a span of its own,
   with the publisher's context: its deadline and cancellation apply to the handler. The type must be concrete;
-  a handler subscribed to an interface type never runs. A handler's error or panic is logged and stops
-  nothing, so the publisher's answer does not depend on its subscribers. Handlers run on every publishing
-  goroutine at once, so they are safe for concurrent use.
+  a handler subscribed to an interface type never runs. A handler's failure is logged at `ERROR`: an error
+  as `event handler failed`, with the handler's name, the event's type, `error` and, when the error carries
+  a stack that `errstack` recorded, `error_stack`; a panic as `event handler panicked`, with the handler's
+  name, the event's type, `panic` and `stack`. Neither stops anything, so the next handlers still run and
+  the publisher's answer does not depend on its subscribers. Handlers run on every publishing goroutine at
+  once, so they are safe for concurrent use.
 - Delivery is at most once. An event is lost if the process stops between the change and its handlers, and
   also when a handler fails, for example because the client went away and cancelled the request's context:
   nothing retries it. Handlers are idempotent, and a subscriber that must not act on stale data checks it, as
@@ -293,7 +299,7 @@ on it. `article` shows the publishing side: it announces `ArticleDeleted` after 
   have handled.
 
 The [standard example](../README.md#examples) adds the subscribing side on the in-process bus: a
-[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.4.0/internal/modules/comment/transport/event/article_deleted.go)
+[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/comment/transport/event/article_deleted.go)
 in the `comment` module removes the deleted article's comments.
 
 ## Cross-cutting concerns at the use-case boundary
@@ -396,13 +402,43 @@ What a module adds:
   in its deps and logs the step at `DEBUG` through the `…Context` methods, such as
   `u.log.DebugContext(ctx, "stock reserved", slog.Int("quantity", quantity))`. The record carries the
   request's `request_id`, and `LOG_LEVEL=debug` or `PUT /admin/log-level` shows it while an incident lasts.
+- **A module's own secret keys.** When a module's request body holds a secret under a key that no secret
+  word names, such as a verification `code`, the module declares the key with a method on its `Module`:
+
+  ```go
+  // RedactKeys returns the keys of the module's request bodies whose values are secrets though no secret
+  // word of logger.SecretKey names them: the verification code. A request log redacts them as it redacts the
+  // keys of LOG_REDACT_KEYS. It returns a new slice on each call.
+  func (m *Module) RedactKeys() []string {
+  	return []string{"code"}
+  }
+  ```
+
+  `internal/app/handler.go` adds the module's keys after those of `LOG_REDACT_KEYS`, in the
+  `httpserver.RequestData` it gives `httpserver.AccessLog`:
+
+  ```go
+  RedactKeys: slices.Concat(config.Platform.Log.RedactKeys, featureModules.identity.RedactKeys()),
+  ```
+
+  `slices.Concat` copies, so the configuration's slice is not changed. The module owns the knowledge: an
+  operator could forget a `LOG_REDACT_KEYS` entry, and the API is not renamed around the log. The record's
+  own `code`, the problem's code, is not request data and stays readable. In the
+  [standard example](../README.md#examples), the `identity` module's
+  [module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/modules/identity/module.go)
+  declares its `code`, and
+  [internal/app/handler.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/internal/app/handler.go)
+  adds it.
 - **The origin of an error.** A gateway wraps the infrastructure errors it meets, such as a failed query,
   with `errstack.Wrap(err, "<operation>")`, as `article`'s Postgres gateway does in `translate`. The message
   names the operation, never a value: `error` is written as it is, never redacted. The first wrap records the
   stack, and the transport's `errors.go` hands an error it cannot map to `httpserver.RecordError`, which
   writes `error` and `error_stack` into the request's record, from the gateway up through the use case and
   the handler, without the frames of the HTTP middleware (`httpserver`, `auth`). A domain error, such as
-  `domain.ErrNotFound`, stays a plain sentinel: it answers 4xx and needs no stack.
+  `domain.ErrNotFound`, stays a plain sentinel: it answers 4xx and needs no stack. An event handler returns
+  its error, and the bus writes it with its `error_stack` in a record of its own, `event handler failed`,
+  which carries the publishing request's `request_id`. The bus never fails the publisher, so the request's
+  own record does not show the handler's error.
 
 ## Tracing with OpenTelemetry
 

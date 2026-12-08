@@ -10,6 +10,7 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article/gateway/postgres"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
 	"github.com/snykk/go-rest-boilerplate/internal/testenv"
 	"github.com/snykk/go-rest-boilerplate/migrations"
 )
@@ -33,7 +34,7 @@ func TestNewArticleRepo(t *testing.T) {
 			pool := testenv.Postgres(t, migrations.FS)
 			article := draft(t, "a", baseTime)
 
-			err := pgx.BeginFunc(t.Context(), pool, func(transaction pgx.Tx) error {
+			err := database.InTransaction(t.Context(), pool, "store article", func(transaction pgx.Tx) error {
 				repo := postgres.NewArticleRepo(transaction)
 				if err := repo.Create(t.Context(), article); err != nil {
 					return err
@@ -50,7 +51,7 @@ func TestNewArticleRepo(t *testing.T) {
 			})
 
 			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("BeginFunc = %v, want %v", err, tc.wantErr)
+				t.Fatalf("InTransaction = %v, want %v", err, tc.wantErr)
 			}
 			got, err := postgres.NewArticleRepo(pool).ByID(t.Context(), article.ID())
 			if stored := err == nil; stored != tc.wantStored {

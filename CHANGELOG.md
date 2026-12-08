@@ -23,6 +23,49 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+## [v0.6.0] - 2026-12-05
+
+The eighth release shows where an error came from on the two paths that still lost it:
+`database.InTransaction` runs a gateway's transaction and wraps a failed begin or commit with its stack, which
+the article module's updates now use, and the event bus's record of a failed handler carries the error's
+stack. The examples hub follows `standard-blog/v0.5.0`, the guide shows how a module declares its own secret
+keys, and RELEASING describes a sync whose line must adapt.
+
+### Added
+
+- **Transactions that report where they failed**: `database.InTransaction(ctx, db, operation, fn)` runs a
+  gateway's transaction, or a savepoint on a transaction. A failed begin or commit comes back wrapped with
+  `errstack` under the operation's name, so the request's record shows `error_stack` from the gateway, and the
+  errors `fn` returns come back unchanged. The Units of work guide, the module guide and AGENTS.md use it.
+  ([5205fc5](https://github.com/snykk/go-rest-boilerplate/commit/5205fc58e186def05ecf2871330e3ce46546e690),
+  [04fee28](https://github.com/snykk/go-rest-boilerplate/commit/04fee283d24171b13de3ffad39bf77c04759bc53))
+- **A module's own secret keys**: `docs/extending.md` shows how a module declares the keys of its request
+  bodies that hold a secret no secret word names, such as a verification `code`, and how the application adds
+  them to the access record's redaction.
+  ([f76ba1f](https://github.com/snykk/go-rest-boilerplate/commit/f76ba1f7ff988bc6669d292c9ed66dc9091bd4c3))
+
+### Changed
+
+- **A failed event handler's record shows where the error came from**: `event handler failed` carries
+  `error_stack`, the frames `errstack` recorded where a gateway first wrapped the error, up through the
+  handler, the bus and the code that published the event; an error without a stack gets none.
+  ([d9105dd](https://github.com/snykk/go-rest-boilerplate/commit/d9105ddd09ec9590052a5c8c1ed864ca2cd1824b),
+  [1939d0b](https://github.com/snykk/go-rest-boilerplate/commit/1939d0bda2ea51287bc62bb9e027e787b2360c91))
+- **The examples hub follows `standard-blog/v0.5.0`**: the README's Examples row says the line is built on
+  `v0.5.0` and shows its request logs, and the links of the README and the guides point at
+  `standard-blog/v0.5.0`.
+  ([dd37e2a](https://github.com/snykk/go-rest-boilerplate/commit/dd37e2adba8a0c0a71313bbd919405d522f4dbe9))
+- **RELEASING describes a sync that adapts the line**: when a line must change with a release of `master`, a
+  `chore/sync-vX.Y.Z` topic merges the tag once, and the topics that adapt the line merge it into themselves.
+  ([5575529](https://github.com/snykk/go-rest-boilerplate/commit/55755298f787233f558fb5fbb2c0612a49567709))
+
+### Fixed
+
+- **A failed transaction of an article update shows where it failed**: `ArticleRepo.Update`, behind the
+  update and publish endpoints, runs in `database.InTransaction`, so a begin or commit failure is logged with
+  its `error_stack`.
+  ([61766fc](https://github.com/snykk/go-rest-boilerplate/commit/61766fc0e36d30d55b31f32c40f6c20a2699389e))
+
 ## [v0.5.0] - 2026-12-03
 
 The seventh release makes a failing request traceable from its logs: each request's record carries its path,
@@ -298,6 +341,7 @@ docker-compose, and unit tests on testify mocks, on Go 1.19.
 Its known issues are listed in its
 [GitHub Release](https://github.com/snykk/go-rest-boilerplate/releases/tag/v0.1.0).
 
+[v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.2...v0.5.0
 [v0.4.2]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...v0.4.2
 [v0.4.1]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.0...v0.4.1
