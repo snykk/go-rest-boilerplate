@@ -17,6 +17,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/lifecycle"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/logger"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/redis"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/telemetry"
 )
 
@@ -32,8 +33,8 @@ type App struct {
 	closers lifecycle.Closers
 }
 
-// New builds the logger and the telemetry, opens the database pool, and builds the modules and the HTTP
-// handler, registering a closer for each resource as it opens it. It also installs the telemetry as
+// New builds the logger and the telemetry, opens the database pool and the Redis client, and builds the modules
+// and the HTTP handler, registering a closer for each resource as it opens it. It also installs the telemetry as
 // OpenTelemetry's global tracer provider, meter provider and propagator, for code that asks otel for a tracer or
 // a meter, and logs the errors OpenTelemetry reports, such as failed exports. When a step fails, New closes what
 // it had opened and returns the error.
@@ -92,10 +93,17 @@ func (a *App) open(ctx context.Context) error {
 		return nil
 	})
 
+	redisClient, err := redis.Open(ctx, a.cfg.Redis, a.log, providers.TracerProvider, providers.MeterProvider)
+	if err != nil {
+		return err
+	}
+	a.closers.Add("redis", func(context.Context) error { return redisClient.Close() })
+
 	a.handler = NewHandler(a.cfg, Deps{
 		Log:       a.log,
 		Level:     level,
 		Pool:      pool,
+		Redis:     redisClient,
 		Telemetry: providers,
 	})
 	return nil

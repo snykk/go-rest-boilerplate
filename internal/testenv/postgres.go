@@ -34,8 +34,8 @@ var (
 	databases atomic.Int64
 )
 
-// Main runs the package's tests, terminates the Postgres container they started, and exits with their
-// result. Every package whose tests call Postgres calls Main from its TestMain.
+// Main runs the package's tests, terminates the Postgres and Redis containers they started, and exits with
+// their result. Every package whose tests call Postgres or Redis calls Main from its TestMain.
 func Main(m *testing.M) {
 	code := m.Run()
 	if container != nil {
@@ -43,6 +43,7 @@ func Main(m *testing.M) {
 			log.Printf("testenv: terminate the postgres container: %v", err)
 		}
 	}
+	stopRedis()
 	os.Exit(code)
 }
 

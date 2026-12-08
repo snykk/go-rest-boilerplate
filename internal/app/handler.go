@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/telemetry"
@@ -16,6 +17,7 @@ type Deps struct {
 	// Level is Log's level, which PUT /admin/log-level changes.
 	Level     *slog.LevelVar
 	Pool      *pgxpool.Pool
+	Redis     *goredis.Client
 	Telemetry *telemetry.Providers
 }
 

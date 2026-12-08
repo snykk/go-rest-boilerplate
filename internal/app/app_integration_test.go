@@ -7,12 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/snykk/go-rest-boilerplate/internal/app"
 	platformconfig "github.com/snykk/go-rest-boilerplate/internal/platform/config"
@@ -23,14 +26,22 @@ import (
 	"github.com/snykk/go-rest-boilerplate/migrations"
 )
 
+// redisURL returns the URL of client's server and database.
+func redisURL(client *goredis.Client) string {
+	options := client.Options()
+	return fmt.Sprintf("redis://%s/%d", options.Addr, options.DB)
+}
+
 // NewHandler serves the article lifecycle end to end on a real database, with request IDs that follow the
-// caller's trace, readiness, a Swagger UI that can load its scripts, and an operator endpoint for the log level
-// that exists only with an admin token and requires it.
+// caller's trace, readiness that checks the database and Redis, a Swagger UI that can load its scripts, and an
+// operator endpoint for the log level that exists only with an admin token and requires it.
 func TestNewHandler(t *testing.T) {
 	const adminToken = "0123456789abcdef0123456789abcdef"
 	pool := testenv.Postgres(t, migrations.FS)
+	redis := testenv.Redis(t)
 	config, err := app.LoadConfig(env(map[string]string{
 		"DATABASE_URL": "postgres://unused", // the pool comes from testenv
+		"REDIS_URL":    "redis://unused",    // the client comes from testenv
 		"ADMIN_TOKEN":  adminToken,
 	}))
 	if err != nil {
@@ -56,6 +67,7 @@ func TestNewHandler(t *testing.T) {
 		Log:       log,
 		Level:     level,
 		Pool:      pool,
+		Redis:     redis,
 		Telemetry: providers,
 	})
 	doWith := func(handler http.Handler, method, target, body string, header map[string]string) *httptest.ResponseRecorder {
@@ -137,7 +149,24 @@ func TestNewHandler(t *testing.T) {
 	}
 	wantStatus(do("DELETE", "/v1/articles/"+id, ""), 204, "delete")
 	wantStatus(do("GET", "/v1/articles/"+id, ""), 404, "get after delete")
-	wantStatus(do("GET", "/ready", ""), 200, "ready")
+	recorder = do("GET", "/ready", "")
+	wantStatus(recorder, 200, "ready")
+	if checks, _ := field(recorder, "checks").(map[string]any); checks["database"] != "ok" || checks["redis"] != "ok" {
+		t.Errorf("ready: checks = %v, want database and redis ok", field(recorder, "checks"))
+	}
+	redisDown := testenv.Redis(t)
+	_ = redisDown.Close()
+	recorder = doWith(app.NewHandler(config, app.Deps{
+		Log:       log,
+		Level:     level,
+		Pool:      pool,
+		Redis:     redisDown,
+		Telemetry: providers,
+	}), "GET", "/ready", "", nil)
+	wantStatus(recorder, 503, "ready with Redis down")
+	if checks, _ := field(recorder, "checks").(map[string]any); checks["redis"] != "unavailable" {
+		t.Errorf("ready with Redis down: checks = %v, want redis unavailable", field(recorder, "checks"))
+	}
 
 	recorder = do("GET", "/swagger/index.html", "")
 	wantStatus(recorder, 200, "swagger UI")
@@ -171,6 +200,7 @@ func TestNewHandler(t *testing.T) {
 		Log:       log,
 		Level:     level,
 		Pool:      pool,
+		Redis:     redis,
 		Telemetry: providers,
 	})
 	wantStatus(doWith(withoutAdmin, "GET", "/admin/log-level", "", nil), 404, "log level without an admin token configured")
@@ -210,6 +240,7 @@ func TestAppRun(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			config, err := app.LoadConfig(env(map[string]string{
 				"DATABASE_URL":          testenv.Postgres(t, nil).Config().ConnString(),
+				"REDIS_URL":             redisURL(testenv.Redis(t)),
 				"HTTP_SHUTDOWN_TIMEOUT": shutdown.String(),
 			}))
 			if err != nil {

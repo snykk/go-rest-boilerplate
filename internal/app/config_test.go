@@ -17,12 +17,16 @@ func TestLoadConfig(t *testing.T) {
 	}{
 		{
 			name: "valid settings give the platform's and the modules' configuration",
-			env:  map[string]string{"DATABASE_URL": "postgres://x", "ARTICLE_MAX_PAGE_SIZE": "50"},
+			env: map[string]string{
+				"DATABASE_URL":          "postgres://x",
+				"REDIS_URL":             "redis://x",
+				"ARTICLE_MAX_PAGE_SIZE": "50",
+			},
 		},
 		{
 			name:         "problems of the platform and of a module are reported together",
 			env:          map[string]string{"ARTICLE_MAX_PAGE_SIZE": "0"},
-			wantProblems: []string{"DATABASE_URL", "ARTICLE_MAX_PAGE_SIZE"},
+			wantProblems: []string{"DATABASE_URL", "REDIS_URL", "ARTICLE_MAX_PAGE_SIZE"},
 		},
 	}
 
@@ -41,9 +45,11 @@ func TestLoadConfig(t *testing.T) {
 			if err != nil {
 				t.Fatalf("LoadConfig = %v, want no error", err)
 			}
-			if got.Platform.Database.URL.Reveal() != "postgres://x" || got.Article.MaxPageSize != 50 {
-				t.Errorf("LoadConfig = URL %q, article max page size %d; want %q, 50",
-					got.Platform.Database.URL.Reveal(), got.Article.MaxPageSize, "postgres://x")
+			if got.Platform.Database.URL.Reveal() != "postgres://x" || got.Redis.URL.Reveal() != "redis://x" ||
+				got.Article.MaxPageSize != 50 {
+				t.Errorf("LoadConfig = database URL %q, Redis URL %q, article max page size %d; want %q, %q, 50",
+					got.Platform.Database.URL.Reveal(), got.Redis.URL.Reveal(), got.Article.MaxPageSize,
+					"postgres://x", "redis://x")
 			}
 		})
 	}

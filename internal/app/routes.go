@@ -9,6 +9,7 @@ import (
 	_ "github.com/snykk/go-rest-boilerplate/api/openapi" // registers the document served at /swagger/doc.json
 	"github.com/snykk/go-rest-boilerplate/internal/platform/auth"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/redis"
 )
 
 // routes is the application's route map: the platform routes at the root, the operator routes under /admin
@@ -19,7 +20,7 @@ func routes(router *httpserver.Router, config Config, deps Deps, featureModules 
 	router.Handle(http.MethodGet, "/ready", httpserver.Ready(deps.Log, 2*time.Second, httpserver.Check{
 		Name:  "database",
 		Probe: deps.Pool.Ping,
-	}))
+	}, redis.Check(deps.Redis)))
 	if config.Platform.Swagger {
 		router.Handle(http.MethodGet, "/swagger/", httpSwagger.Handler(httpSwagger.URL("/swagger/doc.json")))
 	}

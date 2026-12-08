@@ -1,4 +1,4 @@
-# Local stack: Postgres, then the migrations once, then the API on :8080. Configuration is passed as
+# Local stack: Postgres and Redis, then the migrations once, then the API on :8080. Configuration is passed as
 # environment variables only; no .env file is read inside the containers.
 #
 # Telemetry: OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose -f deployment/compose.yml
@@ -11,6 +11,12 @@ services:
     # Checked over TCP: on a new volume the image first runs a socket-only server for initialisation.
     healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d app"], interval: 3s, timeout: 3s, retries: 20 }
     volumes: [postgres_data:/var/lib/postgresql/data]
+  redis:
+    image: redis:8-alpine
+    # The append-only file keeps streams and keys across a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 20 }
+    volumes: [redis_data:/data]
   migrate:
     build: { context: .., dockerfile: deployment/Dockerfile }
     entrypoint: ["/app/migrate", "up"]
@@ -24,11 +30,14 @@ services:
     environment:
       APP_ENV: development
       DATABASE_URL: "postgres://app:app@postgres:5432/app?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
       OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
       METRICS_EXPORT_INTERVAL: "${METRICS_EXPORT_INTERVAL:-}"
       ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
     ports: ["8080:8080"]
-    depends_on: { migrate: { condition: service_completed_successfully } }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
     # After SIGTERM, requests get HTTP_SHUTDOWN_TIMEOUT (10s), the components a second more, then the resources
     # up to 10s to close and flush telemetry. Docker's default of 10s would kill the process midway.
     stop_grace_period: 25s
@@ -43,3 +52,4 @@ services:
     ports: ["16686:16686"]
 volumes:
   postgres_data: {}
+  redis_data: {}
