@@ -3,19 +3,23 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
 )
 
 // Update saves the change it applies to a stored article and returns the result. It saves nothing when the
-// change fails or takes another article's slug, and reports an unknown or malformed ID as not found.
+// change fails or takes another article's slug, and reports an unknown or malformed ID as not found. Those
+// errors carry no stack.
 func TestArticleRepoUpdate(t *testing.T) {
 	later := baseTime.Add(time.Hour)
 	errRefused := errors.New("change refused")
@@ -75,6 +79,10 @@ func TestArticleRepoUpdate(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("Update = %v, want %v", err, tc.wantErr)
 			}
+			if tc.wantErr != nil && errstack.Frames(err) != nil {
+				t.Errorf("errstack.Frames(%v) = %q, want nil", err, errstack.Frames(err))
+			}
+
 			want := *stored
 			if tc.want != nil {
 				tc.want(&want)
@@ -87,6 +95,38 @@ func TestArticleRepoUpdate(t *testing.T) {
 				t.Errorf("Update = %+v, want what is stored: %+v", got, read)
 			}
 		})
+	}
+}
+
+// Update reports a transaction that cannot begin with the stack from database.InTransaction through the
+// gateway, and runs no change.
+func TestArticleRepoUpdateBeginFails(t *testing.T) {
+	repo := newRepo(t)
+	stored := draft(t, "a", baseTime)
+	store(t, repo, stored)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := repo.Update(ctx, stored.ID(), func(*domain.Article) error {
+		t.Error("Update ran the change, want no change when the transaction cannot begin")
+		return nil
+	})
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Update = %v, want %v", err, context.Canceled)
+	}
+	if want := "update article: begin transaction: "; !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("Update = %q, want it to start with %q", err, want)
+	}
+	frames := errstack.Frames(err)
+	helper := "internal/platform/database/transaction.go:"
+	if len(frames) == 0 || !strings.HasPrefix(frames[0], helper) {
+		t.Errorf("errstack.Frames(%v) = %q, want it to start with %s", err, frames, helper)
+	}
+	gateway := "internal/modules/article/gateway/postgres/update.go:"
+	if !slices.ContainsFunc(frames, func(frame string) bool { return strings.HasPrefix(frame, gateway) }) {
+		t.Errorf("errstack.Frames(%v) = %q, want a frame in %s", err, frames, gateway)
 	}
 }
 

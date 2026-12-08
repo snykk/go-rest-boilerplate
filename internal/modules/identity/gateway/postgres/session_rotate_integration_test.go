@@ -184,6 +184,24 @@ func TestSessionRepoRotate(t *testing.T) {
 	}
 }
 
+// Rotate reports a transaction that cannot begin with the stack from database.InTransaction through the
+// gateway, and returns no user.
+func TestSessionRepoRotateBeginFails(t *testing.T) {
+	pool := newPool(t)
+	user := storeUser(t, pool, "ada@example.com")
+	storeSession(t, pool, sessionOf(user.ID(), id.New(), "a", later))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	userID, err := postgres.NewSessionRepo(pool).Rotate(ctx, "a", successor("b"), baseTime, grace)
+
+	wantBeginFailure(t, err, "rotate session", "session_rotate.go")
+	if userID != "" {
+		t.Errorf(`Rotate = %q, want ""`, userID)
+	}
+}
+
 // nextToken is the token hash of the successor the concurrent rotation at index stores.
 func nextToken(index int) string {
 	return fmt.Sprintf("next-%02d", index)

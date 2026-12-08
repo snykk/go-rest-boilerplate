@@ -62,6 +62,24 @@ func TestSessionRepoRevoke(t *testing.T) {
 	}
 }
 
+// Revoke reports a transaction that cannot begin with the stack from database.InTransaction through the
+// gateway, and revokes nothing.
+func TestSessionRepoRevokeBeginFails(t *testing.T) {
+	pool := newPool(t)
+	user := storeUser(t, pool, "ada@example.com")
+	storeSession(t, pool, sessionOf(user.ID(), id.New(), "a", later))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := postgres.NewSessionRepo(pool).Revoke(ctx, "a", baseTime)
+
+	wantBeginFailure(t, err, "revoke session", "session_revoke.go")
+	if got := liveTokens(t, pool, baseTime); !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("live sessions after Revoke = %v, want [a]", got)
+	}
+}
+
 // Revoke and Rotate of tokens of one family wait for one another. A rotation that holds the user when Revoke
 // starts finishes first, and the session it stored is revoked with its family; a rotation that starts while
 // Revoke holds the user finds its token revoked. Either way no session of the family is live afterwards.

@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
@@ -19,7 +20,7 @@ import (
 // not a UUID. It runs in a transaction of its own, or in a savepoint when the repository runs on a transaction.
 func (r *SecretRepo) Use(ctx context.Context, userID string, check func(secret *domain.Secret) error) error {
 	var checked error
-	err := pgx.BeginFunc(ctx, r.db, func(transaction pgx.Tx) error {
+	err := database.InTransaction(ctx, r.db, "use secret", func(transaction pgx.Tx) error {
 		secret, err := r.lock(ctx, transaction, userID)
 		if err != nil {
 			return err
