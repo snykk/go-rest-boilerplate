@@ -42,9 +42,10 @@ matches both and neither is more specific.
 | `ArticleDeleted` | `article/contract` | `comment.article-deleted` | `DeleteForArticle` removes every comment on the article |
 
 Delivery is in process and at most once. The handler returns a use case's failure, wrapped with the article's
-ID, to the bus, which logs it as `event handler failed`, with the error's text and no stack. Nothing retries
-the event: the comments of that article stay in the table, and the list answers 404 for an article that no
-longer exists, so they are never shown.
+ID, to the bus, which logs it as `event handler failed` with the error's text, its `error_stack` from the
+gateway that met it, and the deleting request's `request_id`. Nothing retries the event: the comments of that
+article stay in the table, and the list answers 404 for an article that no longer exists, so they are never
+shown.
 
 ## Settings
 

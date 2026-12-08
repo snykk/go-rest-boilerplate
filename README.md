@@ -202,9 +202,9 @@ The password reset is the same shape: `POST /v1/auth/password/forgot` mails a to
 One commit per step, each of them building and passing its tests.
 `git log --reverse --oneline --no-merges origin/master..HEAD` lists them in this order, among commits that
 record changes in `CHANGELOG.standard-blog.md`, prepare a release, or fix or test earlier steps. The platform
-packages the steps build on came to `master` in v0.4.0 (`mailer`, `auth/jwt`, `password` and `random`) and in
-v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use), as
-[CHANGELOG.md](CHANGELOG.md) records.
+packages the steps build on came to `master` in v0.4.0 (`mailer`, `auth/jwt`, `password` and `random`), in
+v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use) and in v0.6.0 (the stack in
+the bus's record of a failed handler), as [CHANGELOG.md](CHANGELOG.md) records.
 
 | Step | Commit | What to read |
 |---|---|---|
@@ -218,7 +218,7 @@ v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use),
 | 8 | `docs: describe the standard example and run CI on example branches` | this section, and the compose smoke test that CI runs on the line |
 | 9 | `feat(identity): record store errors with their origin` | `identity/gateway/postgres` and `identity/transport/rest/errors.go`: `errstack` at the first wrap, `httpserver.RecordError` where the response is decided |
 | 10 | `feat(identity): redact the verification code in request logs` | `identity/module.go` and `internal/app/handler.go`: a module's own secret keys in the access record's redaction |
-| 11 | `feat(comment): record store errors with their origin` | `comment/gateway/postgres` and `comment/transport/rest/errors.go`: the same, and that the event path logs no stack |
+| 11 | `feat(comment): record store errors with their origin` | `comment/gateway/postgres` and `comment/transport/rest/errors.go`: the same for the REST endpoints; the event path's record carries the stack from master v0.6.0 on |
 
 ### Releases of this example
 
