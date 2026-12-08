@@ -227,6 +227,7 @@ v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use) 
 |---|---|---|
 | [`standard-blog/v0.4.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.4.0) | [`v0.4.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.1) | The `identity` module with JWT sign-in and roles, the `comment` module, and seed data |
 | [`standard-blog/v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.5.0) | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | Master's request logging on the line: `identity` and `comment` record a request's unexpected error with its origin, and the verification code stays out of the logs |
+| [`standard-blog/v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.6.0) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | Master's error origins on the line: `identity`'s transactions and the comment module's event handler log where a failure came from |
 
 Each release is a tag `standard-blog/vX.Y.Z` on `examples/standard-blog`, built on a release of `master`;
 [CHANGELOG.standard-blog.md](CHANGELOG.standard-blog.md) records what each one changed.
