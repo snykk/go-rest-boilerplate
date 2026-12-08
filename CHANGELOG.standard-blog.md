@@ -14,6 +14,13 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+### Changed
+
+- **Built on master v0.6.0**: the line merges master's v0.6.0; [CHANGELOG.md](CHANGELOG.md) lists master's
+  changes. A failure of the comment module's `ArticleDeleted` handler is logged by the bus as
+  `event handler failed` with its `error_stack`, from the comment gateway that met it through the handler, and
+  with the deleting request's `request_id`; the comment card and the README's learning path say so.
+
 ## [standard-blog/v0.5.0] - 2026-12-05
 
 The second release of the standard example builds it on master v0.5.0: the access record v0.5.0 writes for

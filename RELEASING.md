@@ -193,15 +193,45 @@ A line's release goes the way of a release on `master`, with these substitutions
    gh workflow run release.yml --ref examples/<line> -f tag=<line>/vX.Y.Z
    ```
 
-A sync takes a release of `master` into the line: merge its tag into a release branch of the line, never
-rebase the line, so that the line's history and its tags stay as they were published:
+A sync takes a release of `master` into the line: merge its tag, never rebase the line, so that the line's
+history and its tags stay as they were published. When the line needs nothing but the merge, merge the tag on
+the release branch:
 
 ```sh
 git switch -c release/example/v0.5.0 origin/examples/example
 git merge --no-ff -m "Merge tag 'v0.5.0' into release/example/v0.5.0" v0.5.0
 ```
 
-The release branch is then closed and merged like any other release of the line.
+When the line must also adapt to the release, because its code no longer builds or a module takes up a new
+capability, the merge goes on a topic of its own, which the adapting topics take:
+
+1. `chore/sync-vX.Y.Z` starts from `origin/examples/<line>` and merges the tag without committing:
+
+   ```sh
+   git switch -c chore/sync-v0.5.0 origin/examples/example
+   git merge --no-ff --no-commit v0.5.0
+   ```
+
+   Resolve any conflicts and fix whatever else the merge breaks, such as a call to a changed signature, until
+   the `go build` and `go vet` lines in step 3 of "A release, step by step" pass, with and without
+   `-tags=integration`. Stage the fixes with `git add`: a fix left unstaged stays out of the merge commit,
+   which then does not build. Then conclude the merge, writing the body in the editor that `-e` opens with
+   the subject filled in (a plain `git commit` would also fill in the tag's own message):
+
+   ```sh
+   git commit -e -m "Merge tag 'v0.5.0' into chore/sync-v0.5.0"
+   ```
+
+   The merge commit holds the resolutions and the fixes, so that every commit builds, even when the tag merges
+   without a conflict. The body of its message names each resolution and each fix.
+
+2. Commits on `chore/sync-vX.Y.Z` adapt what has no other home, such as tests that change with the release,
+   and record the sync in `CHANGELOG.<line>.md`.
+3. Each other adapting topic starts from `origin/examples/<line>` and merges `chore/sync-vX.Y.Z` into itself
+   first, as a branch takes a dependency (see Branches).
+4. The release branch merges `chore/sync-vX.Y.Z` first, then the other topics, each with `--no-ff`.
+
+Either way, the release branch is then closed and merged like any other release of the line.
 
 The weekly `examples` workflow checks every line against `master`: a line that would conflict fails the run,
 which names the files, and a line that lags behind `master`'s newest version gets a warning, so either is
