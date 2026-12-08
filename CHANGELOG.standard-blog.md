@@ -14,12 +14,21 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+## [standard-blog/v0.6.0] - 2026-12-08
+
+The third release of the standard example builds it on master v0.6.0 and takes up its error origins: the
+identity module runs its six transactions through `database.InTransaction`, so a failed begin or commit shows
+where it happened, and the bus logs a failure of the comment module's `ArticleDeleted` handler with its stack
+and the deleting request's `request_id`, which the line's tests now check.
+
 ### Changed
 
 - **Built on master v0.6.0**: the line merges master's v0.6.0; [CHANGELOG.md](CHANGELOG.md) lists master's
   changes. A failure of the comment module's `ArticleDeleted` handler is logged by the bus as
   `event handler failed` with its `error_stack`, from the comment gateway that met it through the handler, and
   with the deleting request's `request_id`; the comment card and the README's learning path say so.
+  ([f50cba4](https://github.com/snykk/go-rest-boilerplate/commit/f50cba49fef95bd22fe910a6bc7f7a826985f7a3),
+  [be5fb92](https://github.com/snykk/go-rest-boilerplate/commit/be5fb92583b4b9f749769d44413c520ba547ee90))
 
 ### Fixed
 
@@ -27,6 +36,7 @@ Changes on `examples/standard-blog` that are not in a release yet.
   secrets, sessions, the unit of work and a user's update, run in `database.InTransaction`, so a failed
   begin or commit reaches the request's record with its `error_stack`; the errors they return themselves
   come back as before.
+  ([c251c13](https://github.com/snykk/go-rest-boilerplate/commit/c251c13ee265b391a2633e6d8cf1b386fe04a8ba))
 
 ## [standard-blog/v0.5.0] - 2026-12-05
 
@@ -112,5 +122,6 @@ event; development seed data; and a compose stack with Mailpit, all on master v0
   verification email in Mailpit.
   ([a86e909](https://github.com/snykk/go-rest-boilerplate/commit/a86e9090ff8802613880ee4b61c6f58499d3c672))
 
+[standard-blog/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.5.0...standard-blog/v0.6.0
 [standard-blog/v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.4.0...standard-blog/v0.5.0
 [standard-blog/v0.4.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...standard-blog/v0.4.0
