@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article/domain"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/database"
 )
 
 // Update applies change to the article with the given ID and saves every field while it holds the article's
@@ -16,7 +17,7 @@ import (
 func (r *ArticleRepo) Update(ctx context.Context, id string,
 	change func(article *domain.Article) error) (*domain.Article, error) {
 	var article *domain.Article
-	err := pgx.BeginFunc(ctx, r.db, func(transaction pgx.Tx) error {
+	err := database.InTransaction(ctx, r.db, "update article", func(transaction pgx.Tx) error {
 		rows, err := transaction.Query(ctx, `SELECT `+articleColumns+` FROM articles WHERE id = $1 FOR UPDATE`, id)
 		if err != nil {
 			return translateID(err, "lock article")

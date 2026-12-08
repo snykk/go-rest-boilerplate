@@ -18,6 +18,8 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
 // Bus delivers events to the handlers subscribed to their type. It is safe for concurrent use. Subscribe every
@@ -59,8 +61,11 @@ func Subscribe[E any](bus *Bus, name string, handle func(ctx context.Context, ev
 
 // Publish runs every handler of event's dynamic type in the caller's goroutine, each in a span named after the
 // handler, child of the span in ctx, with the attribute event.type. Each handler gets ctx, so ctx's deadline
-// and cancellation apply to it. A handler's error or panic is logged at ERROR with the handler's name and the
-// event's type, and the handlers after it still run; nothing retries the event. Publish never fails.
+// and cancellation apply to it. A handler's error is logged in a record "event handler failed" at ERROR with
+// the handler's name, the event's type, error and, when the error carries a stack errstack recorded,
+// error_stack. A panic is logged in a record "event handler panicked" at ERROR with the handler's name, the
+// event's type, panic and stack. After either, the next handlers still run, and nothing retries the event.
+// Publish never fails.
 func (b *Bus) Publish(ctx context.Context, event any) {
 	b.mu.RLock()
 	handlers := b.handlers[reflect.TypeOf(event)]
@@ -88,7 +93,15 @@ func (b *Bus) deliver(ctx context.Context, subscriber handler, eventType string,
 	if err := subscriber.run(ctx, event); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "handler failed")
-		b.log.LogAttrs(ctx, slog.LevelError, "event handler failed", slog.String("handler", subscriber.name),
-			slog.String("event.type", eventType), slog.String("error", err.Error()))
+
+		attrs := []slog.Attr{
+			slog.String("handler", subscriber.name),
+			slog.String("event.type", eventType),
+			slog.String("error", err.Error()),
+		}
+		if frames := errstack.Frames(err); frames != nil {
+			attrs = append(attrs, slog.Any("error_stack", frames))
+		}
+		b.log.LogAttrs(ctx, slog.LevelError, "event handler failed", attrs...)
 	}
 }
