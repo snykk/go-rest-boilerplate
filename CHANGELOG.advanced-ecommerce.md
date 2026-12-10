@@ -1,0 +1,36 @@
+# Changelog: advanced-ecommerce
+
+> This e-commerce domain is a simulation built to show the architecture under realistic pressure: modules
+> that call each other, events that must not be lost, background work, and failure paths. It is not a
+> reference for a real store. Real commerce adds taxes, shipping rates and carriers, multiple currencies,
+> fraud checks, PCI-compliant payment handling, returns logistics, and much more; none of that is modeled
+> here, and the payment provider is a fake.
+
+All notable changes to the advanced example line, go-rest-boilerplate built into an e-commerce service, newest
+first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each release groups its
+changes under Added, Changed, Removed and Fixed, in that order.
+
+Each release is an annotated git tag `advanced-ecommerce/vX.Y.Z` on `examples/advanced-ecommerce`: its minor
+follows the `master` release the line is built on, and its patch counts the line's own releases. Merging a
+release's pull request into the line tags its merge commit, and the release workflow publishes the release's
+section below as the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELOG.md);
+[RELEASING.md](RELEASING.md#example-lines) describes the flow.
+
+## Unreleased
+
+Changes on `examples/advanced-ecommerce` that are not in a release yet.
+
+### Added
+
+- **Platform packages for the line**: a Redis client that every Redis-backed package shares, traced and
+  measured, with a readiness check, opened and closed with the database pool; an outbox that stores a
+  module's events in the transaction of the change they announce, with a relay that publishes them, and an
+  inbox that lets a consumer apply an event delivered twice only once; Redis Streams consumer groups that
+  acknowledge an event once its handler succeeds and move one that keeps failing to a dead letter stream,
+  which `cmd/streams` replays once its cause is fixed; leases in Postgres, and a cron runner that runs each
+  job on the one replica holding its lease; rate limits shared by every replica, which let requests through
+  while Redis is down; idempotency keys that answer a repeated `POST` with its first response, and refuse
+  it with 503 while Redis is down rather than run it unprotected; a JSON cache over Redis, whose misses and
+  failures a caller falls through; and an outgoing HTTP client with a timeout and a client span per
+  attempt, retries with backoff for idempotent calls, and one log record per call without its query,
+  headers or bodies.
