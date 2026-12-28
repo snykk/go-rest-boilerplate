@@ -55,3 +55,10 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   is announced by an event written in the order's own transaction and carried over Redis Streams, from
   which the stock and the vouchers are kept or given back, and the ordered units leave the cart, once
   each.
+- **Payment**: a customer pays an order at a payment provider, a fake one that `cmd/fakepay` runs in
+  development, whose tokens decide how a payment ends. The provider tells the store by webhook, which counts
+  only with its signature of the last minutes, and once however often it comes. An order has one payment at a
+  time, and a declined one can be followed by another. A payment that succeeds makes the order paid, sells
+  its stock and uses up its voucher, also when it comes after the order's time but before the order is
+  cancelled; one that comes after the cancel is recorded on the order for staff. The customer gets an email
+  when an order is paid or cancelled, which is tried again when the mail server does not take it.
