@@ -47,3 +47,11 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   quota, and a job on one replica gives back what an order that was never placed still held. A voucher
   takes a percentage or a fixed amount off, within its dates, its minimum and its limit per account. A
   customer's cart holds up to 50 products and is priced from the catalog on every read.
+- **Checkout**: a customer previews what the cart costs with a voucher, then checks it out into an order
+  at the prices of now, to one of their addresses. A checkout reserves the stock and holds the voucher
+  first and gives both back when it fails; it carries an `Idempotency-Key`, so a repeat gets the first
+  answer instead of a second order, and is limited per customer. An order is cancelled by its customer, by
+  staff, or on its own when it is not paid within `ORDER_PAYMENT_WINDOW`. Each placed or cancelled order
+  is announced by an event written in the order's own transaction and carried over Redis Streams, from
+  which the stock and the vouchers are kept or given back, and the ordered units leave the cart, once
+  each.
