@@ -3,13 +3,21 @@ package app
 import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/cart"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 )
 
 // modules holds every feature module of the application.
 type modules struct {
-	article *article.Module
-	account *account.Module
+	article   *article.Module
+	account   *account.Module
+	catalog   *catalog.Module
+	inventory *inventory.Module
+	cart      *cart.Module
+	voucher   *voucher.Module
 }
 
 // newModules builds every module on the shared resources, one event bus and its own settings. A module that
@@ -28,10 +36,37 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Events: bus,
 		Config: config.Article,
 	})
+	products := catalog.New(catalog.Deps{
+		Pool:   deps.Pool,
+		Redis:  deps.Redis,
+		Log:    deps.Log,
+		Config: config.Catalog,
+	})
+	stock := inventory.New(inventory.Deps{
+		Pool:    deps.Pool,
+		Log:     deps.Log,
+		Meters:  deps.Telemetry.MeterProvider,
+		Catalog: products.API(),
+	})
+	carts := cart.New(cart.Deps{
+		Pool:    deps.Pool,
+		Log:     deps.Log,
+		Catalog: products.API(),
+	})
+	vouchers := voucher.New(voucher.Deps{
+		Pool:   deps.Pool,
+		Log:    deps.Log,
+		Meters: deps.Telemetry.MeterProvider,
+		Config: config.Voucher,
+	})
 
 	return modules{
-		article: articles,
-		account: accounts,
+		article:   articles,
+		account:   accounts,
+		catalog:   products,
+		inventory: stock,
+		cart:      carts,
+		voucher:   vouchers,
 	}, nil
 }
 

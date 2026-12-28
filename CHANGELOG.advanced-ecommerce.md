@@ -40,3 +40,10 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   shipping addresses under `/v1/account/addresses`. Requests are limited per client address on every `/v1`
   route, and more tightly on the public account routes. The core's articles are the store's news pages, which
   only staff write.
+- **A store's catalog, stock, vouchers and carts**: anyone browses products by category, price and name,
+  in one currency that a setting names, with the busiest reads cached in Redis; staff manage the products,
+  a tree of categories one level deep, the stock and the vouchers. Stock and vouchers are reserved for an
+  order all or none, under row locks, so concurrent orders never take the same unit or pass a voucher's
+  quota, and a job on one replica gives back what an order that was never placed still held. A voucher
+  takes a percentage or a fixed amount off, within its dates, its minimum and its limit per account. A
+  customer's cart holds up to 50 products and is priced from the catalog on every read.

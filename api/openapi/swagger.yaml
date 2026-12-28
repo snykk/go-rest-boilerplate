@@ -108,6 +108,98 @@ definitions:
         example: 1
         type: integer
     type: object
+  Cart:
+    properties:
+      currency:
+        description: Currency is absent when no item is available.
+        example: USD
+        type: string
+      items:
+        description: Items is an empty array, never null, when the cart is empty.
+          They are in the order they were added.
+        items:
+          $ref: '#/definitions/CartItem'
+        type: array
+      subtotal:
+        description: Subtotal is the total of the available items, in the minor unit
+          of the currency.
+        example: 2500
+        type: integer
+    type: object
+  CartItem:
+    properties:
+      available:
+        description: |-
+          Available is whether the store still sells the product; whether it is in stock is another question, which GET
+          /v1/products/{id}/stock answers. An item that is not available counts for nothing in the subtotal.
+        example: true
+        type: boolean
+      name:
+        description: Name is empty, and Price and Total are 0, when the item is not
+          available.
+        example: Stoneware mug
+        type: string
+      price:
+        example: 1250
+        type: integer
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      quantity:
+        example: 2
+        type: integer
+      total:
+        example: 2500
+        type: integer
+    type: object
+  Category:
+    properties:
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      name:
+        example: Kitchen
+        type: string
+      parent_id:
+        description: ParentID is null for a category at the top of the tree.
+        type: string
+    type: object
+  CategoryNode:
+    properties:
+      children:
+        description: Children is an empty array, never null, for a category with none.
+        items:
+          $ref: '#/definitions/Category'
+        type: array
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      name:
+        example: Kitchen
+        type: string
+    type: object
+  CategoryRequest:
+    properties:
+      name:
+        description: Name is 1 to 100 characters.
+        example: Mugs
+        type: string
+      parent_id:
+        description: ParentID is a category at the top of the tree; absent or null
+          puts this one at the top.
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+    required:
+    - name
+    type: object
+  CategoryTree:
+    properties:
+      items:
+        description: Items is an empty array, never null, when there is no category.
+        items:
+          $ref: '#/definitions/CategoryNode'
+        type: array
+    type: object
   ChangePasswordRequest:
     properties:
       current_password:
@@ -135,6 +227,84 @@ definitions:
     required:
     - slug
     - title
+    type: object
+  CreateProductRequest:
+    properties:
+      category_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      description:
+        description: Description is at most 5000 characters.
+        example: Holds tea.
+        type: string
+      name:
+        description: Name is 1 to 200 characters.
+        example: Mug
+        type: string
+      price:
+        description: 'Price is in the minor unit of the store''s currency, from 1
+          to 1000000000000: 1250 USD is $12.50.'
+        example: 1250
+        type: integer
+      sku:
+        description: SKU is 1 to 64 characters of A-Z, 0-9 and "-".
+        example: MUG-01
+        type: string
+    required:
+    - category_id
+    - name
+    - price
+    - sku
+    type: object
+  CreateVoucherRequest:
+    properties:
+      code:
+        description: Code is 1 to 32 characters of A-Z, 0-9 and "-"; customers may
+          write it in any case.
+        example: WELCOME10
+        type: string
+      kind:
+        enum:
+        - percent
+        - fixed
+        example: percent
+        type: string
+      max_discount:
+        description: MaxDiscount is the most a percent voucher takes off; 0 or absent
+          means no maximum.
+        example: 2000
+        type: integer
+      min_subtotal:
+        description: MinSubtotal is the lowest subtotal the voucher applies to; 0
+          or absent means any.
+        example: 5000
+        type: integer
+      per_account:
+        description: PerAccount is how many orders of one account may; 1 when absent.
+        example: 1
+        type: integer
+      quota:
+        description: Quota is how many orders may use the voucher, up to 1000000.
+        example: 100
+        type: integer
+      valid_from:
+        description: ValidFrom is the first moment the voucher applies, and ValidUntil
+          the first at which it no longer does.
+        type: string
+      valid_until:
+        type: string
+      value:
+        description: Value is a percentage from 1 to 100, or an amount above 0, by
+          kind.
+        example: 10
+        type: integer
+    required:
+    - code
+    - kind
+    - quota
+    - valid_from
+    - valid_until
+    - value
     type: object
   FieldError:
     properties:
@@ -197,6 +367,55 @@ definitions:
       type:
         type: string
     type: object
+  Product:
+    properties:
+      active:
+        example: true
+        type: boolean
+      category_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      created_at:
+        type: string
+      currency:
+        example: USD
+        type: string
+      description:
+        example: Holds tea.
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      name:
+        example: Mug
+        type: string
+      price:
+        description: 'Price is in the minor unit of the currency: 1250 USD is $12.50.'
+        example: 1250
+        type: integer
+      sku:
+        example: MUG-01
+        type: string
+      updated_at:
+        type: string
+    type: object
+  ProductList:
+    properties:
+      items:
+        description: Items is an empty array, never null, when the page holds no products.
+        items:
+          $ref: '#/definitions/Product'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 1
+        type: integer
+    type: object
   RefreshRequest:
     properties:
       refresh_token:
@@ -245,6 +464,59 @@ definitions:
     - password
     - token
     type: object
+  SetCartItemRequest:
+    properties:
+      quantity:
+        description: Quantity is the number of units the cart is to hold, from 0 to
+          99; 0 removes the product.
+        example: 2
+        type: integer
+    required:
+    - quantity
+    type: object
+  SetStockRequest:
+    properties:
+      on_hand:
+        description: OnHand is the number of units in the store, from 0 to 1000000,
+          those reserved for unpaid orders included.
+        example: 10
+        type: integer
+    required:
+    - on_hand
+    type: object
+  Stock:
+    properties:
+      available:
+        description: Available is how many units an order may still take.
+        example: 7
+        type: integer
+      in_stock:
+        example: true
+        type: boolean
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+    type: object
+  StockLevel:
+    properties:
+      available:
+        description: Available is how many units an order may still take.
+        example: 7
+        type: integer
+      on_hand:
+        description: OnHand is the number of units in the store, the reserved ones
+          included.
+        example: 10
+        type: integer
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      reserved:
+        description: Reserved is the number of units held for orders that are not
+          paid yet.
+        example: 3
+        type: integer
+    type: object
   TokenPair:
     properties:
       access_expires_at:
@@ -278,6 +550,39 @@ definitions:
       title:
         example: Hello again
         type: string
+    type: object
+  UpdateProductRequest:
+    properties:
+      active:
+        description: Active brings a deactivated product back or takes one out; absent
+          or null leaves it as it is.
+        example: true
+        type: boolean
+      category_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      description:
+        description: Description is at most 5000 characters.
+        example: Holds tea.
+        type: string
+      name:
+        description: Name is 1 to 200 characters.
+        example: Mug
+        type: string
+      price:
+        description: 'Price is in the minor unit of the store''s currency, from 1
+          to 1000000000000: 1250 USD is $12.50.'
+        example: 1250
+        type: integer
+      sku:
+        description: SKU is 1 to 64 characters of A-Z, 0-9 and "-".
+        example: MUG-01
+        type: string
+    required:
+    - category_id
+    - name
+    - price
+    - sku
     type: object
   User:
     properties:
@@ -317,6 +622,70 @@ definitions:
     required:
     - code
     - email
+    type: object
+  Voucher:
+    properties:
+      code:
+        example: WELCOME10
+        type: string
+      created_at:
+        type: string
+      held:
+        description: Held is how many uses belong to orders that are not paid yet.
+        example: 2
+        type: integer
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c49
+        type: string
+      kind:
+        enum:
+        - percent
+        - fixed
+        example: percent
+        type: string
+      max_discount:
+        description: MaxDiscount is the most a percent voucher takes off; 0 means
+          no maximum.
+        example: 2000
+        type: integer
+      min_subtotal:
+        example: 5000
+        type: integer
+      per_account:
+        example: 1
+        type: integer
+      quota:
+        example: 100
+        type: integer
+      redeemed:
+        description: Redeemed is how many uses belong to paid orders.
+        example: 40
+        type: integer
+      valid_from:
+        type: string
+      valid_until:
+        type: string
+      value:
+        description: Value is a percentage or an amount, by kind.
+        example: 10
+        type: integer
+    type: object
+  VoucherList:
+    properties:
+      items:
+        description: Items is an empty array, never null, when the page holds no vouchers.
+        items:
+          $ref: '#/definitions/Voucher'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 1
+        type: integer
     type: object
 info:
   contact: {}
@@ -1101,6 +1470,543 @@ paths:
       summary: Ask for a new verification code
       tags:
       - auth
+  /cart:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Empty the cart
+      tags:
+      - cart
+    get:
+      description: The caller's cart at the catalog's prices now.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Cart'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Get the cart
+      tags:
+      - cart
+  /cart/items/{product_id}:
+    put:
+      consumes:
+      - application/json
+      description: Puts the product in the cart, replaces its quantity, or removes
+        it with 0. A cart holds 50 products at most.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: product_id
+        required: true
+        type: string
+      - description: The quantity
+        in: body
+        name: item
+        required: true
+        schema:
+          $ref: '#/definitions/SetCartItemRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Cart'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: cart_full
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Set a product's quantity in the cart
+      tags:
+      - cart
+  /categories:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/CategoryTree'
+      summary: List categories
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new category
+        in: body
+        name: category
+        required: true
+        schema:
+          $ref: '#/definitions/CategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Category'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: category_name_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Create a category
+      tags:
+      - catalog
+  /categories/{id}:
+    delete:
+      parameters:
+      - description: Category ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: category_not_empty
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Delete a category
+      tags:
+      - catalog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Category ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The category
+        in: body
+        name: category
+        required: true
+        schema:
+          $ref: '#/definitions/CategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Category'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: category_name_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Replace a category
+      tags:
+      - catalog
+  /products:
+    get:
+      parameters:
+      - description: Only products of this category (UUID), not of the ones under
+          it
+        in: query
+        name: category
+        type: string
+      - description: Lowest price, in the minor unit of the currency; 0 means no bound
+        in: query
+        minimum: 0
+        name: min_price
+        type: integer
+      - description: Highest price, in the minor unit of the currency; 0 means no
+          bound
+        in: query
+        minimum: 0
+        name: max_price
+        type: integer
+      - description: Part of the name, in any case
+        in: query
+        maxLength: 100
+        name: q
+        type: string
+      - default: newest
+        description: Order
+        enum:
+        - newest
+        - name
+        - price
+        in: query
+        name: sort
+        type: string
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Products to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ProductList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: List products
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new product
+        in: body
+        name: product
+        required: true
+        schema:
+          $ref: '#/definitions/CreateProductRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Product'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: sku_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Create a product
+      tags:
+      - catalog
+  /products/{id}:
+    delete:
+      description: Takes the product out of the catalog; PUT with active true brings
+        it back.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Deactivate a product
+      tags:
+      - catalog
+    get:
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Product'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Get a product
+      tags:
+      - catalog
+    put:
+      consumes:
+      - application/json
+      description: Replaces every part of the product, active or not. Orders already
+        placed keep the name and the price they were placed with.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The product
+        in: body
+        name: product
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateProductRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Product'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: sku_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Replace a product
+      tags:
+      - catalog
+  /products/{id}/stock:
+    get:
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Stock'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Get the stock of a product
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: Records how many units are in the store, after a restock or a count.
+        Units reserved for unpaid orders stay reserved.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The count
+        in: body
+        name: stock
+        required: true
+        schema:
+          $ref: '#/definitions/SetStockRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/StockLevel'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Set the stock of a product
+      tags:
+      - inventory
   /users/me:
     get:
       produces:
@@ -1123,6 +2029,91 @@ paths:
       summary: Get the caller's profile
       tags:
       - users
+  /vouchers:
+    get:
+      parameters:
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Vouchers to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/VoucherList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List vouchers
+      tags:
+      - voucher
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new voucher
+        in: body
+        name: voucher
+        required: true
+        schema:
+          $ref: '#/definitions/CreateVoucherRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Voucher'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: voucher_code_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Create a voucher
+      tags:
+      - voucher
 securityDefinitions:
   BearerAuth:
     description: An access token from POST /auth/login, sent as "Bearer <access_token>".
