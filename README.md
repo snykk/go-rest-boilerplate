@@ -310,6 +310,7 @@ and back-in-stock emails.
 
 | Release | Built on | What it brings |
 |---|---|---|
+| [`advanced-ecommerce/v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.0) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | The store from the catalog to a paid order: eight modules, the platform packages for events, scheduled jobs, limits and idempotency under them, a fake payment provider, seed data and a smoke test |
 
 Each release is a tag `advanced-ecommerce/vX.Y.Z` on `examples/advanced-ecommerce`, built on a release of
 `master`; [CHANGELOG.advanced-ecommerce.md](CHANGELOG.advanced-ecommerce.md) records what each one changed.
