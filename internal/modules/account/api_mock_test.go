@@ -55,3 +55,42 @@ func (mr *MockUserReaderMockRecorder) Me(ctx, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Me", reflect.TypeOf((*MockUserReader)(nil).Me), ctx, userID)
 }
+
+// MockAddressReader is a mock of AddressReader interface.
+type MockAddressReader struct {
+	ctrl     *gomock.Controller
+	recorder *MockAddressReaderMockRecorder
+	isgomock struct{}
+}
+
+// MockAddressReaderMockRecorder is the mock recorder for MockAddressReader.
+type MockAddressReaderMockRecorder struct {
+	mock *MockAddressReader
+}
+
+// NewMockAddressReader creates a new mock instance.
+func NewMockAddressReader(ctrl *gomock.Controller) *MockAddressReader {
+	mock := &MockAddressReader{ctrl: ctrl}
+	mock.recorder = &MockAddressReaderMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAddressReader) EXPECT() *MockAddressReaderMockRecorder {
+	return m.recorder
+}
+
+// Address mocks base method.
+func (m *MockAddressReader) Address(ctx context.Context, userID, addressID string) (usecase.AddressView, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Address", ctx, userID, addressID)
+	ret0, _ := ret[0].(usecase.AddressView)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Address indicates an expected call of Address.
+func (mr *MockAddressReaderMockRecorder) Address(ctx, userID, addressID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Address", reflect.TypeOf((*MockAddressReader)(nil).Address), ctx, userID, addressID)
+}

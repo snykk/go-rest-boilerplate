@@ -12,14 +12,15 @@ import (
 
 // Handler serves the account endpoints.
 type Handler struct {
-	useCases UseCases
-	log      *slog.Logger
+	useCases  UseCases
+	addresses AddressUseCases
+	log       *slog.Logger
 }
 
-// NewHandler returns a Handler over useCases. It records an unexpected error with httpserver.RecordError, in the
-// request's access record or, without one, through log.
-func NewHandler(useCases UseCases, log *slog.Logger) *Handler {
-	return &Handler{useCases: useCases, log: log}
+// NewHandler returns a Handler over useCases and addresses. It records an unexpected error with
+// httpserver.RecordError, in the request's access record or, without one, through log.
+func NewHandler(useCases UseCases, addresses AddressUseCases, log *slog.Logger) *Handler {
+	return &Handler{useCases: useCases, addresses: addresses, log: log}
 }
 
 // decode reads the request body into body, a pointer to a request type, and checks its validate tags. When the

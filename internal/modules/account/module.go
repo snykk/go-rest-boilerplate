@@ -1,7 +1,7 @@
 // Package account is the account module: users who register with an e-mail address and a password, verify
 // the address with a mailed code, sign in for a short-lived access token and a rotating refresh token, and
-// reset or change their password. Its layers are wired together here; the rest of the application sees only
-// Module.
+// reset or change their password, and the shipping addresses each user keeps. Its layers are wired together here;
+// the rest of the application sees only Module.
 package account
 
 import (
@@ -95,10 +95,15 @@ func New(deps Deps) (*Module, error) {
 		},
 		Log: deps.Log,
 	})
+	addresses := usecase.NewAddressUsecase(usecase.AddressDeps{
+		Addresses: postgres.NewAddressRepo(deps.Pool),
+		Clock:     clock.Real{},
+		IDs:       id.Generator{},
+	})
 	return &Module{
 		useCases: useCases,
-		rest:     rest.NewHandler(useCases, deps.Log),
-		api:      NewAPI(useCases),
+		rest:     rest.NewHandler(useCases, addresses, deps.Log),
+		api:      NewAPI(useCases, addresses),
 		verifier: verifier,
 	}, nil
 }
@@ -123,8 +128,9 @@ func (m *Module) RedactKeys() []string {
 }
 
 // RegisterRoutes adds the account endpoints relative to the groups' prefixes: registration, verification,
-// sign-in, refresh, sign-out and password resets to public, and the password change and GET /users/me to
-// signedIn, which must authenticate its requests with the access tokens the module issues.
+// sign-in, refresh, sign-out and password resets to public, and the password change, GET /users/me and the
+// addresses under /account/addresses to signedIn, which must authenticate its requests with the access tokens the
+// module issues.
 func (m *Module) RegisterRoutes(public, signedIn *httpserver.Router) {
 	m.rest.Routes(public, signedIn)
 }

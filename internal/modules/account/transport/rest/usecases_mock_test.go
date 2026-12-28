@@ -185,3 +185,86 @@ func (mr *MockUseCasesMockRecorder) Verify(ctx, email, code any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Verify", reflect.TypeOf((*MockUseCases)(nil).Verify), ctx, email, code)
 }
+
+// MockAddressUseCases is a mock of AddressUseCases interface.
+type MockAddressUseCases struct {
+	ctrl     *gomock.Controller
+	recorder *MockAddressUseCasesMockRecorder
+	isgomock struct{}
+}
+
+// MockAddressUseCasesMockRecorder is the mock recorder for MockAddressUseCases.
+type MockAddressUseCasesMockRecorder struct {
+	mock *MockAddressUseCases
+}
+
+// NewMockAddressUseCases creates a new mock instance.
+func NewMockAddressUseCases(ctrl *gomock.Controller) *MockAddressUseCases {
+	mock := &MockAddressUseCases{ctrl: ctrl}
+	mock.recorder = &MockAddressUseCasesMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAddressUseCases) EXPECT() *MockAddressUseCasesMockRecorder {
+	return m.recorder
+}
+
+// CreateAddress mocks base method.
+func (m *MockAddressUseCases) CreateAddress(ctx context.Context, userID string, input usecase.AddressInput) (usecase.AddressView, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateAddress", ctx, userID, input)
+	ret0, _ := ret[0].(usecase.AddressView)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateAddress indicates an expected call of CreateAddress.
+func (mr *MockAddressUseCasesMockRecorder) CreateAddress(ctx, userID, input any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateAddress", reflect.TypeOf((*MockAddressUseCases)(nil).CreateAddress), ctx, userID, input)
+}
+
+// DeleteAddress mocks base method.
+func (m *MockAddressUseCases) DeleteAddress(ctx context.Context, userID, addressID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteAddress", ctx, userID, addressID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteAddress indicates an expected call of DeleteAddress.
+func (mr *MockAddressUseCasesMockRecorder) DeleteAddress(ctx, userID, addressID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteAddress", reflect.TypeOf((*MockAddressUseCases)(nil).DeleteAddress), ctx, userID, addressID)
+}
+
+// ListAddresses mocks base method.
+func (m *MockAddressUseCases) ListAddresses(ctx context.Context, userID string) ([]usecase.AddressView, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAddresses", ctx, userID)
+	ret0, _ := ret[0].([]usecase.AddressView)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAddresses indicates an expected call of ListAddresses.
+func (mr *MockAddressUseCasesMockRecorder) ListAddresses(ctx, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAddresses", reflect.TypeOf((*MockAddressUseCases)(nil).ListAddresses), ctx, userID)
+}
+
+// UpdateAddress mocks base method.
+func (m *MockAddressUseCases) UpdateAddress(ctx context.Context, userID, addressID string, input usecase.AddressInput) (usecase.AddressView, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateAddress", ctx, userID, addressID, input)
+	ret0, _ := ret[0].(usecase.AddressView)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UpdateAddress indicates an expected call of UpdateAddress.
+func (mr *MockAddressUseCasesMockRecorder) UpdateAddress(ctx, userID, addressID, input any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateAddress", reflect.TypeOf((*MockAddressUseCases)(nil).UpdateAddress), ctx, userID, addressID, input)
+}

@@ -71,6 +71,25 @@ type SessionRepository interface {
 	RevokeAll(ctx context.Context, userID string, now time.Time) error
 }
 
+// AddressRepository stores the shipping addresses of users. Every method takes the ID of the user who asks, and
+// an address of another user is reported like one that does not exist.
+type AddressRepository interface {
+	// Create stores a new address. It returns domain.ErrAddressLimit when its user already holds
+	// domain.MaxAddresses. Concurrent creations for one user apply one after the other, so the limit holds.
+	Create(ctx context.Context, address *domain.Address) error
+	// ByID returns the user's address with the given ID, or domain.ErrAddressNotFound.
+	ByID(ctx context.Context, userID, id string) (*domain.Address, error)
+	// List returns the user's addresses, oldest first.
+	List(ctx context.Context, userID string) ([]domain.Address, error)
+	// Update loads the user's address with the given ID, applies change to it and saves it, as one step that
+	// concurrent updates of the same address wait for, and returns the saved address. It returns
+	// domain.ErrAddressNotFound when the user has no such address and change's error without saving anything.
+	Update(ctx context.Context, userID, id string,
+		change func(address *domain.Address) error) (*domain.Address, error)
+	// Delete removes the user's address with the given ID, or returns domain.ErrAddressNotFound.
+	Delete(ctx context.Context, userID, id string) error
+}
+
 // UnitOfWork runs writes that succeed or fail together.
 type UnitOfWork interface {
 	// Do calls work with repositories that share one transaction. It commits when work returns nil, and rolls
@@ -130,7 +149,7 @@ type Clock interface {
 	Now() time.Time
 }
 
-// IDGenerator provides identifiers for new users, sessions and session families.
+// IDGenerator provides identifiers for new users, sessions, session families and addresses.
 type IDGenerator interface {
 	// NewID returns an identifier no other call returns, in the form the account store accepts as an ID.
 	NewID() string

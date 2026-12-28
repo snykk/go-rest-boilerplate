@@ -68,21 +68,65 @@ func pairFixture() usecase.TokenPair {
 	}
 }
 
-// fixture is a Handler over a mocked UseCases, mounted on a router of its own as the application mounts it: the
+const (
+	addressID = "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c45"
+	// addressBody is Ada's address as a request sends it.
+	addressBody = `{"recipient":"Ada Lovelace","phone":"+62 812 0000 0000","street":"Jl. Sudirman 1",
+		"city":"Jakarta","postal_code":"10110","note":"Ring twice"}`
+	// addressJSON is addressFixture as the API returns it.
+	addressJSON = `{"id":"` + addressID + `","recipient":"Ada Lovelace","phone":"+62 812 0000 0000",
+		"street":"Jl. Sudirman 1","city":"Jakarta","postal_code":"10110","note":"Ring twice",
+		"created_at":"2026-11-25T09:00:00Z","updated_at":"2026-11-25T09:00:00Z"}`
+)
+
+// addressInput is addressBody as the use cases receive it.
+func addressInput() usecase.AddressInput {
+	return usecase.AddressInput{
+		Recipient:  "Ada Lovelace",
+		Phone:      "+62 812 0000 0000",
+		Street:     "Jl. Sudirman 1",
+		City:       "Jakarta",
+		PostalCode: "10110",
+		Note:       "Ring twice",
+	}
+}
+
+// addressFixture is Ada's address, created at baseTime, as the use cases return it.
+func addressFixture() usecase.AddressView {
+	return usecase.AddressView{
+		ID:         addressID,
+		Recipient:  "Ada Lovelace",
+		Phone:      "+62 812 0000 0000",
+		Street:     "Jl. Sudirman 1",
+		City:       "Jakarta",
+		PostalCode: "10110",
+		Note:       "Ring twice",
+		CreatedAt:  baseTime,
+		UpdatedAt:  baseTime,
+	}
+}
+
+// fixture is a Handler over mocked use cases, mounted on a router of its own as the application mounts it: the
 // public endpoints on /v1, and the signed-in ones on a /v1 group whose requests come from userID, as
 // auth.Authenticate passes them on. On /v2 every endpoint is mounted with no caller, as on a group without
 // authentication. The handler logs into logs.
 type fixture struct {
-	useCases *MockUseCases
-	logs     *bytes.Buffer
-	handler  http.Handler
+	useCases  *MockUseCases
+	addresses *MockAddressUseCases
+	logs      *bytes.Buffer
+	handler   http.Handler
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{useCases: NewMockUseCases(gomock.NewController(t)), logs: &bytes.Buffer{}}
+	controller := gomock.NewController(t)
+	f := &fixture{
+		useCases:  NewMockUseCases(controller),
+		addresses: NewMockAddressUseCases(controller),
+		logs:      &bytes.Buffer{},
+	}
 	router := httpserver.NewRouter()
-	users := rest.NewHandler(f.useCases, slog.New(slog.NewJSONHandler(f.logs, nil)))
+	users := rest.NewHandler(f.useCases, f.addresses, slog.New(slog.NewJSONHandler(f.logs, nil)))
 	v1, v2 := router.Group("/v1"), router.Group("/v2")
 	users.Routes(v1, v1.Group("", signedInAs(userID)))
 	users.Routes(v2, v2)

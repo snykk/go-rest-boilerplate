@@ -17,6 +17,14 @@ var (
 	ErrCodeExpired        = errors.New("code has expired")
 	ErrTooManyAttempts    = errors.New("too many wrong attempts, ask for a new code")
 	ErrInvalidToken       = errors.New("token is invalid, expired or already used")
+	ErrAddressNotFound    = errors.New("address not found")
+	ErrAddressLimit       = errors.New("an account holds at most 10 addresses")
+	ErrInvalidRecipient   = errors.New("recipient must be 1-200 characters on one line")
+	ErrInvalidPhone       = errors.New("phone must be at most 32 characters on one line")
+	ErrInvalidStreet      = errors.New("street must be 1-200 characters on one line")
+	ErrInvalidCity        = errors.New("city must be 1-200 characters on one line")
+	ErrInvalidPostalCode  = errors.New("postal code must be 1-200 characters on one line")
+	ErrInvalidNote        = errors.New("note must be at most 500 characters")
 )
 
 // ErrTokenReused reports that a refresh token spent earlier than the reuse grace came back, and that the whole

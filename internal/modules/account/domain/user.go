@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 )
 
 const maxDisplayNameLen = 50
@@ -191,7 +189,5 @@ func (u *User) ResetPassword(hash string, now time.Time) {
 }
 
 func validDisplayName(name string) bool {
-	length := utf8.RuneCountInString(name)
-	return utf8.ValidString(name) && length >= 1 && length <= maxDisplayNameLen &&
-		!strings.ContainsFunc(name, unicode.IsControl)
+	return validLine(name, 1, maxDisplayNameLen)
 }

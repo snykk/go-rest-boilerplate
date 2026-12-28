@@ -23,8 +23,8 @@ func answerAs(group string) httpserver.Middleware {
 	}
 }
 
-// Routes mounts the endpoints that serve anyone on the public group, and the two that act for the caller, the
-// password change and the profile, on the signed-in group.
+// Routes mounts the endpoints that serve anyone on the public group, and those that act for the caller, the
+// password change, the profile and the addresses, on the signed-in group.
 func TestHandlerRoutes(t *testing.T) {
 	tCases := []struct {
 		name   string
@@ -57,10 +57,36 @@ func TestHandlerRoutes(t *testing.T) {
 			want:   "signed-in",
 		},
 		{name: "the profile needs a caller", method: http.MethodGet, target: "/v1/users/me", want: "signed-in"},
+		{
+			name:   "listing addresses needs a caller",
+			method: http.MethodGet,
+			target: "/v1/account/addresses",
+			want:   "signed-in",
+		},
+		{
+			name:   "adding an address needs a caller",
+			method: http.MethodPost,
+			target: "/v1/account/addresses",
+			want:   "signed-in",
+		},
+		{
+			name:   "replacing an address needs a caller",
+			method: http.MethodPut,
+			target: "/v1/account/addresses/1",
+			want:   "signed-in",
+		},
+		{
+			name:   "deleting an address needs a caller",
+			method: http.MethodDelete,
+			target: "/v1/account/addresses/1",
+			want:   "signed-in",
+		},
 	}
 
 	router := httpserver.NewRouter()
-	users := rest.NewHandler(NewMockUseCases(gomock.NewController(t)), slog.New(slog.NewTextHandler(io.Discard, nil)))
+	controller := gomock.NewController(t)
+	users := rest.NewHandler(NewMockUseCases(controller), NewMockAddressUseCases(controller),
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	users.Routes(router.Group("/v1", answerAs("public")), router.Group("/v1", answerAs("signed-in")))
 	handler := router.Handler()
 

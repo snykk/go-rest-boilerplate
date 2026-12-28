@@ -35,6 +35,29 @@ func toUserResponse(view usecase.UserView) userResponse {
 	}
 }
 
+// addressResponse is a shipping address as the API returns it.
+type addressResponse struct {
+	ID         string    `json:"id" example:"0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c45"`
+	Recipient  string    `json:"recipient" example:"Ada Lovelace"`
+	Phone      string    `json:"phone" example:"+62 812 0000 0000"`
+	Street     string    `json:"street" example:"Jl. Sudirman 1"`
+	City       string    `json:"city" example:"Jakarta"`
+	PostalCode string    `json:"postal_code" example:"10110"`
+	Note       string    `json:"note" example:"Ring twice"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+} // @name Address
+
+func toAddressResponse(view usecase.AddressView) addressResponse {
+	return addressResponse(view)
+}
+
+// addressListResponse is every shipping address of the caller.
+type addressListResponse struct {
+	// Items is an empty array, never null, for a caller with no address.
+	Items []addressResponse `json:"items"`
+} // @name AddressList
+
 // tokenResponse is a token pair as the API returns it.
 type tokenResponse struct {
 	// AccessToken goes with each request as "Authorization: Bearer <access_token>" until it expires.

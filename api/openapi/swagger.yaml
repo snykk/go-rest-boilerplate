@@ -1,5 +1,69 @@
 basePath: /v1
 definitions:
+  Address:
+    properties:
+      city:
+        example: Jakarta
+        type: string
+      created_at:
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c45
+        type: string
+      note:
+        example: Ring twice
+        type: string
+      phone:
+        example: +62 812 0000 0000
+        type: string
+      postal_code:
+        example: "10110"
+        type: string
+      recipient:
+        example: Ada Lovelace
+        type: string
+      street:
+        example: Jl. Sudirman 1
+        type: string
+      updated_at:
+        type: string
+    type: object
+  AddressList:
+    properties:
+      items:
+        description: Items is an empty array, never null, for a caller with no address.
+        items:
+          $ref: '#/definitions/Address'
+        type: array
+    type: object
+  AddressRequest:
+    properties:
+      city:
+        example: Jakarta
+        type: string
+      note:
+        description: Note is at most 500 characters.
+        example: Ring twice
+        type: string
+      phone:
+        description: Phone is at most 32 characters.
+        example: +62 812 0000 0000
+        type: string
+      postal_code:
+        example: "10110"
+        type: string
+      recipient:
+        example: Ada Lovelace
+        type: string
+      street:
+        example: Jl. Sudirman 1
+        type: string
+    required:
+    - city
+    - postal_code
+    - recipient
+    - street
+    type: object
   Article:
     properties:
       body:
@@ -264,6 +328,141 @@ info:
   title: Go REST Boilerplate API
   version: "1.0"
 paths:
+  /account/addresses:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/AddressList'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List the caller's shipping addresses
+      tags:
+      - account
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new address
+        in: body
+        name: address
+        required: true
+        schema:
+          $ref: '#/definitions/AddressRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Address'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: address_limit_reached, when the caller already holds 10
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Add a shipping address
+      tags:
+      - account
+  /account/addresses/{id}:
+    delete:
+      parameters:
+      - description: Address ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Delete a shipping address
+      tags:
+      - account
+    put:
+      consumes:
+      - application/json
+      description: Replaces every part of the address; a part the body leaves out
+        becomes empty. An address of another account is not found.
+      parameters:
+      - description: Address ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The address
+        in: body
+        name: address
+        required: true
+        schema:
+          $ref: '#/definitions/AddressRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Address'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Replace a shipping address
+      tags:
+      - account
   /articles:
     get:
       parameters:

@@ -1,5 +1,5 @@
-// Package postgres stores the account module's users, sessions, verification codes and password reset tokens
-// in the PostgreSQL tables created by the account migrations.
+// Package postgres stores the account module's users, sessions, verification codes, password reset tokens and
+// addresses in the PostgreSQL tables created by the account migrations.
 package postgres
 
 import (

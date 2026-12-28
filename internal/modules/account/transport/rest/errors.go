@@ -39,6 +39,14 @@ var problems = []problem{
 	{err: domain.ErrCodeExpired, status: http.StatusUnprocessableEntity, code: "code_expired"},
 	{err: domain.ErrTooManyAttempts, status: http.StatusUnprocessableEntity, code: "too_many_attempts"},
 	{err: domain.ErrInvalidToken, status: http.StatusUnauthorized, code: "invalid_token"},
+	{err: domain.ErrInvalidRecipient, field: "recipient", rule: "recipient"},
+	{err: domain.ErrInvalidPhone, field: "phone", rule: "phone"},
+	{err: domain.ErrInvalidStreet, field: "street", rule: "street"},
+	{err: domain.ErrInvalidCity, field: "city", rule: "city"},
+	{err: domain.ErrInvalidPostalCode, field: "postal_code", rule: "postal_code"},
+	{err: domain.ErrInvalidNote, field: "note", rule: "note"},
+	{err: domain.ErrAddressNotFound, status: http.StatusNotFound, code: "not_found"},
+	{err: domain.ErrAddressLimit, status: http.StatusConflict, code: "address_limit_reached"},
 }
 
 // The answers of the endpoints that differ from problems, which those endpoints pass to fail.

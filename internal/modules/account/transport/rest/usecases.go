@@ -1,6 +1,6 @@
 // Package rest serves the account use cases as a JSON API: registration and e-mail verification, sign-in
-// with rotating refresh tokens, and password resets and changes under /auth, and the caller's profile at
-// /users/me, with RFC 9457 problems for errors.
+// with rotating refresh tokens, and password resets and changes under /auth, the caller's profile at /users/me,
+// and the caller's shipping addresses under /account/addresses, with RFC 9457 problems for errors.
 package rest
 
 import (
@@ -42,4 +42,23 @@ type UseCases interface {
 	Me(ctx context.Context, userID string) (usecase.UserView, error)
 }
 
-var _ UseCases = (*usecase.UserUsecase)(nil)
+// AddressUseCases is what the handlers need from the address use cases; *usecase.AddressUsecase satisfies it.
+// Every method takes the ID of the signed-in user, and an address of another user is domain.ErrAddressNotFound.
+type AddressUseCases interface {
+	// CreateAddress stores a new address of the user; errors are the domain errors of
+	// usecase.AddressUsecase.CreateAddress.
+	CreateAddress(ctx context.Context, userID string, input usecase.AddressInput) (usecase.AddressView, error)
+	// ListAddresses returns the user's addresses, oldest first.
+	ListAddresses(ctx context.Context, userID string) ([]usecase.AddressView, error)
+	// UpdateAddress replaces the user's address with the given ID; errors are the domain errors of
+	// usecase.AddressUsecase.UpdateAddress.
+	UpdateAddress(ctx context.Context, userID, addressID string, input usecase.AddressInput) (usecase.AddressView,
+		error)
+	// DeleteAddress removes the user's address with the given ID, or returns domain.ErrAddressNotFound.
+	DeleteAddress(ctx context.Context, userID, addressID string) error
+}
+
+var (
+	_ UseCases        = (*usecase.UserUsecase)(nil)
+	_ AddressUseCases = (*usecase.AddressUsecase)(nil)
+)

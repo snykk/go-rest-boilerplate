@@ -2,12 +2,13 @@
 
 Users and how they sign in. A user registers with an email, a password and a display name, verifies the email
 with a mailed code, and signs in for a short-lived access token and a refresh token that is replaced at each
-use. A forgotten password is reset with a mailed token; a signed-in user changes it by giving the current one.
+use. A forgotten password is reset with a mailed token; a signed-in user changes it by giving the current one,
+and keeps up to 10 shipping addresses.
 
 ## Endpoints
 
 All under `/v1`; errors are RFC 9457 problems. `RegisterRoutes(public, signedIn)` puts the endpoints that
-serve anyone on `public` and the two that act for the caller on `signedIn`, which `internal/app` builds with
+serve anyone on `public` and those that act for the caller on `signedIn`, which `internal/app` builds with
 `auth.Authenticate` over the module's `Authenticator()`, a `jwt.Verifier` of the same settings.
 
 | Group | Method | Path | Success | Errors |
@@ -22,6 +23,10 @@ serve anyone on `public` and the two that act for the caller on `signedIn`, whic
 | public | POST | `/auth/password/reset` | 204 | 422 `validation_failed`, `invalid_token` |
 | signedIn | POST | `/auth/password/change` | 200, the token pair of a new sign-in | 401 `unauthenticated`, `invalid_credentials`, 404 `not_found`, 422 `validation_failed`, 423 `account_locked` |
 | signedIn | GET | `/users/me` | 200, the caller | 401 `unauthenticated`, 404 `not_found` |
+| signedIn | GET | `/account/addresses` | 200, every address of the caller, oldest first | 401 `unauthenticated` |
+| signedIn | POST | `/account/addresses` | 201, the address | 401 `unauthenticated`, 409 `address_limit_reached`, 422 `validation_failed` |
+| signedIn | PUT | `/account/addresses/{id}` | 200, the address with every part replaced | 401 `unauthenticated`, 404 `not_found`, 422 `validation_failed` |
+| signedIn | DELETE | `/account/addresses/{id}` | 204 | 401 `unauthenticated`, 404 `not_found` |
 
 Every endpoint with a body also answers 400 `malformed_json` and 413 `body_too_large`, and every endpoint 429
 `rate_limited` with `Retry-After`: `internal/app` limits each client address to `RATE_LIMIT_PUBLIC` on every
@@ -30,7 +35,8 @@ Every endpoint with a body also answers 400 `malformed_json` and 413 `body_too_l
 credential, so it answers 422. A token pair is
 `{access_token, access_expires_at, refresh_token, refresh_expires_at, token_type: "Bearer"}`, sent with
 `Cache-Control: no-store`. A value the rules refuse is a `validation_failed` problem that names its field
-(`email`, `password`, `display_name`, or `new_password` for a change) and never repeats the value.
+(`email`, `password`, `display_name`, `new_password` for a change, or a part of an address) and never repeats
+the value.
 
 ## Settings
 
@@ -60,6 +66,12 @@ The verifier accepts an access token up to 10 seconds past its expiry, for clock
   no whitespace, quote, angle bracket or control character. One account per email, in any case.
 - `password`: 8 to 72 bytes (bcrypt reads no more), stored as a bcrypt hash.
 - `display_name`: trimmed, 1 to 50 characters, none of them a control character.
+- Addresses: `recipient`, `street`, `city` and `postal_code` are 1 to 200 characters, `phone` at most 32 and
+  `note` at most 500; every part is trimmed and on one line, except that a note may hold line breaks. A user
+  holds at most 10, counted under the user's row lock, so creations at the same time cannot pass the limit. An
+  address of another user is `not_found`.
+- A phone and a street are personal data, not secrets, so the access record keeps them as it keeps an email. Add
+  `phone` and `street` to `LOG_REDACT_KEYS` where policy asks for it.
 - Roles: `customer` for every user who registers (`contract.RoleCustomer`). No endpoint grants a role.
   `Provision` creates a verified account with the roles it is given, such as `contract.RoleStaff`, and only
   the development seed data calls it. In production an operator grants `staff` to a user who has verified
@@ -145,6 +157,9 @@ The verifier accepts an access token up to 10 seconds past its expiry, for clock
 
 `sessions`: one row per refresh token: `id`, `user_id` (cascades from `users`), `family`, `token_hash`
 (unique, SHA-256), `expires_at`, `spent_at`, `revoked_at`, `created_at`; indexes on `user_id` and `family`.
+
+`addresses`: one row per address: `id`, `user_id` (cascades from `users`), `recipient`, `phone`, `street`,
+`city`, `postal_code`, `note`, `created_at`, `updated_at`; index on `(user_id, created_at)`.
 
 `email_verifications` and `password_resets`: at most one secret per user: `user_id` (primary key, cascades
 from `users`), `hash` (SHA-256; unique for reset tokens, not for six-digit codes), `expires_at`, `attempts`,
