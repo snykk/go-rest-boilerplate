@@ -1871,6 +1871,136 @@
                     }
                 ]
             }
+        },
+        "/vouchers": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "voucher"
+                ],
+                "summary": "List vouchers",
+                "parameters": [
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "description": "Page size; 0 or none means the server's default (20 unless configured), and a value above the server's maximum (100 unless configured) means the maximum",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "description": "Vouchers to skip",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/VoucherList"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_query",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "voucher"
+                ],
+                "summary": "Create a voucher",
+                "parameters": [
+                    {
+                        "description": "The new voucher",
+                        "name": "voucher",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateVoucherRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/Voucher"
+                        }
+                    },
+                    "400": {
+                        "description": "malformed_json",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "voucher_code_taken",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "body_too_large",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
         }
     },
     "definitions": {
@@ -2162,6 +2292,64 @@
                     "description": "SKU is 1 to 64 characters of A-Z, 0-9 and \"-\".",
                     "type": "string",
                     "example": "MUG-01"
+                }
+            }
+        },
+        "CreateVoucherRequest": {
+            "type": "object",
+            "required": [
+                "code",
+                "kind",
+                "quota",
+                "valid_from",
+                "valid_until",
+                "value"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code is 1 to 32 characters of A-Z, 0-9 and \"-\"; customers may write it in any case.",
+                    "type": "string",
+                    "example": "WELCOME10"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "percent",
+                        "fixed"
+                    ],
+                    "example": "percent"
+                },
+                "max_discount": {
+                    "description": "MaxDiscount is the most a percent voucher takes off; 0 or absent means no maximum.",
+                    "type": "integer",
+                    "example": 2000
+                },
+                "min_subtotal": {
+                    "description": "MinSubtotal is the lowest subtotal the voucher applies to; 0 or absent means any.",
+                    "type": "integer",
+                    "example": 5000
+                },
+                "per_account": {
+                    "description": "PerAccount is how many orders of one account may; 1 when absent.",
+                    "type": "integer",
+                    "example": 1
+                },
+                "quota": {
+                    "description": "Quota is how many orders may use the voucher, up to 1000000.",
+                    "type": "integer",
+                    "example": 100
+                },
+                "valid_from": {
+                    "description": "ValidFrom is the first moment the voucher applies, and ValidUntil the first at which it no longer does.",
+                    "type": "string"
+                },
+                "valid_until": {
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value is a percentage from 1 to 100, or an amount above 0, by kind.",
+                    "type": "integer",
+                    "example": 10
                 }
             }
         },
@@ -2579,6 +2767,92 @@
                 "email": {
                     "type": "string",
                     "example": "ada@example.com"
+                }
+            }
+        },
+        "Voucher": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "example": "WELCOME10"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "held": {
+                    "description": "Held is how many uses belong to orders that are not paid yet.",
+                    "type": "integer",
+                    "example": 2
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c49"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "percent",
+                        "fixed"
+                    ],
+                    "example": "percent"
+                },
+                "max_discount": {
+                    "description": "MaxDiscount is the most a percent voucher takes off; 0 means no maximum.",
+                    "type": "integer",
+                    "example": 2000
+                },
+                "min_subtotal": {
+                    "type": "integer",
+                    "example": 5000
+                },
+                "per_account": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "quota": {
+                    "type": "integer",
+                    "example": 100
+                },
+                "redeemed": {
+                    "description": "Redeemed is how many uses belong to paid orders.",
+                    "type": "integer",
+                    "example": 40
+                },
+                "valid_from": {
+                    "type": "string"
+                },
+                "valid_until": {
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value is a percentage or an amount, by kind.",
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
+        "VoucherList": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "description": "Items is an empty array, never null, when the page holds no vouchers.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Voucher"
+                    }
+                },
+                "limit": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "offset": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 1
                 }
             }
         }

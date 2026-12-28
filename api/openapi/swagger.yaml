@@ -212,6 +212,56 @@ definitions:
     - price
     - sku
     type: object
+  CreateVoucherRequest:
+    properties:
+      code:
+        description: Code is 1 to 32 characters of A-Z, 0-9 and "-"; customers may
+          write it in any case.
+        example: WELCOME10
+        type: string
+      kind:
+        enum:
+        - percent
+        - fixed
+        example: percent
+        type: string
+      max_discount:
+        description: MaxDiscount is the most a percent voucher takes off; 0 or absent
+          means no maximum.
+        example: 2000
+        type: integer
+      min_subtotal:
+        description: MinSubtotal is the lowest subtotal the voucher applies to; 0
+          or absent means any.
+        example: 5000
+        type: integer
+      per_account:
+        description: PerAccount is how many orders of one account may; 1 when absent.
+        example: 1
+        type: integer
+      quota:
+        description: Quota is how many orders may use the voucher, up to 1000000.
+        example: 100
+        type: integer
+      valid_from:
+        description: ValidFrom is the first moment the voucher applies, and ValidUntil
+          the first at which it no longer does.
+        type: string
+      valid_until:
+        type: string
+      value:
+        description: Value is a percentage from 1 to 100, or an amount above 0, by
+          kind.
+        example: 10
+        type: integer
+    required:
+    - code
+    - kind
+    - quota
+    - valid_from
+    - valid_until
+    - value
+    type: object
   FieldError:
     properties:
       field:
@@ -518,6 +568,70 @@ definitions:
     required:
     - code
     - email
+    type: object
+  Voucher:
+    properties:
+      code:
+        example: WELCOME10
+        type: string
+      created_at:
+        type: string
+      held:
+        description: Held is how many uses belong to orders that are not paid yet.
+        example: 2
+        type: integer
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c49
+        type: string
+      kind:
+        enum:
+        - percent
+        - fixed
+        example: percent
+        type: string
+      max_discount:
+        description: MaxDiscount is the most a percent voucher takes off; 0 means
+          no maximum.
+        example: 2000
+        type: integer
+      min_subtotal:
+        example: 5000
+        type: integer
+      per_account:
+        example: 1
+        type: integer
+      quota:
+        example: 100
+        type: integer
+      redeemed:
+        description: Redeemed is how many uses belong to paid orders.
+        example: 40
+        type: integer
+      valid_from:
+        type: string
+      valid_until:
+        type: string
+      value:
+        description: Value is a percentage or an amount, by kind.
+        example: 10
+        type: integer
+    type: object
+  VoucherList:
+    properties:
+      items:
+        description: Items is an empty array, never null, when the page holds no vouchers.
+        items:
+          $ref: '#/definitions/Voucher'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 1
+        type: integer
     type: object
 info:
   contact: {}
@@ -1761,6 +1875,91 @@ paths:
       summary: Get the caller's profile
       tags:
       - users
+  /vouchers:
+    get:
+      parameters:
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Vouchers to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/VoucherList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List vouchers
+      tags:
+      - voucher
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new voucher
+        in: body
+        name: voucher
+        required: true
+        schema:
+          $ref: '#/definitions/CreateVoucherRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Voucher'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: voucher_code_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Create a voucher
+      tags:
+      - voucher
 securityDefinitions:
   BearerAuth:
     description: An access token from POST /auth/login, sent as "Bearer <access_token>".
