@@ -4,7 +4,7 @@
 
 COMPOSE := docker compose -f deployment/compose.yml
 
-.PHONY: help run test test-integration lint generate generate-check openapi openapi-check \
+.PHONY: help run run-fakepay test test-integration lint generate generate-check openapi openapi-check \
 	migrate-up migrate-down migrate-status migrate-create replay-dead docker-up docker-down tidy
 
 help: ## List the targets
@@ -12,6 +12,9 @@ help: ## List the targets
 
 run: ## Run the API; it reads .env when present
 	go run ./cmd/server
+
+run-fakepay: ## Run the fake payment provider; it reads .env when present
+	go run ./cmd/fakepay
 
 test: ## Run the unit and architecture tests
 	go test ./...
@@ -51,7 +54,7 @@ replay-dead: ## Move a dead stream entry back to its stream: make replay-dead st
 	@test -n "$(stream)" && test -n "$(id)" || { echo "usage: make replay-dead stream=<stream> id=<id>"; exit 1; }
 	go run ./cmd/streams replay-dead -stream "$(stream)" -id "$(id)"
 
-docker-up: ## Build and start Postgres, the migrations and the API
+docker-up: ## Build and start the local stack: the API with everything it uses
 	$(COMPOSE) up --build -d
 
 docker-down: ## Stop the stack and delete its database volume

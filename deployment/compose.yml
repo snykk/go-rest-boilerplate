@@ -1,9 +1,12 @@
-# Local stack: Postgres, Redis and Mailpit, then the migrations once, then the API on :8080. Configuration is
-# passed as environment variables only; no .env file is read inside the containers.
+# Local stack: Postgres, Redis, Mailpit and the fake payment provider, then the migrations once, then the API on
+# :8080. Configuration is passed as environment variables only; no .env file is read inside the containers.
 #
 # Mail: the API sends through Mailpit, a mail server that keeps every message instead of delivering it. The
 # container reaches it at mailpit:1025, an API run on the host at localhost:1025; read the messages in its inbox
 # at http://localhost:8025.
+#
+# Payments: fakepay stands for a payment provider and moves no money. A buyer confirms a payment at
+# http://localhost:8090 with a test token: tok_success, tok_declined, tok_delayed or tok_silent.
 #
 # Telemetry: OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose -f deployment/compose.yml
 # --profile telemetry up --build also starts an OpenTelemetry Collector, which sends traces to Jaeger (UI at
@@ -52,6 +55,16 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+  fakepay:
+    build: { context: .., dockerfile: deployment/Dockerfile, target: fakepay }
+    environment:
+      # Development values.
+      FAKEPAY_API_KEY: development-payment-api-key
+      FAKEPAY_WEBHOOK_SECRET: development-payment-webhook-secret
+      FAKEPAY_WEBHOOK_URL: http://api:8080/v1/payments/webhook
+      FAKEPAY_WEBHOOK_DELAY: "${FAKEPAY_WEBHOOK_DELAY:-}"
+      FAKEPAY_DUPLICATE_WEBHOOKS: "${FAKEPAY_DUPLICATE_WEBHOOKS:-}"
+    ports: ["127.0.0.1:8090:8090"]
   otel-collector:
     image: otel/opentelemetry-collector:0.140.0
     profiles: [telemetry]

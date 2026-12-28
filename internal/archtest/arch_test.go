@@ -35,7 +35,7 @@ func eachImport(t *testing.T, root string, visit func(file, importPath string)) 
 // Imports in modules/ and platform/ follow the architecture rules: modules reach each other only through
 // contract/, and only from transport/ or gateway/; domain/ and contract/ use the standard library only;
 // usecase/ uses only the standard library and its own domain/ and contract/; transport/ and gateway/ do not
-// import each other; platform/ knows no module.
+// import each other; platform/ knows no module; and nothing in internal/ uses the fake payment provider.
 func TestImportRules(t *testing.T) {
 	const modulePath = "github.com/snykk/go-rest-boilerplate"
 	const modules = modulePath + "/internal/modules/"
@@ -126,6 +126,16 @@ func TestImportRules(t *testing.T) {
 			violation: func(file, importPath string) string {
 				if strings.HasPrefix(importPath, modules) || strings.HasPrefix(importPath, modulePath+"/internal/app") {
 					return "platform must not depend on modules or app"
+				}
+				return ""
+			},
+		},
+		{
+			name: "nothing in internal/ uses the fake payment provider",
+			root: "..",
+			violation: func(_, importPath string) string {
+				if importPath == modulePath+"/internal/fakepay" {
+					return "only cmd/fakepay and tests may use the fake payment provider"
 				}
 				return ""
 			},
