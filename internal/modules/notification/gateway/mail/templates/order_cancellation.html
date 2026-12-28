@@ -1,0 +1,5 @@
+{{define "content"}}
+<p style="margin:0 0 16px;">Hello {{.Name}},</p>
+<p style="margin:0 0 16px;">Your order {{.OrderID}} was cancelled{{with .Reason}} {{.}}{{end}}.</p>
+<p style="margin:0;">If you still want what was in it, you can order it again at any time.</p>
+{{end}}

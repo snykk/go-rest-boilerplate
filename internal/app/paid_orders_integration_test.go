@@ -32,7 +32,7 @@ func (s *shop) wantHistory(t *testing.T, orderID, step string, entries ...string
 }
 
 // A customer finds a product, previews the cart with a voucher, checks out and pays. The provider's webhook makes the
-// order paid, sells its stock and uses up its voucher, once however often it comes.
+// order paid, sells its stock, uses up its voucher and sends the customer one confirmation, however often it comes.
 func TestServicePaidOrder(t *testing.T) {
 	s := newShop(t)
 	provider := s.startProvider(t)
@@ -72,6 +72,16 @@ func TestServicePaidOrder(t *testing.T) {
 	s.wantHeld(t, orderID, "after the payment", "committed", "redeemed")
 	s.wantAvailable(t, mug, "after the payment", 5)
 	s.wantCart(t, s.ada.token, "after the payment", 0, 0)
+	confirmation := s.mailed(t, "ada@example.com", "notification.order_confirmation")
+	for _, want := range []string{orderID, "2 x Mug", "USD 22.50"} {
+		if !strings.Contains(confirmation, want) {
+			t.Errorf("confirmation = %s, want %q in it", confirmation, want)
+		}
+	}
+
+	s.publishAgain(t)
+	s.settle(t)
+	s.wantMailed(t, "ada@example.com", "notification.order_confirmation", "after the event came again", 1)
 	cancel := s.do("POST", "/v1/orders/"+orderID+"/cancel", "", s.ada.token)
 	wantProblem(t, cancel, 409, "invalid_transition", "cancel a paid order")
 }

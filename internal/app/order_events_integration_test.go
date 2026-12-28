@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -25,7 +26,7 @@ func (s *shop) settle(t *testing.T) {
 	t.Helper()
 	eventually(t, "no event waiting and no group behind", func() bool {
 		return s.sent(t, "payment_outbox") && s.caughtUp(t, paymentcontract.Stream, 1) &&
-			s.sent(t, "order_outbox") && s.caughtUp(t, contract.Stream, 3)
+			s.sent(t, "order_outbox") && s.caughtUp(t, contract.Stream, 4)
 	})
 }
 
@@ -46,6 +47,19 @@ func (s *shop) caughtUp(t *testing.T, stream string, count int) bool {
 	groups, err := s.deps.Redis.XInfoGroups(t.Context(), stream).Result()
 	behind := func(group goredis.XInfoGroup) bool { return group.Lag != 0 || group.Pending != 0 }
 	return err == nil && len(groups) == count && !slices.ContainsFunc(groups, behind)
+}
+
+// publishAgain puts the last event on the orders' stream there once more, as a relay that stopped halfway does.
+func (s *shop) publishAgain(t *testing.T) {
+	t.Helper()
+	entries, err := s.deps.Redis.XRevRangeN(t.Context(), contract.Stream, "+", "-", 1).Result()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("XREVRANGE = %d entries, %v, want 1", len(entries), err)
+	}
+	again := &goredis.XAddArgs{Stream: contract.Stream, Values: entries[0].Values}
+	if err := s.deps.Redis.XAdd(t.Context(), again).Err(); err != nil {
+		t.Fatalf("XADD = %v, want nil", err)
+	}
 }
 
 // wantHeld fails the test unless the order's stock and its voucher are in these states.
@@ -99,14 +113,7 @@ func TestServiceConsumers(t *testing.T) {
 	s.wantHeld(t, orderID, "after the event", "ordered", "ordered")
 	s.wantCart(t, s.ada.token, "after the event", 1, 3750)
 
-	entries, err := s.deps.Redis.XRange(t.Context(), contract.Stream, "-", "+").Result()
-	if err != nil || len(entries) != 1 {
-		t.Fatalf("XRANGE = %d entries, %v, want 1", len(entries), err)
-	}
-	again := &goredis.XAddArgs{Stream: contract.Stream, Values: entries[0].Values}
-	if err := s.deps.Redis.XAdd(t.Context(), again).Err(); err != nil {
-		t.Fatalf("XADD = %v, want nil", err)
-	}
+	s.publishAgain(t)
 	s.settle(t)
 	s.wantCart(t, s.ada.token, "after the event came again", 1, 3750)
 
@@ -123,7 +130,8 @@ func TestServiceConsumers(t *testing.T) {
 	s.wantVoucherUse(t, "after the cancel", 0)
 }
 
-// An order nobody pays is cancelled once its time is over, and its stock and its voucher are given back.
+// An order nobody pays is cancelled once its time is over, its stock and its voucher are given back, and its customer
+// is told why.
 func TestServiceExpiresOrders(t *testing.T) {
 	s := newShop(t)
 	mug, orderID := s.orderMugs(t)
@@ -140,6 +148,11 @@ func TestServiceExpiresOrders(t *testing.T) {
 	s.wantHeld(t, orderID, "after the expiry", "released", "released")
 	s.wantAvailable(t, mug, "after the expiry", 7)
 	s.wantVoucherUse(t, "after the expiry", 0)
+	s.wantMailed(t, "ada@example.com", "notification.order_cancellation", "after the expiry", 1)
+	email := s.mailed(t, "ada@example.com", "notification.order_cancellation")
+	if !strings.Contains(email, orderID+" was cancelled because it was not paid in time") {
+		t.Errorf("email = %s, want it to say which order was cancelled and why", email)
+	}
 }
 
 // What a checkout held before it died, with no order to show for it, is released once its time is over, not before.

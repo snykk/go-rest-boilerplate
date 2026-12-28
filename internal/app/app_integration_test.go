@@ -118,6 +118,7 @@ func newFixture(t *testing.T) *fixture {
 		Redis:     testenv.Redis(t),
 		Telemetry: providers,
 		Mail:      f.mail,
+		Sender:    f.mail,
 	}
 	f.service = newService(t, config, f.deps)
 	f.handler = f.service.Handler()
@@ -203,6 +204,20 @@ func (f *fixture) mailed(t *testing.T, email, kind string) string {
 	}
 	t.Fatalf("no %s message to %s among %d", kind, email, len(messages))
 	return ""
+}
+
+// wantMailed fails the test unless count messages of kind were sent to email.
+func (f *fixture) wantMailed(t *testing.T, email, kind, step string, count int) {
+	t.Helper()
+	sent := 0
+	for _, message := range f.mail.Messages() {
+		if message.To == email && message.Kind == kind {
+			sent++
+		}
+	}
+	if sent != count {
+		t.Errorf("%s: %s messages = %d, want %d", step, kind, sent, count)
+	}
 }
 
 // logRecord returns the first line of logs that holds text, or "" when none does.

@@ -100,8 +100,8 @@ func (a *App) open(ctx context.Context) error {
 	}
 	a.closers.Add("redis", func(context.Context) error { return redisClient.Close() })
 
-	a.mailQueue = mailer.NewQueue(mailer.NewSMTP(a.cfg.Mail), a.log, a.cfg.Mail.QueueSize,
-		platform.HTTP.ShutdownTimeout)
+	sender := mailer.NewSMTP(a.cfg.Mail)
+	a.mailQueue = mailer.NewQueue(sender, a.log, a.cfg.Mail.QueueSize, platform.HTTP.ShutdownTimeout)
 	service, err := NewService(a.cfg, Deps{
 		Log:       a.log,
 		Level:     level,
@@ -109,6 +109,7 @@ func (a *App) open(ctx context.Context) error {
 		Redis:     redisClient,
 		Telemetry: providers,
 		Mail:      a.mailQueue,
+		Sender:    sender,
 	})
 	if err != nil {
 		return err
