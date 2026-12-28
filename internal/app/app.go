@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
 	"os"
 	"time"
 
@@ -31,12 +30,12 @@ type App struct {
 	cfg       Config
 	log       *slog.Logger
 	mailQueue *mailer.Queue
-	handler   http.Handler
+	service   *Service
 	closers   lifecycle.Closers
 }
 
 // New builds the logger and the telemetry, opens the database pool and the Redis client, builds the mail queue
-// over the SMTP server, and builds the modules and the HTTP handler, registering a closer for each resource as it
+// over the SMTP server, and builds the service on them, registering a closer for each resource as it
 // opens it. It also installs the telemetry as OpenTelemetry's global tracer provider, meter provider and
 // propagator, for code that asks otel for a tracer or a meter, and logs the errors OpenTelemetry reports, such
 // as failed exports. When a step fails, New closes what it had opened and returns the error.
@@ -103,7 +102,7 @@ func (a *App) open(ctx context.Context) error {
 
 	a.mailQueue = mailer.NewQueue(mailer.NewSMTP(a.cfg.Mail), a.log, a.cfg.Mail.QueueSize,
 		platform.HTTP.ShutdownTimeout)
-	handler, err := NewHandler(a.cfg, Deps{
+	service, err := NewService(a.cfg, Deps{
 		Log:       a.log,
 		Level:     level,
 		Pool:      pool,
@@ -114,7 +113,7 @@ func (a *App) open(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	a.handler = handler
+	a.service = service
 	return nil
 }
 
@@ -131,7 +130,7 @@ func (a *App) HTTPServer() lifecycle.ComponentFunc {
 	}
 
 	return lifecycle.ComponentFunc(func(ctx context.Context) error {
-		return httpserver.Run(ctx, config, a.handler, a.log)
+		return httpserver.Run(ctx, config, a.service.Handler(), a.log)
 	})
 }
 
@@ -140,6 +139,17 @@ func (a *App) HTTPServer() lifecycle.ComponentFunc {
 // the components; a message still held after that is dropped and counted in the log.
 func (a *App) MailQueue() lifecycle.ComponentFunc {
 	return a.mailQueue.Run
+}
+
+// Relays returns the component that publishes the events the modules stored, as Service.Relays describes it.
+func (a *App) Relays() lifecycle.ComponentFunc {
+	return a.service.Relays()
+}
+
+// Cron returns the component that runs the modules' scheduled jobs, as Service.Cron describes it. Run closes the
+// database only after the components have stopped or run out of time, so it can release its leases.
+func (a *App) Cron() lifecycle.ComponentFunc {
+	return a.service.Cron()
 }
 
 // Run runs the components with lifecycle.Run. Once ctx ends they get cfg.Platform.HTTP.ShutdownTimeout and one

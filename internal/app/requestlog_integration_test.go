@@ -55,12 +55,12 @@ func accessRecords(t *testing.T, logs string) []accessRecord {
 	return records
 }
 
-// NewHandler writes one log record, the access record, for a request whose store fails, even at DEBUG: at
+// NewService writes one log record, the access record, for a request whose store fails, even at DEBUG: at
 // ERROR, with the problem's code, the signed-in user's ID when there is one, the request's query and body with
 // the values of secret keys and of the LOG_REDACT_KEYS names redacted, the error, and an error_stack that runs
 // from the gateway that met the error up through the use case that called it. No module writes a failure record
 // of its own.
-func TestNewHandlerRequestLog(t *testing.T) {
+func TestNewServiceRequestLog(t *testing.T) {
 	tCases := []struct {
 		name string
 		// prepare signs in the request's caller and stores what the request needs. It returns the caller's user
@@ -125,7 +125,7 @@ func TestNewHandlerRequestLog(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			f.config.Platform.Log.RedactKeys = []string{"title"}
-			f.handler = newHandler(t, f.config, f.deps)
+			f.handler = newService(t, f.config, f.deps).Handler()
 			userID, token, body := tc.prepare(t, f)
 			wantBody := tc.wantBody
 			if wantBody == "" {

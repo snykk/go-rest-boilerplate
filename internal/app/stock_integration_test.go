@@ -22,7 +22,7 @@ func (f *fixture) addProduct(t *testing.T, sku string, price, onHand int, staff 
 
 // Staff count the units of a product and anyone sees how many can be ordered; a product never counted has none. A
 // customer cannot count, and an unknown product is not found.
-func TestNewHandlerStock(t *testing.T) {
+func TestNewServiceStock(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "staff@example.com", "password-1", contract.RoleStaff)
 	f.provision(t, "ada@example.com", "password-2", contract.RoleCustomer)

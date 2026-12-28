@@ -30,7 +30,7 @@ func (f *fixture) wantCart(t *testing.T, customer, step string, items int, subto
 
 // A customer fills a cart from the catalog and sees it priced as the catalog is now: with a new price once staff change
 // it, and without a product once staff take it out. Nobody sees another customer's cart, and staff have none.
-func TestNewHandlerCart(t *testing.T) {
+func TestNewServiceCart(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "staff@example.com", "password-1", contract.RoleStaff)
 	f.provision(t, "ada@example.com", "password-2", contract.RoleCustomer)

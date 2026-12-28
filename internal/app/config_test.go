@@ -34,6 +34,11 @@ func TestLoadConfig(t *testing.T) {
 				"ACCOUNT_ACCESS_TTL":    "5m",
 				"CATALOG_CURRENCY":      "IDR",
 				"VOUCHER_MAX_PAGE_SIZE": "50",
+				"OUTBOX_BATCH_SIZE":     "10",
+				"STREAM_CONCURRENCY":    "2",
+				"LEASE_TTL":             "1m",
+				"IDEMPOTENCY_TTL":       "1h",
+				"ORDER_PAYMENT_WINDOW":  "30m",
 			},
 		},
 		{
@@ -44,6 +49,11 @@ func TestLoadConfig(t *testing.T) {
 				"ARTICLE_MAX_PAGE_SIZE": "0",
 				"CATALOG_CURRENCY":      "rupiah",
 				"VOUCHER_MAX_PAGE_SIZE": "0",
+				"OUTBOX_BATCH_SIZE":     "0",
+				"STREAM_CONCURRENCY":    "0",
+				"LEASE_TTL":             "0s",
+				"IDEMPOTENCY_TTL":       "0s",
+				"ORDER_PAYMENT_WINDOW":  "1s",
 			},
 			wantProblems: []string{
 				"DATABASE_URL",
@@ -54,6 +64,11 @@ func TestLoadConfig(t *testing.T) {
 				"ACCOUNT_JWT_SECRET",
 				"CATALOG_CURRENCY",
 				"VOUCHER_MAX_PAGE_SIZE",
+				"OUTBOX_BATCH_SIZE",
+				"STREAM_CONCURRENCY",
+				"LEASE_TTL",
+				"IDEMPOTENCY_TTL",
+				"ORDER_PAYMENT_WINDOW",
 			},
 		},
 		{
@@ -102,6 +117,12 @@ func TestLoadConfig(t *testing.T) {
 			if got.Catalog.Currency != "IDR" || got.Voucher.MaxPageSize != 50 {
 				t.Errorf("LoadConfig = catalog currency %q, voucher max page size %d, want IDR, 50",
 					got.Catalog.Currency, got.Voucher.MaxPageSize)
+			}
+			if got.Outbox.BatchSize != 10 || got.Stream.Concurrency != 2 || got.Lease.TTL != time.Minute ||
+				got.Idempotency.TTL != time.Hour || got.Order.PaymentWindow != 30*time.Minute {
+				t.Errorf("LoadConfig = outbox batch size %d, stream concurrency %d, lease TTL %v, idempotency TTL %v, "+
+					"payment window %v; want 10, 2, 1m, 1h, 30m", got.Outbox.BatchSize, got.Stream.Concurrency,
+					got.Lease.TTL, got.Idempotency.TTL, got.Order.PaymentWindow)
 			}
 			wantLimits := ratelimit.Config{
 				Public: ratelimit.Limit{

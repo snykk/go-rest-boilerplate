@@ -213,6 +213,51 @@ definitions:
     - current_password
     - new_password
     type: object
+  CheckoutPreview:
+    properties:
+      currency:
+        example: USD
+        type: string
+      discount:
+        example: 250
+        type: integer
+      lines:
+        items:
+          $ref: '#/definitions/OrderLine'
+        type: array
+      subtotal:
+        example: 2500
+        type: integer
+      total:
+        example: 2250
+        type: integer
+      voucher_code:
+        example: WELCOME10
+        type: string
+    type: object
+  CheckoutPreviewRequest:
+    properties:
+      voucher_code:
+        description: VoucherCode, in any case, is the voucher to try; empty or absent
+          means none.
+        example: WELCOME10
+        type: string
+    type: object
+  CheckoutRequest:
+    properties:
+      address_id:
+        description: AddressID is one of the caller's addresses, as GET /v1/account/addresses
+          lists them.
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c45
+        type: string
+      voucher_code:
+        description: VoucherCode, in any case, is the voucher to use; empty or absent
+          means none.
+        example: WELCOME10
+        type: string
+    required:
+    - address_id
+    type: object
   CreateArticleRequest:
     properties:
       body:
@@ -345,6 +390,126 @@ definitions:
         type: string
     required:
     - refresh_token
+    type: object
+  Order:
+    properties:
+      account_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c44
+        type: string
+      address:
+        $ref: '#/definitions/OrderAddress'
+      currency:
+        example: USD
+        type: string
+      discount:
+        example: 250
+        type: integer
+      expires_at:
+        description: ExpiresAt is when a pending order is cancelled unless it was
+          paid.
+        type: string
+      history:
+        description: History is what happened to the order, oldest first.
+        items:
+          $ref: '#/definitions/OrderHistoryEntry'
+        type: array
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50
+        type: string
+      lines:
+        items:
+          $ref: '#/definitions/OrderLine'
+        type: array
+      placed_at:
+        type: string
+      state:
+        enum:
+        - pending
+        - cancelled
+        example: pending
+        type: string
+      subtotal:
+        example: 2500
+        type: integer
+      total:
+        example: 2250
+        type: integer
+      voucher_code:
+        example: WELCOME10
+        type: string
+    type: object
+  OrderAddress:
+    properties:
+      city:
+        example: London
+        type: string
+      note:
+        example: Leave it with the porter
+        type: string
+      phone:
+        example: +44 20 7946 0000
+        type: string
+      postal_code:
+        example: SW1Y 4JH
+        type: string
+      recipient:
+        example: Ada Lovelace
+        type: string
+      street:
+        example: 12 St James's Square
+        type: string
+    type: object
+  OrderHistoryEntry:
+    properties:
+      at:
+        type: string
+      note:
+        description: Note says why, such as expired, customer or staff for a cancelled
+          order; it may be empty.
+        example: expired
+        type: string
+      state:
+        description: State is the one it left the order in.
+        enum:
+        - pending
+        - cancelled
+        example: cancelled
+        type: string
+    type: object
+  OrderLine:
+    properties:
+      name:
+        example: Stoneware mug
+        type: string
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      quantity:
+        example: 2
+        type: integer
+      total:
+        example: 2500
+        type: integer
+      unit_price:
+        example: 1250
+        type: integer
+    type: object
+  OrderList:
+    properties:
+      items:
+        description: Items is an empty array, never null, when the page holds no orders.
+        items:
+          $ref: '#/definitions/Order'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 1
+        type: integer
     type: object
   Problem:
     properties:
@@ -1717,6 +1882,224 @@ paths:
       summary: Replace a category
       tags:
       - catalog
+  /checkout:
+    post:
+      consumes:
+      - application/json
+      description: Orders what is in the caller's cart at the prices of now, with
+        its stock reserved and its voucher held until expires_at; an order not paid
+        by then is cancelled. Sent again with the same Idempotency-Key, the request
+        gets the first answer.
+      parameters:
+      - description: A key of the client's own for this checkout, at most 64 printable
+          ASCII characters
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Where the order goes and the voucher it uses
+        in: body
+        name: checkout
+        required: true
+        schema:
+          $ref: '#/definitions/CheckoutRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Order'
+        "400":
+          description: malformed_json, idempotency_key_required or invalid_idempotency_key
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: cart_empty, product_unavailable, out_of_stock, voucher_exhausted,
+            voucher_already_used or idempotency_key_in_use
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed or idempotency_key_reused
+          schema:
+            $ref: '#/definitions/Problem'
+        "429":
+          description: rate_limited
+          schema:
+            $ref: '#/definitions/Problem'
+        "503":
+          description: unavailable
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Check out the cart
+      tags:
+      - checkout
+  /checkout/preview:
+    post:
+      consumes:
+      - application/json
+      description: Prices the caller's cart now, with a voucher's discount when a
+        code is given. Nothing is held for the caller, so a checkout may still find
+        the stock or the voucher gone.
+      parameters:
+      - description: The voucher to try
+        in: body
+        name: preview
+        required: true
+        schema:
+          $ref: '#/definitions/CheckoutPreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/CheckoutPreview'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: cart_empty, product_unavailable, voucher_exhausted or voucher_already_used
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+        "429":
+          description: rate_limited
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Preview the checkout
+      tags:
+      - checkout
+  /orders:
+    get:
+      description: The caller's orders, newest first; staff get everyone's.
+      parameters:
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Orders to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/OrderList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List orders
+      tags:
+      - order
+  /orders/{id}:
+    get:
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, also for another customer's order
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Get an order
+      tags:
+      - order
+  /orders/{id}/cancel:
+    post:
+      description: Cancels an order that is still pending. Its stock and its voucher
+        are given back shortly after.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, also for another customer's order
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: invalid_transition
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Cancel an order
+      tags:
+      - order
   /products:
     get:
       parameters:
