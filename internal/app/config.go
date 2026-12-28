@@ -7,11 +7,16 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/config"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/idempotency"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/lease"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/mailer"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/outbox"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/ratelimit"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/redis"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
 )
 
 // developmentJWTSecret is the JWT secret that .env.example and deployment/compose.yml publish for local
@@ -21,14 +26,19 @@ const developmentJWTSecret = "development-secret-32-bytes-long"
 // Config is the configuration of the whole application: the platform's settings, those of each platform package
 // that reads its own, and each module's.
 type Config struct {
-	Platform  config.Config
-	Redis     redis.Config
-	RateLimit ratelimit.Config
-	Mail      mailer.Config
-	Article   article.Config
-	Account   account.Config
-	Catalog   catalog.Config
-	Voucher   voucher.Config
+	Platform    config.Config
+	Redis       redis.Config
+	Outbox      outbox.Config
+	Stream      stream.Config
+	Lease       lease.Config
+	RateLimit   ratelimit.Config
+	Idempotency idempotency.Config
+	Mail        mailer.Config
+	Article     article.Config
+	Account     account.Config
+	Catalog     catalog.Config
+	Voucher     voucher.Config
+	Order       order.Config
 }
 
 // LoadConfig reads every setting from source, the platform's (see config.FromEnv), each platform package's and
@@ -37,27 +47,37 @@ type Config struct {
 func LoadConfig(source config.Source) (Config, error) {
 	platform, platformErr := config.FromEnv(source)
 	redisConfig, redisErr := redis.LoadConfig(source)
+	outboxConfig, outboxErr := outbox.LoadConfig(source)
+	streams, streamsErr := stream.LoadConfig(source)
+	leases, leasesErr := lease.LoadConfig(source)
 	limits, limitsErr := ratelimit.LoadConfig(source)
+	idempotencyConfig, idempotencyErr := idempotency.LoadConfig(source)
 	mail, mailErr := mailer.LoadConfig(source)
 	articles, articlesErr := article.LoadConfig(source)
 	accounts, accountsErr := account.LoadConfig(source)
 	products, productsErr := catalog.LoadConfig(source)
 	vouchers, vouchersErr := voucher.LoadConfig(source)
+	orders, ordersErr := order.LoadConfig(source)
 	secretErr := refuseDevelopmentSecret(source)
-	err := errors.Join(platformErr, redisErr, limitsErr, mailErr, articlesErr, accountsErr, productsErr, vouchersErr,
-		secretErr)
+	err := errors.Join(platformErr, redisErr, outboxErr, streamsErr, leasesErr, limitsErr, idempotencyErr, mailErr,
+		articlesErr, accountsErr, productsErr, vouchersErr, ordersErr, secretErr)
 	if err != nil {
 		return Config{}, err
 	}
 	return Config{
-		Platform:  platform,
-		Redis:     redisConfig,
-		RateLimit: limits,
-		Mail:      mail,
-		Article:   articles,
-		Account:   accounts,
-		Catalog:   products,
-		Voucher:   vouchers,
+		Platform:    platform,
+		Redis:       redisConfig,
+		Outbox:      outboxConfig,
+		Stream:      streams,
+		Lease:       leases,
+		RateLimit:   limits,
+		Idempotency: idempotencyConfig,
+		Mail:        mail,
+		Article:     articles,
+		Account:     accounts,
+		Catalog:     products,
+		Voucher:     vouchers,
+		Order:       orders,
 	}, nil
 }
 

@@ -64,6 +64,7 @@ type fixture struct {
 	level   *slog.LevelVar
 	mail    *mailer.Recorder
 	account *account.Module
+	service *app.Service
 	handler http.Handler
 }
 
@@ -71,13 +72,16 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	pool := testenv.Postgres(t, migrations.FS)
 	config, err := app.LoadConfig(env(map[string]string{
-		"DATABASE_URL":        "postgres://unused", // the pool comes from testenv
-		"REDIS_URL":           "redis://unused",    // the client comes from testenv
-		"ADMIN_TOKEN":         adminToken,
-		"RATE_LIMIT_PUBLIC":   "1000/s",
-		"RATE_LIMIT_LOGIN":    "1000/s",
-		"ACCOUNT_JWT_SECRET":  jwtSecret,
-		"ACCOUNT_BCRYPT_COST": "10",
+		"DATABASE_URL":           "postgres://unused", // the pool comes from testenv
+		"REDIS_URL":              "redis://unused",    // the client comes from testenv
+		"ADMIN_TOKEN":            adminToken,
+		"RATE_LIMIT_PUBLIC":      "1000/s",
+		"RATE_LIMIT_LOGIN":       "1000/s",
+		"RATE_LIMIT_CHECKOUT":    "1000/s",
+		"STREAM_CLAIM_IDLE":      "1s", // also how long a consumer takes to stop
+		"STREAM_HANDLER_TIMEOUT": "900ms",
+		"ACCOUNT_JWT_SECRET":     jwtSecret,
+		"ACCOUNT_BCRYPT_COST":    "10",
 	}))
 	if err != nil {
 		t.Fatalf("LoadConfig = %v", err)
@@ -112,18 +116,19 @@ func newFixture(t *testing.T) *fixture {
 		Telemetry: providers,
 		Mail:      f.mail,
 	}
-	f.handler = newHandler(t, config, f.deps)
+	f.service = newService(t, config, f.deps)
+	f.handler = f.service.Handler()
 	f.account = newAccount(t, config, f.deps)
 	return f
 }
 
-func newHandler(t *testing.T, config app.Config, deps app.Deps) http.Handler {
+func newService(t *testing.T, config app.Config, deps app.Deps) *app.Service {
 	t.Helper()
-	handler, err := app.NewHandler(config, deps)
+	service, err := app.NewService(config, deps)
 	if err != nil {
-		t.Fatalf("NewHandler = %v", err)
+		t.Fatalf("NewService = %v", err)
 	}
-	return handler
+	return service
 }
 
 func newAccount(t *testing.T, config app.Config, deps app.Deps) *account.Module {
@@ -266,13 +271,13 @@ func wantProblem(t *testing.T, recorder *httptest.ResponseRecorder, status int, 
 	}
 }
 
-// NewHandler serves the application end to end on a real database and Redis: the article lifecycle, whose write
+// NewService serves the application end to end on a real database and Redis: the article lifecycle, whose write
 // routes only staff may call; the account flows from registration to sign-out, concurrent refreshes and the reuse
 // of a spent refresh token, password resets and lockouts, with no password, verification code or token reaching
 // the logs; request IDs that follow the caller's trace; readiness that checks the database and Redis; a Swagger UI
 // that can load its scripts; and an operator endpoint for the log level that exists only with an admin token and
 // requires it.
-func TestNewHandler(t *testing.T) {
+func TestNewService(t *testing.T) {
 	f := newFixture(t)
 
 	f.provision(t, "staff@example.com", "staff-password", contract.RoleCustomer, contract.RoleStaff)
@@ -485,7 +490,7 @@ func refreshRotation(t *testing.T, f *fixture) {
 
 	config := f.config
 	config.Account.RefreshReuseGrace = time.Millisecond
-	shortGrace := newHandler(t, config, f.deps)
+	shortGrace := newService(t, config, f.deps).Handler()
 	time.Sleep(10 * config.Account.RefreshReuseGrace)
 	wantProblem(t, send(shortGrace, "POST", "/v1/auth/refresh", refreshBody(signedIn.refresh), nil), 401,
 		"invalid_token", "the first token again after the grace")
@@ -733,7 +738,7 @@ func platformRoutes(t *testing.T, f *fixture) {
 	redisDown := f.deps
 	redisDown.Redis = testenv.Redis(t)
 	_ = redisDown.Redis.Close()
-	recorder = send(newHandler(t, f.config, redisDown), "GET", "/ready", "", nil)
+	recorder = send(newService(t, f.config, redisDown).Handler(), "GET", "/ready", "", nil)
 	wantStatus(t, recorder, 503, "ready with Redis down")
 	if checks, _ := field(t, recorder, "checks").(map[string]any); checks["redis"] != "unavailable" {
 		t.Errorf("ready with Redis down: checks = %v, want redis unavailable", field(t, recorder, "checks"))
@@ -767,16 +772,16 @@ func platformRoutes(t *testing.T, f *fixture) {
 
 	config := f.config
 	config.Platform.Admin = platformconfig.Admin{}
-	withoutAdmin := newHandler(t, config, f.deps)
+	withoutAdmin := newService(t, config, f.deps).Handler()
 	wantStatus(t, send(withoutAdmin, "GET", "/admin/log-level", "", nil), 404,
 		"log level without an admin token configured")
 }
 
-// NewHandler limits each client address, as httpserver.ClientIP finds it behind the trusted proxies, to
+// NewService limits each client address, as httpserver.ClientIP finds it behind the trusted proxies, to
 // RATE_LIMIT_PUBLIC requests on the /v1 routes, signed-in or not, and to RATE_LIMIT_LOGIN on the account
 // module's public routes, which share one count. A request over a limit answers 429 rate_limited with a
 // Retry-After of whole seconds, and another address keeps its own count; the probes are not limited.
-func TestNewHandlerRateLimit(t *testing.T) {
+func TestNewServiceRateLimit(t *testing.T) {
 	type request struct {
 		method       string
 		target       string
@@ -827,7 +832,7 @@ func TestNewHandlerRateLimit(t *testing.T) {
 			f.config.Platform.HTTP.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}
 			f.config.RateLimit.Public = parseLimit(t, tc.public)
 			f.config.RateLimit.Login = parseLimit(t, tc.login)
-			handler := newHandler(t, f.config, f.deps)
+			handler := newService(t, f.config, f.deps).Handler()
 
 			for n, r := range tc.requests {
 				recorder := send(handler, r.method, r.target, "{}", map[string]string{"X-Forwarded-For": r.forwardedFor})

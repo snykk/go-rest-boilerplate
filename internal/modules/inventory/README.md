@@ -45,6 +45,17 @@ The module has no settings.
 - A payment for a `released` reservation still takes the units off the stock, below 0 if need be: the
   customer has paid. It is logged at ERROR as `oversold` with the order's ID and counted, so staff can act.
 
+## Events
+
+Read from the order module's stream `events.order` in the consumer group `inventory` (`Consumer()`, which
+`internal/app` runs). An event of another type is passed over; one that fails is tried again, and after
+`STREAM_MAX_DELIVERIES` times moved to the dead letter stream `events.order.dead`.
+
+| Type | Effect |
+|---|---|
+| `order.placed` | The reservation is `ordered`: kept while the order can be paid |
+| `order.cancelled` | The reservation is `released` |
+
 ## Tables
 
 `stock`, a row per product ever counted: `product_id` (primary key), `on_hand`, `reserved`.
@@ -81,6 +92,6 @@ checkouts that share products wait for each other and never deadlock.
 1. `domain/`: `stock.go`, `reservation.go`, then `errors.go`.
 2. `usecase/ports.go`, `reservation.go`, then `reserve.go` and `commit.go`.
 3. `gateway/postgres/`: `reservation_repo.go`, `reservation_create.go`, then `reservation_update.go`.
-4. `transport/rest/` and `transport/cron/`.
+4. `transport/rest/`, `transport/cron/` and `transport/event/`.
 5. `contract/contract.go` and `api.go`: what other modules see.
 6. `metered.go`, then `module.go`.

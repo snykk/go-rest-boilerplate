@@ -7,46 +7,58 @@ import (
 	"log/slog"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	goredis "github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/gateway/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/gateway/postgres"
 	inventorycron "github.com/snykk/go-rest-boilerplate/internal/modules/inventory/transport/cron"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/transport/event"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/transport/rest"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/clock"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/lifecycle"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
 )
 
 // Deps are what the inventory module takes from the application.
 type Deps struct {
-	Pool   *pgxpool.Pool
-	Log    *slog.Logger
-	Meters metric.MeterProvider
+	Pool *pgxpool.Pool
+	// Redis carries the events of the order module, which the module reads as Streams says.
+	Redis   *goredis.Client
+	Streams stream.Config
+	Log     *slog.Logger
+	Tracers trace.TracerProvider
+	Meters  metric.MeterProvider
 	// Catalog is the catalog module's API.
 	Catalog catalog.API
 }
 
-// Module serves the stock endpoints, the API other modules call and the module's scheduled job.
+// Module serves the stock endpoints, the API other modules call, the module's scheduled job and its reactions to
+// orders.
 type Module struct {
 	rest         *rest.Handler
 	reservations *metered
+	consumer     *stream.Consumer
 	log          *slog.Logger
 }
 
 // New builds the inventory module over deps.
 func New(deps Deps) *Module {
 	stock := usecase.NewStockUsecase(postgres.NewStockRepo(deps.Pool), catalog.NewProducts(deps.Catalog))
-	reservations := usecase.NewReservationUsecase(usecase.ReservationDeps{
+	reservations := newMetered(usecase.NewReservationUsecase(usecase.ReservationDeps{
 		Reservations: postgres.NewReservationRepo(deps.Pool),
 		Unit:         postgres.NewUnitOfWork(deps.Pool),
 		Clock:        clock.Real{},
 		Log:          deps.Log,
-	})
+	}), deps.Meters)
 	return &Module{
 		rest:         rest.NewHandler(stock, deps.Log),
-		reservations: newMetered(reservations, deps.Meters),
+		reservations: reservations,
+		consumer:     event.NewConsumer(deps.Redis, reservations, deps.Streams, deps.Log, deps.Tracers, deps.Meters),
 		log:          deps.Log,
 	}
 }
@@ -59,6 +71,12 @@ func (m *Module) API() *API {
 // Jobs returns the module's scheduled jobs, for the application's cron runner.
 func (m *Module) Jobs() []cron.Job {
 	return []cron.Job{inventorycron.ReleaseExpired(m.reservations, m.log)}
+}
+
+// Consumer returns the component that applies what happens to orders to the stock reserved for them, until its context
+// ends.
+func (m *Module) Consumer() lifecycle.Component {
+	return m.consumer
 }
 
 // RegisterRoutes adds the stock endpoints relative to the groups' prefixes: the read to read, which serves anyone, and

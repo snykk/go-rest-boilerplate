@@ -16,7 +16,7 @@ func voucherBody(code string) string {
 
 // Staff create vouchers and list them with their use. A code in use is refused in any case, and a customer can neither
 // create nor list them.
-func TestNewHandlerVouchers(t *testing.T) {
+func TestNewServiceVouchers(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "staff@example.com", "password-1", contract.RoleStaff)
 	f.provision(t, "ada@example.com", "password-2", contract.RoleCustomer)

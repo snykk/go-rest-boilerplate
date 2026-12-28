@@ -32,6 +32,16 @@ The module has no settings.
 - A placed order takes its units out of the cart, once however often its event is delivered. What the customer
   added meanwhile stays.
 
+## Events
+
+Read from the order module's stream `events.order` in the consumer group `cart` (`Consumer()`, which
+`internal/app` runs). An event of another type is passed over; one that fails is tried again, and after
+`STREAM_MAX_DELIVERIES` times moved to the dead letter stream `events.order.dead`.
+
+| Type | Effect |
+|---|---|
+| `order.placed` | The ordered units leave the cart of the order's account |
+
 ## Schema
 
 `carts`, a row per account that ever used one: `account_id` (primary key), `updated_at`. `cart_items`:
@@ -56,6 +66,6 @@ Every change locks the cart's row first, so changes to one cart apply one after 
 1. `domain/`: `cart.go`, then `errors.go`.
 2. `usecase/ports.go`, `cart.go`, then `set_item.go` and `remove_ordered.go`.
 3. `gateway/catalog/products.go`, and `gateway/postgres/`: `cart_repo.go`, then `cart_update.go`.
-4. `transport/rest/`.
+4. `transport/rest/` and `transport/event/`.
 5. `contract/contract.go` and `api.go`: what other modules see.
 6. `module.go`.

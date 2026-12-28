@@ -1559,6 +1559,331 @@
                 ]
             }
         },
+        "/checkout": {
+            "post": {
+                "description": "Orders what is in the caller's cart at the prices of now, with its stock reserved and its voucher held until expires_at; an order not paid by then is cancelled. Sent again with the same Idempotency-Key, the request gets the first answer.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "checkout"
+                ],
+                "summary": "Check out the cart",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "A key of the client's own for this checkout, at most 64 printable ASCII characters",
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "Where the order goes and the voucher it uses",
+                        "name": "checkout",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CheckoutRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/Order"
+                        }
+                    },
+                    "400": {
+                        "description": "malformed_json, idempotency_key_required or invalid_idempotency_key",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "cart_empty, product_unavailable, out_of_stock, voucher_exhausted, voucher_already_used or idempotency_key_in_use",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "body_too_large",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed or idempotency_key_reused",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "503": {
+                        "description": "unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/checkout/preview": {
+            "post": {
+                "description": "Prices the caller's cart now, with a voucher's discount when a code is given. Nothing is held for the caller, so a checkout may still find the stock or the voucher gone.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "checkout"
+                ],
+                "summary": "Preview the checkout",
+                "parameters": [
+                    {
+                        "description": "The voucher to try",
+                        "name": "preview",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CheckoutPreviewRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/CheckoutPreview"
+                        }
+                    },
+                    "400": {
+                        "description": "malformed_json",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "cart_empty, product_unavailable, voucher_exhausted or voucher_already_used",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "body_too_large",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/orders": {
+            "get": {
+                "description": "The caller's orders, newest first; staff get everyone's.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "order"
+                ],
+                "summary": "List orders",
+                "parameters": [
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "description": "Page size; 0 or none means the server's default (20 unless configured), and a value above the server's maximum (100 unless configured) means the maximum",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "description": "Orders to skip",
+                        "name": "offset",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/OrderList"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_query",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/orders/{id}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "order"
+                ],
+                "summary": "Get an order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Order"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found, also for another customer's order",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/orders/{id}/cancel": {
+            "post": {
+                "description": "Cancels an order that is still pending. Its stock and its voucher are given back shortly after.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "order"
+                ],
+                "summary": "Cancel an order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Order"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found, also for another customer's order",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "invalid_transition",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
         "/products": {
             "get": {
                 "produces": [
@@ -2448,6 +2773,65 @@
                 }
             }
         },
+        "CheckoutPreview": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                },
+                "discount": {
+                    "type": "integer",
+                    "example": 250
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/OrderLine"
+                    }
+                },
+                "subtotal": {
+                    "type": "integer",
+                    "example": 2500
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 2250
+                },
+                "voucher_code": {
+                    "type": "string",
+                    "example": "WELCOME10"
+                }
+            }
+        },
+        "CheckoutPreviewRequest": {
+            "type": "object",
+            "properties": {
+                "voucher_code": {
+                    "description": "VoucherCode, in any case, is the voucher to try; empty or absent means none.",
+                    "type": "string",
+                    "example": "WELCOME10"
+                }
+            }
+        },
+        "CheckoutRequest": {
+            "type": "object",
+            "required": [
+                "address_id"
+            ],
+            "properties": {
+                "address_id": {
+                    "description": "AddressID is one of the caller's addresses, as GET /v1/account/addresses lists them.",
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c45"
+                },
+                "voucher_code": {
+                    "description": "VoucherCode, in any case, is the voucher to use; empty or absent means none.",
+                    "type": "string",
+                    "example": "WELCOME10"
+                }
+            }
+        },
         "CreateArticleRequest": {
             "type": "object",
             "required": [
@@ -2617,6 +3001,170 @@
                 "refresh_token": {
                     "type": "string",
                     "example": "Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r"
+                }
+            }
+        },
+        "Order": {
+            "type": "object",
+            "properties": {
+                "account_id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c44"
+                },
+                "address": {
+                    "$ref": "#/definitions/OrderAddress"
+                },
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                },
+                "discount": {
+                    "type": "integer",
+                    "example": 250
+                },
+                "expires_at": {
+                    "description": "ExpiresAt is when a pending order is cancelled unless it was paid.",
+                    "type": "string"
+                },
+                "history": {
+                    "description": "History is what happened to the order, oldest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/OrderHistoryEntry"
+                    }
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/OrderLine"
+                    }
+                },
+                "placed_at": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "cancelled"
+                    ],
+                    "example": "pending"
+                },
+                "subtotal": {
+                    "type": "integer",
+                    "example": 2500
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 2250
+                },
+                "voucher_code": {
+                    "type": "string",
+                    "example": "WELCOME10"
+                }
+            }
+        },
+        "OrderAddress": {
+            "type": "object",
+            "properties": {
+                "city": {
+                    "type": "string",
+                    "example": "London"
+                },
+                "note": {
+                    "type": "string",
+                    "example": "Leave it with the porter"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+44 20 7946 0000"
+                },
+                "postal_code": {
+                    "type": "string",
+                    "example": "SW1Y 4JH"
+                },
+                "recipient": {
+                    "type": "string",
+                    "example": "Ada Lovelace"
+                },
+                "street": {
+                    "type": "string",
+                    "example": "12 St James's Square"
+                }
+            }
+        },
+        "OrderHistoryEntry": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "note": {
+                    "description": "Note says why, such as expired, customer or staff for a cancelled order; it may be empty.",
+                    "type": "string",
+                    "example": "expired"
+                },
+                "state": {
+                    "description": "State is the one it left the order in.",
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "cancelled"
+                    ],
+                    "example": "cancelled"
+                }
+            }
+        },
+        "OrderLine": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "example": "Stoneware mug"
+                },
+                "product_id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46"
+                },
+                "quantity": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 2500
+                },
+                "unit_price": {
+                    "type": "integer",
+                    "example": 1250
+                }
+            }
+        },
+        "OrderList": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "description": "Items is an empty array, never null, when the page holds no orders.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Order"
+                    }
+                },
+                "limit": {
+                    "type": "integer",
+                    "example": 20
+                },
+                "offset": {
+                    "type": "integer",
+                    "example": 0
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 1
                 }
             }
         },

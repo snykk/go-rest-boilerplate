@@ -25,7 +25,7 @@ func (f *fixture) create(t *testing.T, target, body, token string) string {
 // Staff manage the catalog and anyone reads it: a visitor browses the categories, the products of one and a product,
 // and sees a new price on the next read, however warm the cache. A customer cannot change anything, and a
 // deactivated product is gone until staff bring it back.
-func TestNewHandlerCatalog(t *testing.T) {
+func TestNewServiceCatalog(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "staff@example.com", "password-1", contract.RoleStaff)
 	f.provision(t, "ada@example.com", "password-2", contract.RoleCustomer)

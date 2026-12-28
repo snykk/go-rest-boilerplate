@@ -13,7 +13,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/telemetry"
 )
 
-// Deps are the shared resources NewHandler builds the application on.
+// Deps are the shared resources NewService builds the application on.
 type Deps struct {
 	Log *slog.Logger
 	// Level is Log's level, which PUT /admin/log-level changes.
@@ -25,17 +25,13 @@ type Deps struct {
 	Mail mailer.Enqueuer
 }
 
-// NewHandler returns the application's HTTP handler: the route map of routes.go, served so that a path or
+// newHandler returns the application's HTTP handler: the route map of routes.go, served so that a path or
 // method no route takes gets a problem. Requests pass through the telemetry (a span and metrics per request),
 // request ID, access log, recover, security header, CORS and body limit middleware, in that order. The access
 // record redacts, besides the keys of LOG_REDACT_KEYS, the request-body keys the modules declare as secret:
 // the account module's code. The health probes, /health and /ready, get no span and no metrics, and are
-// logged at DEBUG. It returns an error when a module cannot be built.
-func NewHandler(config Config, deps Deps) (http.Handler, error) {
-	featureModules, err := newModules(config, deps)
-	if err != nil {
-		return nil, err
-	}
+// logged at DEBUG.
+func newHandler(config Config, deps Deps, featureModules modules) http.Handler {
 	router := httpserver.NewRouter()
 	routes(router, config, deps, featureModules)
 
@@ -52,5 +48,5 @@ func NewHandler(config Config, deps Deps) (http.Handler, error) {
 		httpserver.SecurityHeaders(config.Platform.Production()),
 		httpserver.CORS(config.Platform.HTTP.CORSAllowedOrigins),
 		httpserver.BodyLimit(config.Platform.HTTP.BodyLimitBytes),
-	), nil
+	)
 }

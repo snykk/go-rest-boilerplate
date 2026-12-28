@@ -6,8 +6,10 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
 )
 
 // modules holds every feature module of the application.
@@ -18,12 +20,13 @@ type modules struct {
 	inventory *inventory.Module
 	cart      *cart.Module
 	voucher   *voucher.Module
+	order     *order.Module
 }
 
-// newModules builds every module on the shared resources, one event bus and its own settings. A module that
-// needs another one receives that module's API here, and a module that reacts to another's events subscribes
-// here, so the dependencies between modules are all visible in one place. It returns an error when a module
-// cannot be built.
+// newModules builds every module on the shared resources, one event bus, one stream publisher and its own settings. A
+// module that needs another one receives that module's API here, and a module that reacts to another's events on the
+// bus subscribes here, so the dependencies between modules are all visible in one place. The reactions to events on a
+// stream are the modules' consumers, which Service.Consumers lists. It returns an error when a module cannot be built.
 func newModules(config Config, deps Deps) (modules, error) {
 	bus := events.NewBus(deps.Log, deps.Telemetry.TracerProvider)
 	accounts, err := NewAccount(config, deps)
@@ -44,20 +47,43 @@ func newModules(config Config, deps Deps) (modules, error) {
 	})
 	stock := inventory.New(inventory.Deps{
 		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
 		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
 		Meters:  deps.Telemetry.MeterProvider,
 		Catalog: products.API(),
 	})
 	carts := cart.New(cart.Deps{
 		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
 		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
+		Meters:  deps.Telemetry.MeterProvider,
 		Catalog: products.API(),
 	})
 	vouchers := voucher.New(voucher.Deps{
-		Pool:   deps.Pool,
-		Log:    deps.Log,
-		Meters: deps.Telemetry.MeterProvider,
-		Config: config.Voucher,
+		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
+		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
+		Meters:  deps.Telemetry.MeterProvider,
+		Config:  config.Voucher,
+	})
+	orders := order.New(order.Deps{
+		Pool:      deps.Pool,
+		Log:       deps.Log,
+		Meters:    deps.Telemetry.MeterProvider,
+		Publisher: stream.NewPublisher(deps.Redis, config.Stream.MaxLen),
+		Outbox:    config.Outbox,
+		Account:   accounts.API(),
+		Cart:      carts.API(),
+		Catalog:   products.API(),
+		Inventory: stock.API(),
+		Voucher:   vouchers.API(),
+		Config:    config.Order,
 	})
 
 	return modules{
@@ -67,10 +93,11 @@ func newModules(config Config, deps Deps) (modules, error) {
 		inventory: stock,
 		cart:      carts,
 		voucher:   vouchers,
+		order:     orders,
 	}, nil
 }
 
-// NewAccount builds the account module as NewHandler builds the one it serves: on deps' pool, logger and mail
+// NewAccount builds the account module as NewService builds the one it serves: on deps' pool, logger and mail
 // queue, with config's service name and account settings. It returns the error of account.New, such as for
 // JWT settings or a bcrypt cost the module refuses.
 func NewAccount(config Config, deps Deps) (*account.Module, error) {

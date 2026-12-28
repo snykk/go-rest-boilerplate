@@ -26,7 +26,7 @@ func (f *fixture) addAddress(t *testing.T, token, city string) string {
 
 // A customer adds, lists, replaces and deletes shipping addresses, up to ten of them. Another customer's address is
 // not found, and a caller with no token is unauthenticated.
-func TestNewHandlerAddresses(t *testing.T) {
+func TestNewServiceAddresses(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "ada@example.com", "password-1", contract.RoleCustomer)
 	f.provision(t, "bob@example.com", "password-2", contract.RoleCustomer)
