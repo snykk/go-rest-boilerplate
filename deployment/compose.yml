@@ -8,6 +8,13 @@
 # Payments: fakepay stands for a payment provider and moves no money. A buyer confirms a payment at
 # http://localhost:8090 with a test token: tok_success, tok_declined, tok_delayed or tok_silent.
 #
+# Seed data: docker compose -f deployment/compose.yml --profile seed run --build --rm seed creates a member of
+# staff and a customer (SEED_STAFF_EMAIL, SEED_STAFF_PASSWORD, SEED_CUSTOMER_EMAIL and SEED_CUSTOMER_PASSWORD set
+# them; the defaults are in the README), three categories, twelve products with their stock, and two vouchers. It
+# skips what exists, so it can run twice. It is for local development only and refuses APP_ENV=production. Run it
+# with `run --rm`, not `up seed`: the container of `up` stays behind after `down` and then points at a network
+# that no longer exists.
+#
 # Telemetry: OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose -f deployment/compose.yml
 # --profile telemetry up --build also starts an OpenTelemetry Collector, which sends traces to Jaeger (UI at
 # http://localhost:16686) and prints metrics to its log (docker compose -f deployment/compose.yml logs otel-collector).
@@ -48,6 +55,7 @@ services:
       PAYMENT_PROVIDER_URL: http://fakepay:8090
       PAYMENT_PROVIDER_API_KEY: development-payment-api-key
       PAYMENT_WEBHOOK_SECRET: development-payment-webhook-secret
+      ORDER_PAYMENT_WINDOW: "${ORDER_PAYMENT_WINDOW:-}"
     ports: ["8080:8080"]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -70,6 +78,23 @@ services:
       FAKEPAY_WEBHOOK_DELAY: "${FAKEPAY_WEBHOOK_DELAY:-}"
       FAKEPAY_DUPLICATE_WEBHOOKS: "${FAKEPAY_DUPLICATE_WEBHOOKS:-}"
     ports: ["127.0.0.1:8090:8090"]
+  seed:
+    build: { context: .., dockerfile: deployment/Dockerfile, target: seed }
+    profiles: [seed]
+    environment:
+      APP_ENV: development
+      DATABASE_URL: "postgres://app:app@postgres:5432/app?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
+      ACCOUNT_JWT_SECRET: "${ACCOUNT_JWT_SECRET:-development-secret-32-bytes-long}"
+      PAYMENT_PROVIDER_API_KEY: development-payment-api-key
+      PAYMENT_WEBHOOK_SECRET: development-payment-webhook-secret
+      SEED_STAFF_EMAIL: "${SEED_STAFF_EMAIL:-}"
+      SEED_STAFF_PASSWORD: "${SEED_STAFF_PASSWORD:-}"
+      SEED_CUSTOMER_EMAIL: "${SEED_CUSTOMER_EMAIL:-}"
+      SEED_CUSTOMER_PASSWORD: "${SEED_CUSTOMER_PASSWORD:-}"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
   otel-collector:
     image: otel/opentelemetry-collector:0.140.0
     profiles: [telemetry]

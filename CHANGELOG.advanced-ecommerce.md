@@ -62,3 +62,8 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   its stock and uses up its voucher, also when it comes after the order's time but before the order is
   cancelled; one that comes after the cancel is recorded on the order for staff. The customer gets an email
   when an order is paid or cancelled, which is tried again when the mail server does not take it.
+- **Seed data and a smoke test**: `make seed`, or the compose profile `seed`, fills a development database
+  with a member of staff, a customer with an address, products with their stock and two vouchers, and refuses
+  to run in production. CI starts the compose stack, seeds it, and buys a product from the cart to the
+  confirmation email. The README says what the line adds to `master`, how a purchase travels, and which
+  commands try it.
