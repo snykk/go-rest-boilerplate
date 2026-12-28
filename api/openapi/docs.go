@@ -1180,6 +1180,162 @@ const docTemplate = `{
                 }
             }
         },
+        "/cart": {
+            "get": {
+                "description": "The caller's cart at the catalog's prices now.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cart"
+                ],
+                "summary": "Get the cart",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Cart"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cart"
+                ],
+                "summary": "Empty the cart",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/cart/items/{product_id}": {
+            "put": {
+                "description": "Puts the product in the cart, replaces its quantity, or removes it with 0. A cart holds 50 products at most.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "cart"
+                ],
+                "summary": "Set a product's quantity in the cart",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Product ID (UUID)",
+                        "name": "product_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The quantity",
+                        "name": "item",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SetCartItemRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Cart"
+                        }
+                    },
+                    "400": {
+                        "description": "malformed_json",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "cart_full",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "body_too_large",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
         "/categories": {
             "get": {
                 "produces": [
@@ -2161,6 +2317,59 @@ const docTemplate = `{
                 }
             }
         },
+        "Cart": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "description": "Currency is absent when no item is available.",
+                    "type": "string",
+                    "example": "USD"
+                },
+                "items": {
+                    "description": "Items is an empty array, never null, when the cart is empty. They are in the order they were added.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/CartItem"
+                    }
+                },
+                "subtotal": {
+                    "description": "Subtotal is the total of the available items, in the minor unit of the currency.",
+                    "type": "integer",
+                    "example": 2500
+                }
+            }
+        },
+        "CartItem": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is whether the store still sells the product; whether it is in stock is another question, which GET\n/v1/products/{id}/stock answers. An item that is not available counts for nothing in the subtotal.",
+                    "type": "boolean",
+                    "example": true
+                },
+                "name": {
+                    "description": "Name is empty, and Price and Total are 0, when the item is not available.",
+                    "type": "string",
+                    "example": "Stoneware mug"
+                },
+                "price": {
+                    "type": "integer",
+                    "example": 1250
+                },
+                "product_id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46"
+                },
+                "quantity": {
+                    "type": "integer",
+                    "example": 2
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 2500
+                }
+            }
+        },
         "Category": {
             "type": "object",
             "properties": {
@@ -2581,6 +2790,19 @@ const docTemplate = `{
                     "description": "Token is the reset token mailed to the account.",
                     "type": "string",
                     "example": "Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r"
+                }
+            }
+        },
+        "SetCartItemRequest": {
+            "type": "object",
+            "required": [
+                "quantity"
+            ],
+            "properties": {
+                "quantity": {
+                    "description": "Quantity is the number of units the cart is to hold, from 0 to 99; 0 removes the product.",
+                    "type": "integer",
+                    "example": 2
                 }
             }
         },

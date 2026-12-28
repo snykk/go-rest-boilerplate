@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/cart"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
@@ -15,6 +16,7 @@ type modules struct {
 	account   *account.Module
 	catalog   *catalog.Module
 	inventory *inventory.Module
+	cart      *cart.Module
 	voucher   *voucher.Module
 }
 
@@ -46,6 +48,11 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Meters:  deps.Telemetry.MeterProvider,
 		Catalog: products.API(),
 	})
+	carts := cart.New(cart.Deps{
+		Pool:    deps.Pool,
+		Log:     deps.Log,
+		Catalog: products.API(),
+	})
 	vouchers := voucher.New(voucher.Deps{
 		Pool:   deps.Pool,
 		Log:    deps.Log,
@@ -58,6 +65,7 @@ func newModules(config Config, deps Deps) (modules, error) {
 		account:   accounts,
 		catalog:   products,
 		inventory: stock,
+		cart:      carts,
 		voucher:   vouchers,
 	}, nil
 }

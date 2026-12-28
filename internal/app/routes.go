@@ -18,9 +18,10 @@ import (
 // an admin token is configured, and every module mounted under /v1. Each client address is limited to
 // RATE_LIMIT_PUBLIC requests on the module routes and, on the account module's public routes such as
 // registration and sign-in, to RATE_LIMIT_LOGIN as well. A request on the signed-in group carries an access
-// token of the account module, as the caller's profile needs, and one on the staff group a token that carries
-// the staff role, as writing the news and managing the catalog, its stock and the vouchers need. A group that
-// needs its own middleware, such as authentication or a limit, is created here.
+// token of the account module, as the caller's profile needs; one on the customer group a token that carries the
+// customer role, as the cart needs; and one on the staff group a token that carries the staff role, as writing the
+// news and managing the catalog, its stock and the vouchers need. A group that needs its own middleware, such as
+// authentication or a limit, is created here.
 func routes(router *httpserver.Router, config Config, deps Deps, featureModules modules) {
 	router.Handle(http.MethodGet, "/health", httpserver.Health())
 	router.Handle(http.MethodGet, "/ready", httpserver.Ready(deps.Log, 2*time.Second, httpserver.Check{
@@ -47,10 +48,12 @@ func routes(router *httpserver.Router, config Config, deps Deps, featureModules 
 	public := v1.Group("", limitByIP("public", config.RateLimit.Public))
 	signIn := public.Group("", limitByIP("login", config.RateLimit.Login))
 	signedIn := public.Group("", auth.Authenticate(featureModules.account.Authenticator(), "Bearer", deps.Log))
+	customer := signedIn.Group("", auth.Require(auth.Role(accountcontract.RoleCustomer)))
 	staff := signedIn.Group("", auth.Require(auth.Role(accountcontract.RoleStaff)))
 	featureModules.article.RegisterRoutes(public, staff)
 	featureModules.account.RegisterRoutes(signIn, signedIn)
 	featureModules.catalog.RegisterRoutes(public, staff)
 	featureModules.inventory.RegisterRoutes(public, staff)
+	featureModules.cart.RegisterRoutes(customer)
 	featureModules.voucher.RegisterRoutes(staff)
 }

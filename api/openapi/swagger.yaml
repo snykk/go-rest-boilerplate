@@ -108,6 +108,50 @@ definitions:
         example: 1
         type: integer
     type: object
+  Cart:
+    properties:
+      currency:
+        description: Currency is absent when no item is available.
+        example: USD
+        type: string
+      items:
+        description: Items is an empty array, never null, when the cart is empty.
+          They are in the order they were added.
+        items:
+          $ref: '#/definitions/CartItem'
+        type: array
+      subtotal:
+        description: Subtotal is the total of the available items, in the minor unit
+          of the currency.
+        example: 2500
+        type: integer
+    type: object
+  CartItem:
+    properties:
+      available:
+        description: |-
+          Available is whether the store still sells the product; whether it is in stock is another question, which GET
+          /v1/products/{id}/stock answers. An item that is not available counts for nothing in the subtotal.
+        example: true
+        type: boolean
+      name:
+        description: Name is empty, and Price and Total are 0, when the item is not
+          available.
+        example: Stoneware mug
+        type: string
+      price:
+        example: 1250
+        type: integer
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      quantity:
+        example: 2
+        type: integer
+      total:
+        example: 2500
+        type: integer
+    type: object
   Category:
     properties:
       id:
@@ -419,6 +463,16 @@ definitions:
     required:
     - password
     - token
+    type: object
+  SetCartItemRequest:
+    properties:
+      quantity:
+        description: Quantity is the number of units the cart is to hold, from 0 to
+          99; 0 removes the product.
+        example: 2
+        type: integer
+    required:
+    - quantity
     type: object
   SetStockRequest:
     properties:
@@ -1416,6 +1470,106 @@ paths:
       summary: Ask for a new verification code
       tags:
       - auth
+  /cart:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Empty the cart
+      tags:
+      - cart
+    get:
+      description: The caller's cart at the catalog's prices now.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Cart'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Get the cart
+      tags:
+      - cart
+  /cart/items/{product_id}:
+    put:
+      consumes:
+      - application/json
+      description: Puts the product in the cart, replaces its quantity, or removes
+        it with 0. A cart holds 50 products at most.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: product_id
+        required: true
+        type: string
+      - description: The quantity
+        in: body
+        name: item
+        required: true
+        schema:
+          $ref: '#/definitions/SetCartItemRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Cart'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: cart_full
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Set a product's quantity in the cart
+      tags:
+      - cart
   /categories:
     get:
       produces:
