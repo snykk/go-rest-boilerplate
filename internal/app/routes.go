@@ -19,8 +19,8 @@ import (
 // RATE_LIMIT_PUBLIC requests on the module routes and, on the account module's public routes such as
 // registration and sign-in, to RATE_LIMIT_LOGIN as well. A request on the signed-in group carries an access
 // token of the account module, as the caller's profile needs, and one on the staff group a token that carries the
-// staff role, as writing the news needs. A group that needs its own middleware, such as authentication or a limit,
-// is created here.
+// staff role, as writing the news and managing the catalog need. A group that needs its own middleware, such as
+// authentication or a limit, is created here.
 func routes(router *httpserver.Router, config Config, deps Deps, featureModules modules) {
 	router.Handle(http.MethodGet, "/health", httpserver.Health())
 	router.Handle(http.MethodGet, "/ready", httpserver.Ready(deps.Log, 2*time.Second, httpserver.Check{
@@ -50,4 +50,5 @@ func routes(router *httpserver.Router, config Config, deps Deps, featureModules 
 	staff := signedIn.Group("", auth.Require(auth.Role(accountcontract.RoleStaff)))
 	featureModules.article.RegisterRoutes(public, staff)
 	featureModules.account.RegisterRoutes(signIn, signedIn)
+	featureModules.catalog.RegisterRoutes(public, staff)
 }

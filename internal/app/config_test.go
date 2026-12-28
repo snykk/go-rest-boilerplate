@@ -32,6 +32,7 @@ func TestLoadConfig(t *testing.T) {
 				"ARTICLE_MAX_PAGE_SIZE": "50",
 				"ACCOUNT_JWT_SECRET":    jwtSecret,
 				"ACCOUNT_ACCESS_TTL":    "5m",
+				"CATALOG_CURRENCY":      "IDR",
 			},
 		},
 		{
@@ -40,6 +41,7 @@ func TestLoadConfig(t *testing.T) {
 				"RATE_LIMIT_LOGIN":      "10/day",
 				"MAIL_FROM":             "nobody",
 				"ARTICLE_MAX_PAGE_SIZE": "0",
+				"CATALOG_CURRENCY":      "rupiah",
 			},
 			wantProblems: []string{
 				"DATABASE_URL",
@@ -48,6 +50,7 @@ func TestLoadConfig(t *testing.T) {
 				"MAIL_FROM",
 				"ARTICLE_MAX_PAGE_SIZE",
 				"ACCOUNT_JWT_SECRET",
+				"CATALOG_CURRENCY",
 			},
 		},
 		{
@@ -92,6 +95,9 @@ func TestLoadConfig(t *testing.T) {
 				t.Errorf("LoadConfig = database URL %q, Redis URL %q, mail %q, article max page size %d, access TTL %v; "+
 					"want %q, %q, %q, 50, 5m", got.Platform.Database.URL.Reveal(), got.Redis.URL.Reveal(), got.Mail.Addr,
 					got.Article.MaxPageSize, got.Account.AccessTTL, "postgres://x", "redis://x", "mail:25")
+			}
+			if got.Catalog.Currency != "IDR" {
+				t.Errorf("LoadConfig = catalog currency %q, want IDR", got.Catalog.Currency)
 			}
 			wantLimits := ratelimit.Config{
 				Public: ratelimit.Limit{

@@ -6,6 +6,7 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/config"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/mailer"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/ratelimit"
@@ -25,6 +26,7 @@ type Config struct {
 	Mail      mailer.Config
 	Article   article.Config
 	Account   account.Config
+	Catalog   catalog.Config
 }
 
 // LoadConfig reads every setting from source, the platform's (see config.FromEnv), each platform package's and
@@ -37,8 +39,10 @@ func LoadConfig(source config.Source) (Config, error) {
 	mail, mailErr := mailer.LoadConfig(source)
 	articles, articlesErr := article.LoadConfig(source)
 	accounts, accountsErr := account.LoadConfig(source)
+	products, productsErr := catalog.LoadConfig(source)
 	secretErr := refuseDevelopmentSecret(source)
-	if err := errors.Join(platformErr, redisErr, limitsErr, mailErr, articlesErr, accountsErr, secretErr); err != nil {
+	err := errors.Join(platformErr, redisErr, limitsErr, mailErr, articlesErr, accountsErr, productsErr, secretErr)
+	if err != nil {
 		return Config{}, err
 	}
 	return Config{
@@ -48,6 +52,7 @@ func LoadConfig(source config.Source) (Config, error) {
 		Mail:      mail,
 		Article:   articles,
 		Account:   accounts,
+		Catalog:   products,
 	}, nil
 }
 

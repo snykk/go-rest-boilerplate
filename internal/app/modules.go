@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 )
 
@@ -10,6 +11,7 @@ import (
 type modules struct {
 	article *article.Module
 	account *account.Module
+	catalog *catalog.Module
 }
 
 // newModules builds every module on the shared resources, one event bus and its own settings. A module that
@@ -28,10 +30,17 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Events: bus,
 		Config: config.Article,
 	})
+	products := catalog.New(catalog.Deps{
+		Pool:   deps.Pool,
+		Redis:  deps.Redis,
+		Log:    deps.Log,
+		Config: config.Catalog,
+	})
 
 	return modules{
 		article: articles,
 		account: accounts,
+		catalog: products,
 	}, nil
 }
 
