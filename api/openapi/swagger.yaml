@@ -511,6 +511,75 @@ definitions:
         example: 1
         type: integer
     type: object
+  Payment:
+    properties:
+      amount:
+        example: 2250
+        type: integer
+      confirm_url:
+        description: ConfirmURL is where the buyer confirms a processing payment at
+          the provider; absent while it is created.
+        example: http://localhost:8090/v1/payment_intents/pi_0193f0a2/confirm
+        type: string
+      created_at:
+        type: string
+      currency:
+        example: USD
+        type: string
+      failure_reason:
+        description: FailureReason is the provider's reason for a failed payment.
+        example: card_declined
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60
+        type: string
+      intent_id:
+        description: IntentID is the provider's name for the payment; absent while
+          the payment is created.
+        example: pi_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c61
+        type: string
+      order_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50
+        type: string
+      state:
+        description: State is processing while the payment waits for the buyer.
+        enum:
+        - created
+        - processing
+        - succeeded
+        - failed
+        type: string
+    type: object
+  PaymentList:
+    properties:
+      items:
+        description: Items are newest first.
+        items:
+          $ref: '#/definitions/Payment'
+        type: array
+    type: object
+  PaymentWebhook:
+    properties:
+      id:
+        example: evt_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c62
+        type: string
+      intent:
+        $ref: '#/definitions/PaymentWebhookIntent'
+      type:
+        enum:
+        - payment_intent.succeeded
+        - payment_intent.payment_failed
+        type: string
+    type: object
+  PaymentWebhookIntent:
+    properties:
+      failure_reason:
+        example: card_declined
+        type: string
+      id:
+        example: pi_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c61
+        type: string
+    type: object
   Problem:
     properties:
       code:
@@ -2100,6 +2169,132 @@ paths:
       summary: Cancel an order
       tags:
       - order
+  /orders/{id}/payment:
+    get:
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/PaymentList'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, for an order without payments and for another customer's
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List the payments of an order
+      tags:
+      - payment
+    post:
+      description: Starts the payment of the caller's order at the payment provider,
+        where the buyer then confirms it at confirm_url. The provider tells the store
+        what became of it. While a payment waits to be confirmed, it is returned again;
+        a failed one is followed by a new one. Sent again with the same Idempotency-Key,
+        the request gets the first answer.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: A key of the client's own for this payment, at most 64 printable
+          ASCII characters
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Payment'
+        "400":
+          description: idempotency_key_required or invalid_idempotency_key
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, also for another customer's order
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: order_not_payable or idempotency_key_in_use
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: idempotency_key_reused
+          schema:
+            $ref: '#/definitions/Problem'
+        "429":
+          description: rate_limited
+          schema:
+            $ref: '#/definitions/Problem'
+        "503":
+          description: payment_provider_unavailable or unavailable
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Pay an order
+      tags:
+      - payment
+  /payments/webhook:
+    post:
+      consumes:
+      - application/json
+      description: For the payment provider only. The signature is the HMAC-SHA256,
+        under the shared secret, of the time in t, a dot and the body.
+      parameters:
+      - description: t=<unix seconds>,v1=<hex>
+        in: header
+        name: Fakepay-Signature
+        required: true
+        type: string
+      - description: What happened to a payment intent
+        in: body
+        name: webhook
+        required: true
+        schema:
+          $ref: '#/definitions/PaymentWebhook'
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: invalid_signature
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Take a webhook of the payment provider
+      tags:
+      - payment
   /products:
     get:
       parameters:

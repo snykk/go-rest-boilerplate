@@ -7,6 +7,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/payment"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
@@ -21,6 +22,7 @@ type modules struct {
 	cart      *cart.Module
 	voucher   *voucher.Module
 	order     *order.Module
+	payment   *payment.Module
 }
 
 // newModules builds every module on the shared resources, one event bus, one stream publisher and its own settings. A
@@ -29,6 +31,7 @@ type modules struct {
 // stream are the modules' consumers, which Service.Consumers lists. It returns an error when a module cannot be built.
 func newModules(config Config, deps Deps) (modules, error) {
 	bus := events.NewBus(deps.Log, deps.Telemetry.TracerProvider)
+	publisher := stream.NewPublisher(deps.Redis, config.Stream.MaxLen)
 	accounts, err := NewAccount(config, deps)
 	if err != nil {
 		return modules{}, err
@@ -76,7 +79,7 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Pool:      deps.Pool,
 		Log:       deps.Log,
 		Meters:    deps.Telemetry.MeterProvider,
-		Publisher: stream.NewPublisher(deps.Redis, config.Stream.MaxLen),
+		Publisher: publisher,
 		Outbox:    config.Outbox,
 		Account:   accounts.API(),
 		Cart:      carts.API(),
@@ -84,6 +87,16 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Inventory: stock.API(),
 		Voucher:   vouchers.API(),
 		Config:    config.Order,
+	})
+	payments := payment.New(payment.Deps{
+		Pool:      deps.Pool,
+		Log:       deps.Log,
+		Tracers:   deps.Telemetry.TracerProvider,
+		Meters:    deps.Telemetry.MeterProvider,
+		Publisher: publisher,
+		Outbox:    config.Outbox,
+		Order:     orders.API(),
+		Config:    config.Payment,
 	})
 
 	return modules{
@@ -94,6 +107,7 @@ func newModules(config Config, deps Deps) (modules, error) {
 		cart:      carts,
 		voucher:   vouchers,
 		order:     orders,
+		payment:   payments,
 	}, nil
 }
 

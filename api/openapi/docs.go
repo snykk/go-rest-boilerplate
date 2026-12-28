@@ -1891,6 +1891,191 @@ const docTemplate = `{
                 ]
             }
         },
+        "/orders/{id}/payment": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "payment"
+                ],
+                "summary": "List the payments of an order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/PaymentList"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found, for an order without payments and for another customer's",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            },
+            "post": {
+                "description": "Starts the payment of the caller's order at the payment provider, where the buyer then confirms it at confirm_url. The provider tells the store what became of it. While a payment waits to be confirmed, it is returned again; a failed one is followed by a new one. Sent again with the same Idempotency-Key, the request gets the first answer.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "payment"
+                ],
+                "summary": "Pay an order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "A key of the client's own for this payment, at most 64 printable ASCII characters",
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/Payment"
+                        }
+                    },
+                    "400": {
+                        "description": "idempotency_key_required or invalid_idempotency_key",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found, also for another customer's order",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "order_not_payable or idempotency_key_in_use",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "idempotency_key_reused",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "429": {
+                        "description": "rate_limited",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "503": {
+                        "description": "payment_provider_unavailable or unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/payments/webhook": {
+            "post": {
+                "description": "For the payment provider only. The signature is the HMAC-SHA256, under the shared secret, of the time in t, a dot and the body.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "payment"
+                ],
+                "summary": "Take a webhook of the payment provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "t=\u003cunix seconds\u003e,v1=\u003chex\u003e",
+                        "name": "Fakepay-Signature",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "What happened to a payment intent",
+                        "name": "webhook",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/PaymentWebhook"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK"
+                    },
+                    "400": {
+                        "description": "malformed_json",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "invalid_signature",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "body_too_large",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                }
+            }
+        },
         "/products": {
             "get": {
                 "produces": [
@@ -3172,6 +3357,99 @@ const docTemplate = `{
                 "total": {
                     "type": "integer",
                     "example": 1
+                }
+            }
+        },
+        "Payment": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer",
+                    "example": 2250
+                },
+                "confirm_url": {
+                    "description": "ConfirmURL is where the buyer confirms a processing payment at the provider; absent while it is created.",
+                    "type": "string",
+                    "example": "http://localhost:8090/v1/payment_intents/pi_0193f0a2/confirm"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                },
+                "failure_reason": {
+                    "description": "FailureReason is the provider's reason for a failed payment.",
+                    "type": "string",
+                    "example": "card_declined"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60"
+                },
+                "intent_id": {
+                    "description": "IntentID is the provider's name for the payment; absent while the payment is created.",
+                    "type": "string",
+                    "example": "pi_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c61"
+                },
+                "order_id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50"
+                },
+                "state": {
+                    "description": "State is processing while the payment waits for the buyer.",
+                    "type": "string",
+                    "enum": [
+                        "created",
+                        "processing",
+                        "succeeded",
+                        "failed"
+                    ]
+                }
+            }
+        },
+        "PaymentList": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "description": "Items are newest first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Payment"
+                    }
+                }
+            }
+        },
+        "PaymentWebhook": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "example": "evt_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c62"
+                },
+                "intent": {
+                    "$ref": "#/definitions/PaymentWebhookIntent"
+                },
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "payment_intent.succeeded",
+                        "payment_intent.payment_failed"
+                    ]
+                }
+            }
+        },
+        "PaymentWebhookIntent": {
+            "type": "object",
+            "properties": {
+                "failure_reason": {
+                    "type": "string",
+                    "example": "card_declined"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "pi_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c61"
                 }
             }
         },

@@ -51,7 +51,7 @@ func (s *Service) Handler() http.Handler {
 
 // Relays returns the component that publishes the events the modules stored, until its context ends.
 func (s *Service) Relays() lifecycle.ComponentFunc {
-	return s.together(s.modules.order.Relay())
+	return s.together(s.modules.order.Relay(), s.modules.payment.Relay())
 }
 
 // Consumers returns the component that applies the events on the streams to the modules that react to them, until its

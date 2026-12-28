@@ -8,6 +8,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/payment"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/config"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/idempotency"
@@ -19,9 +20,16 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
 )
 
-// developmentJWTSecret is the JWT secret that .env.example and deployment/compose.yml publish for local
-// development; anyone who reads the repository can sign access tokens with it.
-const developmentJWTSecret = "development-secret-32-bytes-long"
+// developmentSecrets are the secrets that .env.example and deployment/compose.yml publish for local development, by
+// their setting; anyone who reads the repository can sign access tokens or payment webhooks with them.
+var developmentSecrets = []struct {
+	key   string
+	value string
+}{
+	{key: "ACCOUNT_JWT_SECRET", value: "development-secret-32-bytes-long"},
+	{key: "PAYMENT_PROVIDER_API_KEY", value: "development-payment-api-key"},
+	{key: "PAYMENT_WEBHOOK_SECRET", value: "development-payment-webhook-secret"},
+}
 
 // Config is the configuration of the whole application: the platform's settings, those of each platform package
 // that reads its own, and each module's.
@@ -39,11 +47,12 @@ type Config struct {
 	Catalog     catalog.Config
 	Voucher     voucher.Config
 	Order       order.Config
+	Payment     payment.Config
 }
 
 // LoadConfig reads every setting from source, the platform's (see config.FromEnv), each platform package's and
-// each module's, and reports every invalid or missing one in one error. That error also names
-// ACCOUNT_JWT_SECRET when APP_ENV is production and the secret is the published development value.
+// each module's, and reports every invalid or missing one in one error. That error also names each secret
+// that is the published development value when APP_ENV is production.
 func LoadConfig(source config.Source) (Config, error) {
 	platform, platformErr := config.FromEnv(source)
 	redisConfig, redisErr := redis.LoadConfig(source)
@@ -58,9 +67,10 @@ func LoadConfig(source config.Source) (Config, error) {
 	products, productsErr := catalog.LoadConfig(source)
 	vouchers, vouchersErr := voucher.LoadConfig(source)
 	orders, ordersErr := order.LoadConfig(source)
-	secretErr := refuseDevelopmentSecret(source)
+	payments, paymentsErr := payment.LoadConfig(source)
+	secretsErr := refuseDevelopmentSecrets(source)
 	err := errors.Join(platformErr, redisErr, outboxErr, streamsErr, leasesErr, limitsErr, idempotencyErr, mailErr,
-		articlesErr, accountsErr, productsErr, vouchersErr, ordersErr, secretErr)
+		articlesErr, accountsErr, productsErr, vouchersErr, ordersErr, paymentsErr, secretsErr)
 	if err != nil {
 		return Config{}, err
 	}
@@ -78,19 +88,22 @@ func LoadConfig(source config.Source) (Config, error) {
 		Catalog:     products,
 		Voucher:     vouchers,
 		Order:       orders,
+		Payment:     payments,
 	}, nil
 }
 
-// refuseDevelopmentSecret reports ACCOUNT_JWT_SECRET when APP_ENV is production and the secret is
-// developmentJWTSecret. It reads both settings from source itself, because the platform's and the account
-// module's configurations are empty when they have problems of their own, and this one must be reported with
-// them.
-func refuseDevelopmentSecret(source config.Source) error {
+// refuseDevelopmentSecrets reports each setting of developmentSecrets that has its published value when APP_ENV is
+// production. It reads the settings from source itself, because the platform's and the modules' configurations are
+// empty when they have problems of their own, and these must be reported with them.
+func refuseDevelopmentSecrets(source config.Source) error {
 	reader := config.NewReader(source)
-	secret := reader.String("ACCOUNT_JWT_SECRET", "")
-	if reader.String("APP_ENV", "") == "production" &&
-		subtle.ConstantTimeCompare([]byte(secret), []byte(developmentJWTSecret)) == 1 {
-		reader.Fail("ACCOUNT_JWT_SECRET", "must not be the development value in production")
+	if reader.String("APP_ENV", "") != "production" {
+		return nil
+	}
+	for _, secret := range developmentSecrets {
+		if subtle.ConstantTimeCompare([]byte(reader.String(secret.key, "")), []byte(secret.value)) == 1 {
+			reader.Fail(secret.key, "must not be the development value in production")
+		}
 	}
 	return reader.Err()
 }
