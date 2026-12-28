@@ -7,24 +7,30 @@ change code. The READMEs it links add the details for their folders.
 
 | Path | Contents |
 |---|---|
-| `cmd/server` | The server binary: signals and configuration, then `app.New` and `Run` with the HTTP server component. It holds the general OpenAPI annotations. |
+| `cmd/server` | The server binary: signals and configuration, then `app.New` and `Run` with its components: the HTTP server, the mail queue, the outbox relays, the stream consumers and the cron runner. It holds the general OpenAPI annotations. |
 | `cmd/migrate` | The migration binary: `up`, `down`, `status`, `create <name>`. |
-| `internal/app` | The composition root, the only package that knows every concrete type: `app.go` (the process lifecycle: `New`, `HTTPServer`, `Run`), `config.go` (the settings of the platform and of every module), `handler.go` (router and middleware), `modules.go` (every module and what it is built from) and `routes.go` (the route map). |
+| `cmd/seed` | Development seed data: a member of staff and a customer, created through the account module's `Provision`, and a small store, created through the application's handler in process. It skips what exists and refuses `APP_ENV=production`. |
+| `cmd/fakepay` | The fake payment provider, for development only: it runs `internal/fakepay`. |
+| `cmd/streams` | The operator's tool for the event streams: `replay-dead` moves an entry from a dead letter stream back to its stream. |
+| `internal/app` | The composition root, the only package that knows every concrete type: `app.go` (the process lifecycle: `New`, the components, `Run`), `service.go` (the application over its shared resources: the handler, and `Relays`, `Consumers` and `Cron`, which do the modules' work beside it), `config.go` (the settings of the platform and of every module), `handler.go` (router and middleware), `modules.go` (every module and what it is built from) and `routes.go` (the route map). |
 | `internal/modules/<name>` | One feature module each, with its own layers. See [internal/modules/README.md](internal/modules/README.md). |
 | `internal/platform/*` | Technical plumbing shared by every module, with no business knowledge. See [internal/platform/README.md](internal/platform/README.md). |
+| `internal/fakepay` | The fake payment provider: intents, refunds and signed webhooks. Only `cmd/fakepay` and tests may import it; the payment module knows it by its HTTP API. |
 | `internal/archtest` | The import rules below, as a test. |
-| `internal/testenv` | The integration-test harness: one Postgres container per test binary, a database per test. |
+| `internal/testenv` | The integration-test harness: one Postgres and one Redis container per test binary, a database of each per test. |
 | `migrations/` | The SQL migrations of every module, embedded into the `migrate` binary. See [migrations/README.md](migrations/README.md). |
 | `api/openapi` | The generated OpenAPI document. Never edit it by hand. |
 | `docs/` | `extending.md`: where each common capability plugs in, such as jobs, events, caching or tracing. |
-| `deployment/` | `Dockerfile` (distroless, nonroot), `compose.yml` (Postgres, the migrations once, the API; a `telemetry` profile with an OpenTelemetry Collector and Jaeger) and `otel-collector.yaml`. |
-| `.github/` | `workflows/ci.yml` (the checks below), `workflows/release.yml` and `scripts/release.sh` (the tag and the GitHub Release of a merged release), `workflows/security.yml` (a weekly vulnerability scan), `workflows/examples.yml` and `scripts/examples.sh` (a weekly check that every example line still merges `master`), and the issue forms and pull request template. |
-| `CHANGELOG.md`, `RELEASING.md` | Every release, newest first; how a change reaches `master` through a release branch and a pull request. |
+| `deployment/` | `Dockerfile` (distroless, nonroot; its default target is the production image, and its targets `fakepay` and `seed` build those two commands), `compose.yml` (Postgres, Redis, Mailpit, fakepay, the migrations once, the API; a `seed` profile that runs the seed data; a `telemetry` profile with an OpenTelemetry Collector and Jaeger) and `otel-collector.yaml`. |
+| `.github/` | `workflows/ci.yml` (the checks below, and on this line a `smoke` job that starts the compose stack, seeds it, buys a product with a voucher and finds the order's confirmation email in Mailpit), `workflows/release.yml` and `scripts/release.sh` (the tag and the GitHub Release of a merged release), `workflows/security.yml` (a weekly vulnerability scan), `workflows/examples.yml` and `scripts/examples.sh` (a weekly check that every example line still merges `master`), and the issue forms and pull request template. |
+| `CHANGELOG.md`, `CHANGELOG.advanced-ecommerce.md`, `RELEASING.md` | Every release of `master` and every release of this line, newest first; how a change reaches `master` through a release branch and a pull request. |
 | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | How to propose a change, how to report a vulnerability privately, and the conduct expected of everyone taking part. |
 
 The reference module is `article`; its card is [internal/modules/article/README.md](internal/modules/article/README.md).
 A capability the core lacks, such as background jobs, an outbox or caching, goes where
-[docs/extending.md](docs/extending.md) places it.
+[docs/extending.md](docs/extending.md) places it. This line has those its store needs in `internal/platform/`:
+`redis`, `outbox`, `inbox`, `stream`, `lease`, `cron`, `ratelimit`, `idempotency`, `cache` and `httpclient`;
+their package comments hold their contracts.
 
 ## Architecture rules
 
@@ -58,8 +64,9 @@ maps them, with the places where this layout departs from the textbook on purpos
 | Command | What it does |
 |---|---|
 | `make run` | Runs the API; it reads `./.env` when present. |
+| `make run-fakepay` | Runs the fake payment provider on `:8090`; it reads `./.env` when present. |
 | `make test` | Runs the unit and architecture tests. |
-| `make test-integration` | Runs every test, including those against Postgres in Docker, one package at a time. |
+| `make test-integration` | Runs every test, including those against Postgres and Redis in Docker, one package at a time. |
 | `make lint` | Runs golangci-lint. |
 | `make generate` | Regenerates the gomock mocks from the `//go:generate` lines. |
 | `make generate-check` | Fails when the committed mocks differ from freshly generated ones. |
@@ -67,7 +74,9 @@ maps them, with the places where this layout departs from the textbook on purpos
 | `make openapi-check` | Fails when the committed OpenAPI files differ from freshly generated ones. |
 | `make migrate-up`, `migrate-down`, `migrate-status` | Applies, rolls back or lists migrations (needs `DATABASE_URL`). |
 | `make migrate-create name=<module>_<action>` | Creates an empty migration in `migrations/`. |
-| `make docker-up`, `make docker-down` | Starts or stops the compose stack (`down` deletes its volume). |
+| `make seed` | Creates the development accounts and the sample store in the database `DATABASE_URL` names; safe to run twice, refuses `APP_ENV=production`. |
+| `make replay-dead stream=<stream> id=<id>` | Moves an entry of a dead letter stream back to its stream, once the cause of its failure is fixed. |
+| `make docker-up`, `make docker-down` | Starts or stops the compose stack (`down` deletes its volumes). |
 | `make tidy` | Tidies `go.mod` and `go.sum`. |
 
 Tools: Go 1.26 or newer, Docker, and golangci-lint v2.15.0
@@ -238,7 +247,8 @@ The steps in detail are in [internal/modules/README.md](internal/modules/README.
   (`f.expectFound(article)`). Value fixtures are functions (`articleFixture()`, `articleWith(change)`). Test
   errors are named variables (`errStoreDown`). There is no mutable state at package level.
 - **Integration tests** carry the build tag `integration`. `testenv.Postgres(t, files)` gives a test its own
-  database, migrated with `files`, inside one container shared by the test binary. Every package with
+  database, migrated with `files`, inside one container shared by the test binary; `testenv.Redis(t)` gives it a
+  Redis database the same way. Every package with
   integration tests has `func TestMain(m *testing.M) { testenv.Main(m) }` in a file with the same tag.
 - **Race detector:** CI runs `-race`; local runs on Windows skip it because it needs cgo.
 
@@ -266,8 +276,8 @@ The steps in detail are in [internal/modules/README.md](internal/modules/README.
   the commit adds and why, wrapped at 72 columns. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`,
   `ci`. No AI or co-author attribution lines.
 - Work happens on a topic branch named `<type>/<what it does>`, which records what it changes under
-  `## Unreleased` in CHANGELOG.md, and reaches `master` through a release branch and a pull request, as
-  [RELEASING.md](RELEASING.md) describes.
+  `## Unreleased` in CHANGELOG.md, or in CHANGELOG.advanced-ecommerce.md for this line, and reaches `master`
+  through a release branch and a pull request, as [RELEASING.md](RELEASING.md) describes.
 - While a branch is unpushed, a fix to one of its commits is folded into that commit
   (`git commit --fixup=<sha>`, then `git rebase --autosquash <base>`) instead of being added as a new commit.
 
