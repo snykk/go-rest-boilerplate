@@ -51,5 +51,5 @@ func run() error {
 		return err
 	}
 	return application.Run(ctx, application.HTTPServer(), application.MailQueue(), application.Relays(),
-		application.Cron())
+		application.Consumers(), application.Cron())
 }

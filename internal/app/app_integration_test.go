@@ -72,14 +72,16 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	pool := testenv.Postgres(t, migrations.FS)
 	config, err := app.LoadConfig(env(map[string]string{
-		"DATABASE_URL":        "postgres://unused", // the pool comes from testenv
-		"REDIS_URL":           "redis://unused",    // the client comes from testenv
-		"ADMIN_TOKEN":         adminToken,
-		"RATE_LIMIT_PUBLIC":   "1000/s",
-		"RATE_LIMIT_LOGIN":    "1000/s",
-		"RATE_LIMIT_CHECKOUT": "1000/s",
-		"ACCOUNT_JWT_SECRET":  jwtSecret,
-		"ACCOUNT_BCRYPT_COST": "10",
+		"DATABASE_URL":           "postgres://unused", // the pool comes from testenv
+		"REDIS_URL":              "redis://unused",    // the client comes from testenv
+		"ADMIN_TOKEN":            adminToken,
+		"RATE_LIMIT_PUBLIC":      "1000/s",
+		"RATE_LIMIT_LOGIN":       "1000/s",
+		"RATE_LIMIT_CHECKOUT":    "1000/s",
+		"STREAM_CLAIM_IDLE":      "1s", // also how long a consumer takes to stop
+		"STREAM_HANDLER_TIMEOUT": "900ms",
+		"ACCOUNT_JWT_SECRET":     jwtSecret,
+		"ACCOUNT_BCRYPT_COST":    "10",
 	}))
 	if err != nil {
 		t.Fatalf("LoadConfig = %v", err)

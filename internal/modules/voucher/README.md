@@ -55,6 +55,17 @@ Read by `config.go`; the application reports an invalid value at start-up.
 - An event about an order is applied once, however often it is delivered, and one about an order with no
   voucher changes nothing.
 
+## Events
+
+Read from the order module's stream `events.order` in the consumer group `voucher` (`Consumer()`, which
+`internal/app` runs). An event of another type is passed over; one that fails is tried again, and after
+`STREAM_MAX_DELIVERIES` times moved to the dead letter stream `events.order.dead`.
+
+| Type | Effect |
+|---|---|
+| `order.placed` | The use is `ordered`: kept while the order can be paid |
+| `order.cancelled` | The use is `released` |
+
 ## Schema
 
 `vouchers`: `id` (UUIDv7), the terms (`code`, `kind`, `value`, `min_subtotal`, `max_discount`, `valid_from`,
@@ -95,6 +106,6 @@ names.
 1. `domain/`: `voucher.go`, `hold.go`, then `errors.go`.
 2. `usecase/ports.go`, `hold.go`, then `hold_voucher.go` and `redeem.go`.
 3. `gateway/postgres/`: `hold_repo.go`, `hold_create.go`, then `hold_update.go`.
-4. `transport/rest/` and `transport/cron/`.
+4. `transport/rest/`, `transport/cron/` and `transport/event/`.
 5. `contract/contract.go` and `api.go`: what other modules see.
 6. `metered.go`, then `module.go`.

@@ -146,6 +146,11 @@ func (a *App) Relays() lifecycle.ComponentFunc {
 	return a.service.Relays()
 }
 
+// Consumers returns the component that applies the events of the streams, as Service.Consumers describes it.
+func (a *App) Consumers() lifecycle.ComponentFunc {
+	return a.service.Consumers()
+}
+
 // Cron returns the component that runs the modules' scheduled jobs, as Service.Cron describes it. Run closes the
 // database only after the components have stopped or run out of time, so it can release its leases.
 func (a *App) Cron() lifecycle.ComponentFunc {

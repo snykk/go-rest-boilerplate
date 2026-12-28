@@ -24,9 +24,9 @@ type modules struct {
 }
 
 // newModules builds every module on the shared resources, one event bus, one stream publisher and its own settings. A
-// module that needs another one receives that module's API here, and a module that reacts to another's events
-// subscribes here, so the dependencies between modules are all visible in one place. It returns an error when a module
-// cannot be built.
+// module that needs another one receives that module's API here, and a module that reacts to another's events on the
+// bus subscribes here, so the dependencies between modules are all visible in one place. The reactions to events on a
+// stream are the modules' consumers, which Service.Consumers lists. It returns an error when a module cannot be built.
 func newModules(config Config, deps Deps) (modules, error) {
 	bus := events.NewBus(deps.Log, deps.Telemetry.TracerProvider)
 	accounts, err := NewAccount(config, deps)
@@ -47,20 +47,30 @@ func newModules(config Config, deps Deps) (modules, error) {
 	})
 	stock := inventory.New(inventory.Deps{
 		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
 		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
 		Meters:  deps.Telemetry.MeterProvider,
 		Catalog: products.API(),
 	})
 	carts := cart.New(cart.Deps{
 		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
 		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
+		Meters:  deps.Telemetry.MeterProvider,
 		Catalog: products.API(),
 	})
 	vouchers := voucher.New(voucher.Deps{
-		Pool:   deps.Pool,
-		Log:    deps.Log,
-		Meters: deps.Telemetry.MeterProvider,
-		Config: config.Voucher,
+		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
+		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
+		Meters:  deps.Telemetry.MeterProvider,
+		Config:  config.Voucher,
 	})
 	orders := order.New(order.Deps{
 		Pool:      deps.Pool,
