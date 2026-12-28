@@ -34,3 +34,9 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   failures a caller falls through; and an outgoing HTTP client with a timeout and a client span per
   attempt, retries with backoff for idempotent calls, and one log record per call without its query,
   headers or bodies.
+- **Accounts**: the standard example's `identity` module, copied as `account`, with registration, email
+  verification, sign-in, rotating refresh tokens, and password resets and changes. Its roles are `customer`,
+  which every registration gets, and `staff`, which only an operator grants. A customer keeps up to 10
+  shipping addresses under `/v1/account/addresses`. Requests are limited per client address on every `/v1`
+  route, and more tightly on the public account routes. The core's articles are the store's news pages, which
+  only staff write.
