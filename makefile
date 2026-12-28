@@ -5,7 +5,7 @@
 COMPOSE := docker compose -f deployment/compose.yml
 
 .PHONY: help run test test-integration lint generate generate-check openapi openapi-check \
-	migrate-up migrate-down migrate-status migrate-create docker-up docker-down tidy
+	migrate-up migrate-down migrate-status migrate-create replay-dead docker-up docker-down tidy
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-18s %s\n", $$1, $$2}'
@@ -46,6 +46,10 @@ migrate-status: ## List the migrations and whether each is applied
 migrate-create: ## Create a migration: make migrate-create name=<module>_<action>
 	@test -n "$(name)" || { echo "usage: make migrate-create name=<module>_<action>"; exit 1; }
 	go run ./cmd/migrate create $(name)
+
+replay-dead: ## Move a dead stream entry back to its stream: make replay-dead stream=<stream> id=<id>
+	@test -n "$(stream)" && test -n "$(id)" || { echo "usage: make replay-dead stream=<stream> id=<id>"; exit 1; }
+	go run ./cmd/streams replay-dead -stream "$(stream)" -id "$(id)"
 
 docker-up: ## Build and start Postgres, the migrations and the API
 	$(COMPOSE) up --build -d

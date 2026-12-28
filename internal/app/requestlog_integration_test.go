@@ -31,6 +31,7 @@ func TestNewHandlerRequestLog(t *testing.T) {
 	pool := testenv.Postgres(t, migrations.FS)
 	config, err := app.LoadConfig(env(map[string]string{
 		"DATABASE_URL":    "postgres://unused", // the pool comes from testenv
+		"REDIS_URL":       "redis://unused",    // the client comes from testenv
 		"LOG_REDACT_KEYS": "title",
 	}))
 	if err != nil {
@@ -57,6 +58,7 @@ func TestNewHandlerRequestLog(t *testing.T) {
 		Log:       log,
 		Level:     level,
 		Pool:      pool,
+		Redis:     testenv.Redis(t),
 		Telemetry: providers,
 	})
 
