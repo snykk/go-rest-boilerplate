@@ -9,6 +9,7 @@ const Stream = "events.order"
 // JSON.
 const (
 	TypeOrderPlaced    = "order.placed"
+	TypeOrderPaid      = "order.paid"
 	TypeOrderCancelled = "order.cancelled"
 )
 
@@ -42,6 +43,20 @@ type Line struct {
 	ProductID string `json:"product_id"`
 	Quantity  int    `json:"quantity"`
 	UnitPrice int64  `json:"unit_price"`
+}
+
+// OrderPaid announces that an order was paid. Amounts are in the minor unit of Currency.
+type OrderPaid struct {
+	EventID   string    `json:"event_id"`
+	OrderID   string    `json:"order_id"`
+	AccountID string    `json:"account_id"`
+	At        time.Time `json:"at"`
+	PaymentID string    `json:"payment_id"`
+	Lines     []Line    `json:"lines"`
+	Subtotal  int64     `json:"subtotal"`
+	Discount  int64     `json:"discount"`
+	Total     int64     `json:"total"`
+	Currency  string    `json:"currency"`
 }
 
 // OrderCancelled announces an order that was cancelled before it was paid.

@@ -23,6 +23,8 @@ const group = "voucher"
 type UseCases interface {
 	// MarkOrdered keeps the voucher of a placed order until the order is paid or cancelled.
 	MarkOrdered(ctx context.Context, event usecase.OrderEvent) error
+	// Redeem counts the voucher of a paid order as used, and reports whether it had been released before.
+	Redeem(ctx context.Context, event usecase.OrderEvent) (overused bool, err error)
 	// Cancel gives back the voucher of a cancelled order.
 	Cancel(ctx context.Context, event usecase.OrderEvent) error
 }
@@ -46,13 +48,15 @@ func NewConsumer(
 		tracerProvider, meterProvider)
 }
 
-// Handle keeps the voucher of a placed order and gives back that of a cancelled one. It returns nil for an event of any
-// other type, which does not concern the module, and an error for a payload that is not its type's and for a use case
-// that fails, so the event is delivered again.
+// Handle keeps the voucher of a placed order, uses up that of a paid one and gives back that of a cancelled one. It
+// returns nil for an event of any other type, which does not concern the module, and an error for a payload that is not
+// its type's and for a use case that fails, so the event is delivered again.
 func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
 	switch record.Event.Type {
 	case contract.TypeOrderPlaced:
 		return h.orderPlaced(ctx, record.Event)
+	case contract.TypeOrderPaid:
+		return h.orderPaid(ctx, record.Event)
 	case contract.TypeOrderCancelled:
 		return h.orderCancelled(ctx, record.Event)
 	default:

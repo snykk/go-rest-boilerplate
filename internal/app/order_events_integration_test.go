@@ -3,11 +3,13 @@
 package app_test
 
 import (
+	"slices"
 	"testing"
 
 	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/contract"
+	paymentcontract "github.com/snykk/go-rest-boilerplate/internal/modules/payment/contract"
 )
 
 // startWorkers runs the relays and the consumers beside the test.
@@ -17,30 +19,37 @@ func (s *shop) startWorkers(t *testing.T) {
 	run(t, s.service.Relays())
 }
 
-// settle waits until every event stored so far is published and handled by the groups that read the orders' stream.
+// settle waits until every event stored so far, and those that come of them, are published and handled by the groups
+// that read them.
 func (s *shop) settle(t *testing.T) {
 	t.Helper()
 	eventually(t, "no event waiting and no group behind", func() bool {
-		var waiting int
-		err := s.deps.Pool.QueryRow(t.Context(), `SELECT count(*) FROM order_outbox WHERE sent_at IS NULL`).Scan(&waiting)
-		if err != nil {
-			t.Fatalf("count waiting events = %v, want nil", err)
-		}
-		groups, err := s.deps.Redis.XInfoGroups(t.Context(), contract.Stream).Result()
-		if err != nil || waiting > 0 || len(groups) != 3 {
-			return false
-		}
-		for _, group := range groups {
-			if group.Lag != 0 || group.Pending != 0 {
-				return false
-			}
-		}
-		return true
+		return s.sent(t, "payment_outbox") && s.caughtUp(t, paymentcontract.Stream, 1) &&
+			s.sent(t, "order_outbox") && s.caughtUp(t, contract.Stream, 3)
 	})
 }
 
-// wantHeld fails the test unless the order's stock and its voucher are in state.
-func (s *shop) wantHeld(t *testing.T, orderID, step, state string) {
+// sent reports whether the outbox table holds no event that is not published yet.
+func (s *shop) sent(t *testing.T, table string) bool {
+	t.Helper()
+	var waiting int
+	err := s.deps.Pool.QueryRow(t.Context(), `SELECT count(*) FROM `+table+` WHERE sent_at IS NULL`).Scan(&waiting)
+	if err != nil {
+		t.Fatalf("count waiting events = %v, want nil", err)
+	}
+	return waiting == 0
+}
+
+// caughtUp reports whether the stream has count groups and each has handled all of it.
+func (s *shop) caughtUp(t *testing.T, stream string, count int) bool {
+	t.Helper()
+	groups, err := s.deps.Redis.XInfoGroups(t.Context(), stream).Result()
+	behind := func(group goredis.XInfoGroup) bool { return group.Lag != 0 || group.Pending != 0 }
+	return err == nil && len(groups) == count && !slices.ContainsFunc(groups, behind)
+}
+
+// wantHeld fails the test unless the order's stock and its voucher are in these states.
+func (s *shop) wantHeld(t *testing.T, orderID, step, stock, voucher string) {
 	t.Helper()
 	var reservation, hold string
 	err := s.deps.Pool.QueryRow(t.Context(),
@@ -49,8 +58,8 @@ func (s *shop) wantHeld(t *testing.T, orderID, step, state string) {
 	if err != nil {
 		t.Fatalf("%s: select states = %v, want nil", step, err)
 	}
-	if reservation != state || hold != state {
-		t.Errorf("%s: reservation %s, voucher %s, want both %s", step, reservation, hold, state)
+	if reservation != stock || hold != voucher {
+		t.Errorf("%s: reservation %s, voucher %s, want %s and %s", step, reservation, hold, stock, voucher)
 	}
 }
 
@@ -83,11 +92,11 @@ func TestServiceConsumers(t *testing.T) {
 	s := newShop(t)
 	mug, orderID := s.orderMugs(t)
 	s.setItem(t, mug, 5, s.ada.token)
-	s.wantHeld(t, orderID, "before the event", "held")
+	s.wantHeld(t, orderID, "before the event", "held", "held")
 
 	s.startWorkers(t)
 	s.settle(t)
-	s.wantHeld(t, orderID, "after the event", "ordered")
+	s.wantHeld(t, orderID, "after the event", "ordered", "ordered")
 	s.wantCart(t, s.ada.token, "after the event", 1, 3750)
 
 	entries, err := s.deps.Redis.XRange(t.Context(), contract.Stream, "-", "+").Result()
@@ -104,12 +113,12 @@ func TestServiceConsumers(t *testing.T) {
 	s.letExpire(t, "reservations", "voucher_holds")
 	s.runJob(t, "inventory.release-expired")
 	s.runJob(t, "voucher.release-expired")
-	s.wantHeld(t, orderID, "after the jobs", "ordered")
+	s.wantHeld(t, orderID, "after the jobs", "ordered", "ordered")
 	s.wantAvailable(t, mug, "after the jobs", 5)
 
 	wantStatus(t, s.do("POST", "/v1/orders/"+orderID+"/cancel", "", s.ada.token), 200, "cancel")
 	s.settle(t)
-	s.wantHeld(t, orderID, "after the cancel", "released")
+	s.wantHeld(t, orderID, "after the cancel", "released", "released")
 	s.wantAvailable(t, mug, "after the cancel", 7)
 	s.wantVoucherUse(t, "after the cancel", 0)
 }
@@ -128,7 +137,7 @@ func TestServiceExpiresOrders(t *testing.T) {
 	if state := field(t, s.do("GET", "/v1/orders/"+orderID, "", s.ada.token), "state"); state != "cancelled" {
 		t.Errorf("order = %v, want cancelled", state)
 	}
-	s.wantHeld(t, orderID, "after the expiry", "released")
+	s.wantHeld(t, orderID, "after the expiry", "released", "released")
 	s.wantAvailable(t, mug, "after the expiry", 7)
 	s.wantVoucherUse(t, "after the expiry", 0)
 }
@@ -149,11 +158,11 @@ func TestServiceReleasesDeadCheckouts(t *testing.T) {
 	}
 
 	sweep()
-	s.wantHeld(t, orderID, "in its time", "held")
+	s.wantHeld(t, orderID, "in its time", "held", "held")
 
 	s.letExpire(t, "reservations", "voucher_holds")
 	sweep()
-	s.wantHeld(t, orderID, "after its time", "released")
+	s.wantHeld(t, orderID, "after its time", "released", "released")
 	s.wantAvailable(t, mug, "after its time", 7)
 	s.wantVoucherUse(t, "after its time", 0)
 }

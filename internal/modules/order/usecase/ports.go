@@ -32,8 +32,16 @@ type OrderRepository interface {
 type Events interface {
 	// Placed announces a new order.
 	Placed(ctx context.Context, event contract.OrderPlaced) error
+	// Paid announces an order that was paid.
+	Paid(ctx context.Context, event contract.OrderPaid) error
 	// Cancelled announces a cancelled order.
 	Cancelled(ctx context.Context, event contract.OrderCancelled) error
+}
+
+// Inbox remembers the events the module has handled.
+type Inbox interface {
+	// Seen records the event with the given ID and reports whether it was recorded before.
+	Seen(ctx context.Context, eventID string) (bool, error)
 }
 
 // UnitOfWork runs writes that succeed or fail together.
@@ -47,6 +55,7 @@ type UnitOfWork interface {
 type Repositories struct {
 	Orders OrderRepository
 	Events Events
+	Inbox  Inbox
 }
 
 // Item is a product of a cart and how many units of it the customer wants.

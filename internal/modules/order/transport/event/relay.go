@@ -1,4 +1,4 @@
-// Package event carries the order module's events between its database and the other modules.
+// Package event publishes the order module's events, and applies what became of payments to their orders.
 package event
 
 import (

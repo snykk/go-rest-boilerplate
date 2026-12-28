@@ -2,6 +2,7 @@ package order
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -36,10 +37,14 @@ func (s *store) Expired(context.Context, time.Time, int) ([]string, error) {
 
 // Do runs work on the store itself.
 func (s *store) Do(_ context.Context, work func(usecase.Repositories) error) error {
-	return work(usecase.Repositories{Orders: s, Events: s})
+	return work(usecase.Repositories{Orders: s, Events: s, Inbox: s})
 }
 
 func (s *store) Placed(context.Context, contract.OrderPlaced) error { return nil }
+
+func (s *store) Paid(context.Context, contract.OrderPaid) error { return nil }
+
+func (s *store) Seen(context.Context, string) (bool, error) { return false, nil }
 
 func (s *store) Cancelled(context.Context, contract.OrderCancelled) error { return nil }
 
@@ -68,7 +73,8 @@ func (now) Now() time.Time { return time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC
 
 func (now) NewID() string { return "order-1" }
 
-// Each order placed is counted, and each one cancelled with its reason. A cancel that is refused is not.
+// Each order placed is counted, each one paid with what it cost, and each one cancelled with its reason. A cancel that
+// is refused is not, nor is a second payment.
 func TestMetered(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
 	shop := &store{}
@@ -82,6 +88,7 @@ func TestMetered(t *testing.T) {
 		Stock:     stock{},
 		Clock:     now{},
 		IDs:       now{},
+		Log:       slog.New(slog.DiscardHandler),
 	}), sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader)))
 	customer, staff := usecase.Caller{AccountID: "account-1"}, usecase.Caller{AccountID: "staff-1", Staff: true}
 	checkout := func() {
@@ -104,10 +111,18 @@ func TestMetered(t *testing.T) {
 	if expired, err := orders.ExpireOrders(t.Context()); expired != 1 || err != nil {
 		t.Fatalf("ExpireOrders = %d, %v, want 1, nil", expired, err)
 	}
+	checkout()
+	for range 2 {
+		if _, _, err := orders.MarkPaid(t.Context(), usecase.PaymentEvent{OrderID: "order-1"}); err != nil {
+			t.Fatalf("MarkPaid = %v, want nil", err)
+		}
+	}
 
 	got := collect(t, reader)
 	want := map[string]int64{
-		"orders_placed_total ":            3,
+		"orders_placed_total ":            4,
+		"orders_paid_total ":              1,
+		"revenue_minor_units_total USD":   1250,
 		"orders_cancelled_total customer": 1,
 		"orders_cancelled_total staff":    1,
 		"orders_cancelled_total expired":  1,
@@ -122,7 +137,7 @@ func TestMetered(t *testing.T) {
 	}
 }
 
-// collect returns the value of each counter series reader has, by the counter's name and its reason.
+// collect returns the value of each counter series reader has, by the counter's name and its reason or currency.
 func collect(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64 {
 	t.Helper()
 	var metrics metricdata.ResourceMetrics
@@ -138,7 +153,8 @@ func collect(t *testing.T, reader *sdkmetric.ManualReader) map[string]int64 {
 			}
 			for _, point := range sum.DataPoints {
 				reason, _ := point.Attributes.Value(attribute.Key("reason"))
-				series[counter.Name+" "+reason.AsString()] = point.Value
+				currency, _ := point.Attributes.Value(attribute.Key("currency"))
+				series[counter.Name+" "+reason.AsString()+currency.AsString()] = point.Value
 			}
 		}
 	}

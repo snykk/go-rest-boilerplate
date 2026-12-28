@@ -54,6 +54,7 @@ Read from the order module's stream `events.order` in the consumer group `invent
 | Type | Effect |
 |---|---|
 | `order.placed` | The reservation is `ordered`: kept while the order can be paid |
+| `order.paid` | The reservation is `committed`: its units have left the store |
 | `order.cancelled` | The reservation is `released` |
 
 ## Tables

@@ -420,11 +420,16 @@ definitions:
         items:
           $ref: '#/definitions/OrderLine'
         type: array
+      payment_id:
+        description: PaymentID is the payment that paid the order; absent until then.
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60
+        type: string
       placed_at:
         type: string
       state:
         enum:
         - pending
+        - paid
         - cancelled
         example: pending
         type: string
@@ -465,13 +470,14 @@ definitions:
         type: string
       note:
         description: Note says why, such as expired, customer or staff for a cancelled
-          order; it may be empty.
+          order, or why a payment failed; it may be empty.
         example: expired
         type: string
       state:
         description: State is the one it left the order in.
         enum:
         - pending
+        - paid
         - cancelled
         example: cancelled
         type: string

@@ -71,15 +71,43 @@ func TestUnitOfWork(t *testing.T) {
 	}
 }
 
+// The inbox of a unit of work remembers an event only when the unit commits.
+func TestUnitOfWorkInbox(t *testing.T) {
+	unit, eventID, errLate := postgres.NewUnitOfWork(newPool(t)), id.New(), errors.New("late failure")
+
+	for _, step := range []struct {
+		name string
+		fail error
+		want bool
+	}{
+		{name: "a failed unit", fail: errLate},
+		{name: "a unit that commits"},
+		{name: "the event again", want: true},
+	} {
+		err := unit.Do(t.Context(), func(repositories usecase.Repositories) error {
+			seen, err := repositories.Inbox.Seen(t.Context(), eventID)
+			if err != nil || seen != step.want {
+				t.Errorf("%s: Seen = %t, %v, want %t", step.name, seen, err, step.want)
+			}
+			return step.fail
+		})
+		if !errors.Is(err, step.fail) {
+			t.Errorf("%s: Do = %v, want %v", step.name, err, step.fail)
+		}
+	}
+}
+
 // Each event waits in the outbox under its own ID and type, with its struct as the payload.
 func TestEvents(t *testing.T) {
 	pool := newPool(t)
 	orderID := id.New()
 	placed := contract.OrderPlaced{EventID: id.New(), OrderID: orderID, At: baseTime, Lines: []contract.Line{}}
+	paid := contract.OrderPaid{EventID: id.New(), OrderID: orderID, At: baseTime, Lines: []contract.Line{}, Total: 2500}
 	cancelled := contract.OrderCancelled{EventID: id.New(), OrderID: orderID, At: baseTime, Reason: "expired"}
 	err := pgx.BeginFunc(t.Context(), pool, func(transaction pgx.Tx) error {
 		events := postgres.NewEvents(transaction)
-		return errors.Join(events.Placed(t.Context(), placed), events.Cancelled(t.Context(), cancelled))
+		return errors.Join(events.Placed(t.Context(), placed), events.Paid(t.Context(), paid),
+			events.Cancelled(t.Context(), cancelled))
 	})
 	if err != nil {
 		t.Fatalf("append = %v, want nil", err)
@@ -92,6 +120,7 @@ func TestEvents(t *testing.T) {
 		stored    any
 	}{
 		{id: placed.EventID, eventType: "order.placed", event: &placed, stored: &contract.OrderPlaced{}},
+		{id: paid.EventID, eventType: "order.paid", event: &paid, stored: &contract.OrderPaid{}},
 		{id: cancelled.EventID, eventType: "order.cancelled", event: &cancelled, stored: &contract.OrderCancelled{}},
 	} {
 		var eventType string

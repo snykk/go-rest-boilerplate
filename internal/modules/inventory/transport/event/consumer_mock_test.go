@@ -55,6 +55,21 @@ func (mr *MockUseCasesMockRecorder) Cancel(ctx, event any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Cancel", reflect.TypeOf((*MockUseCases)(nil).Cancel), ctx, event)
 }
 
+// Commit mocks base method.
+func (m *MockUseCases) Commit(ctx context.Context, event usecase.OrderEvent) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Commit", ctx, event)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Commit indicates an expected call of Commit.
+func (mr *MockUseCasesMockRecorder) Commit(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Commit", reflect.TypeOf((*MockUseCases)(nil).Commit), ctx, event)
+}
+
 // MarkOrdered mocks base method.
 func (m *MockUseCases) MarkOrdered(ctx context.Context, event usecase.OrderEvent) error {
 	m.ctrl.T.Helper()

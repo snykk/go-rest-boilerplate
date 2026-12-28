@@ -13,8 +13,9 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
 )
 
-// Handle keeps the voucher of a placed order and gives back that of a cancelled one. An event of another type is done
-// with, and a payload that is not JSON of the event's type is an error, as is a use case that fails.
+// Handle keeps the voucher of a placed order, uses up that of a paid one and gives back that of a cancelled one. An
+// event of another type is done with, and a payload that is not JSON of the event's type is an error, as is a use case
+// that fails.
 func TestHandlerHandle(t *testing.T) {
 	errStoreDown := errors.New("dial tcp: connection refused")
 	const payload = `{"event_id":"event-1","order_id":"order-1","account_id":"account-1"}`
@@ -33,6 +34,12 @@ func TestHandlerHandle(t *testing.T) {
 			mock:      func(useCases *MockUseCases) { useCases.EXPECT().MarkOrdered(gomock.Any(), want).Return(nil) },
 		},
 		{
+			name:      "a paid order",
+			eventType: "order.paid",
+			payload:   payload,
+			mock:      func(useCases *MockUseCases) { useCases.EXPECT().Redeem(gomock.Any(), want).Return(true, nil) },
+		},
+		{
 			name:      "a cancelled order",
 			eventType: "order.cancelled",
 			payload:   payload,
@@ -47,6 +54,7 @@ func TestHandlerHandle(t *testing.T) {
 		},
 		{name: "an event of another type", eventType: "order.shipped", payload: payload},
 		{name: "a placed order that is none", eventType: "order.placed", payload: `[]`, wantErr: true},
+		{name: "a paid order that is none", eventType: "order.paid", payload: `1`, wantErr: true},
 		{name: "a cancelled order that is none", eventType: "order.cancelled", payload: `"order-1"`, wantErr: true},
 	}
 

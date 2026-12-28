@@ -3235,6 +3235,11 @@ const docTemplate = `{
                         "$ref": "#/definitions/OrderLine"
                     }
                 },
+                "payment_id": {
+                    "description": "PaymentID is the payment that paid the order; absent until then.",
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60"
+                },
                 "placed_at": {
                     "type": "string"
                 },
@@ -3242,6 +3247,7 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "pending",
+                        "paid",
                         "cancelled"
                     ],
                     "example": "pending"
@@ -3296,7 +3302,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "note": {
-                    "description": "Note says why, such as expired, customer or staff for a cancelled order; it may be empty.",
+                    "description": "Note says why, such as expired, customer or staff for a cancelled order, or why a payment failed; it may be empty.",
                     "type": "string",
                     "example": "expired"
                 },
@@ -3305,6 +3311,7 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "pending",
+                        "paid",
                         "cancelled"
                     ],
                     "example": "cancelled"

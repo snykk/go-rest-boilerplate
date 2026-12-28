@@ -77,7 +77,10 @@ func newModules(config Config, deps Deps) (modules, error) {
 	})
 	orders := order.New(order.Deps{
 		Pool:      deps.Pool,
+		Redis:     deps.Redis,
+		Streams:   config.Stream,
 		Log:       deps.Log,
+		Tracers:   deps.Telemetry.TracerProvider,
 		Meters:    deps.Telemetry.MeterProvider,
 		Publisher: publisher,
 		Outbox:    config.Outbox,
