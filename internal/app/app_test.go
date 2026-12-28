@@ -21,8 +21,9 @@ func TestNew(t *testing.T) {
 	for _, tc := range tCases {
 		t.Run(tc.name, func(t *testing.T) {
 			config, err := app.LoadConfig(env(map[string]string{
-				"DATABASE_URL": unreachable,
-				"REDIS_URL":    "redis://127.0.0.1:1/0",
+				"DATABASE_URL":       unreachable,
+				"REDIS_URL":          "redis://127.0.0.1:1/0",
+				"ACCOUNT_JWT_SECRET": jwtSecret,
 			}))
 			if err != nil {
 				t.Fatalf("LoadConfig = %v", err)

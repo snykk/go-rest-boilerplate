@@ -1,14 +1,21 @@
 package app_test
 
 import (
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/snykk/go-rest-boilerplate/internal/app"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/ratelimit"
 )
 
-// LoadConfig reads the platform's settings and every module's from one source, and reports the problems of
-// all of them in one error.
+// jwtSecret is a JWT secret of the 32 bytes the account module requires at least.
+const jwtSecret = "0123456789abcdef0123456789abcdef"
+
+// LoadConfig reads the platform's settings, those of the platform packages that read their own and every
+// module's from one source, and reports the problems of all of them in one error, the development JWT secret in
+// production among them: the value .env.example publishes, whatever that file says.
 func TestLoadConfig(t *testing.T) {
 	tCases := []struct {
 		name         string
@@ -16,17 +23,52 @@ func TestLoadConfig(t *testing.T) {
 		wantProblems []string // the keys the error must name; none means no error
 	}{
 		{
-			name: "valid settings give the platform's and the modules' configuration",
+			name: "valid settings give the platform's, the packages' and the modules' configuration",
 			env: map[string]string{
 				"DATABASE_URL":          "postgres://x",
 				"REDIS_URL":             "redis://x",
+				"RATE_LIMIT_LOGIN":      "5/s",
+				"MAIL_SMTP_ADDR":        "mail:25",
 				"ARTICLE_MAX_PAGE_SIZE": "50",
+				"ACCOUNT_JWT_SECRET":    jwtSecret,
+				"ACCOUNT_ACCESS_TTL":    "5m",
 			},
 		},
 		{
-			name:         "problems of the platform and of a module are reported together",
-			env:          map[string]string{"ARTICLE_MAX_PAGE_SIZE": "0"},
-			wantProblems: []string{"DATABASE_URL", "REDIS_URL", "ARTICLE_MAX_PAGE_SIZE"},
+			name: "problems of the platform, the packages and the modules are reported together",
+			env: map[string]string{
+				"RATE_LIMIT_LOGIN":      "10/day",
+				"MAIL_FROM":             "nobody",
+				"ARTICLE_MAX_PAGE_SIZE": "0",
+			},
+			wantProblems: []string{
+				"DATABASE_URL",
+				"REDIS_URL",
+				"RATE_LIMIT_LOGIN",
+				"MAIL_FROM",
+				"ARTICLE_MAX_PAGE_SIZE",
+				"ACCOUNT_JWT_SECRET",
+			},
+		},
+		{
+			name: "the development secret is the one .env.example publishes",
+			env: map[string]string{
+				"APP_ENV":                   "production",
+				"DATABASE_URL":              "postgres://x",
+				"REDIS_URL":                 "redis://x",
+				"HTTP_CORS_ALLOWED_ORIGINS": "https://store.example.com",
+				"ACCOUNT_JWT_SECRET":        envExampleValue(t, "ACCOUNT_JWT_SECRET"),
+			},
+			wantProblems: []string{"ACCOUNT_JWT_SECRET: must not be the development value in production"},
+		},
+		{
+			name: "the development JWT secret in production is reported with the other problems",
+			env: map[string]string{
+				"APP_ENV":            "production",
+				"MAIL_FROM":          "nobody",
+				"ACCOUNT_JWT_SECRET": envExampleValue(t, "ACCOUNT_JWT_SECRET"),
+			},
+			wantProblems: []string{"DATABASE_URL", "REDIS_URL", "MAIL_FROM", "ACCOUNT_JWT_SECRET"},
 		},
 	}
 
@@ -46,11 +88,49 @@ func TestLoadConfig(t *testing.T) {
 				t.Fatalf("LoadConfig = %v, want no error", err)
 			}
 			if got.Platform.Database.URL.Reveal() != "postgres://x" || got.Redis.URL.Reveal() != "redis://x" ||
-				got.Article.MaxPageSize != 50 {
-				t.Errorf("LoadConfig = database URL %q, Redis URL %q, article max page size %d; want %q, %q, 50",
-					got.Platform.Database.URL.Reveal(), got.Redis.URL.Reveal(), got.Article.MaxPageSize,
-					"postgres://x", "redis://x")
+				got.Mail.Addr != "mail:25" || got.Article.MaxPageSize != 50 || got.Account.AccessTTL != 5*time.Minute {
+				t.Errorf("LoadConfig = database URL %q, Redis URL %q, mail %q, article max page size %d, access TTL %v; "+
+					"want %q, %q, %q, 50, 5m", got.Platform.Database.URL.Reveal(), got.Redis.URL.Reveal(), got.Mail.Addr,
+					got.Article.MaxPageSize, got.Account.AccessTTL, "postgres://x", "redis://x", "mail:25")
+			}
+			wantLimits := ratelimit.Config{
+				Public: ratelimit.Limit{
+					Rate:   120,
+					Period: time.Minute,
+				},
+				Login: ratelimit.Limit{
+					Rate:   5,
+					Period: time.Second,
+				},
+				Checkout: ratelimit.Limit{
+					Rate:   10,
+					Period: time.Minute,
+				},
+				Payment: ratelimit.Limit{
+					Rate:   10,
+					Period: time.Minute,
+				},
+			}
+			if got.RateLimit != wantLimits {
+				t.Errorf("LoadConfig = rate limits %+v, want %+v", got.RateLimit, wantLimits)
 			}
 		})
 	}
+}
+
+// envExampleValue returns the value .env.example, at the repository's root, sets for the variable key. It fails
+// t when the file cannot be read or sets no such variable.
+func envExampleValue(t *testing.T, key string) string {
+	t.Helper()
+	content, err := os.ReadFile("../../.env.example")
+	if err != nil {
+		t.Fatalf("ReadFile(.env.example) = %v, want nil", err)
+	}
+	for line := range strings.Lines(string(content)) {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), key+"="); ok {
+			return value
+		}
+	}
+	t.Fatalf(".env.example sets %s = none, want a value", key)
+	return ""
 }

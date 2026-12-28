@@ -22,6 +22,10 @@ core mounts both on `/v1`.
 
 An `{id}` that is not a UUID answers 404 without reaching the database.
 
+In this example the articles are the store's news pages: `internal/app/routes.go` puts the `write` group
+behind `auth.Authenticate` and the `staff` role, so its endpoints also answer 401 `unauthenticated` and 403
+`forbidden`.
+
 ## Settings
 
 Read by `config.go`; the application reports an invalid value at start-up.
