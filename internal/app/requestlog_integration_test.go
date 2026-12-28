@@ -77,8 +77,10 @@ func TestNewHandlerRequestLog(t *testing.T) {
 	}{
 		{
 			name: "an article the store cannot create",
-			prepare: func(*testing.T, *fixture) (string, string, string) {
-				return "", "", `{"slug":"hello","title":"Hello","body":"B"}`
+			prepare: func(t *testing.T, f *fixture) (string, string, string) {
+				staffID := f.provision(t, "staff@example.com", "staff-password", contract.RoleStaff)
+				token := f.signIn(t, "staff@example.com", "staff-password").access
+				return staffID, token, `{"slug":"hello","title":"Hello","body":"B"}`
 			},
 			breakStore: "DROP TABLE articles",
 			target:     "/v1/articles?token=t1",

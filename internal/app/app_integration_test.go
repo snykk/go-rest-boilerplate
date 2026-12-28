@@ -266,15 +266,18 @@ func wantProblem(t *testing.T, recorder *httptest.ResponseRecorder, status int, 
 	}
 }
 
-// NewHandler serves the application end to end on a real database and Redis: the article lifecycle; the account
-// flows from registration to sign-out, concurrent refreshes and the reuse of a spent refresh token, password
-// resets and lockouts, with no password, verification code or token reaching the logs; request IDs that follow
-// the caller's trace; readiness that checks the database and Redis; a Swagger UI that can load its scripts; and
-// an operator endpoint for the log level that exists only with an admin token and requires it.
+// NewHandler serves the application end to end on a real database and Redis: the article lifecycle, whose write
+// routes only staff may call; the account flows from registration to sign-out, concurrent refreshes and the reuse
+// of a spent refresh token, password resets and lockouts, with no password, verification code or token reaching
+// the logs; request IDs that follow the caller's trace; readiness that checks the database and Redis; a Swagger UI
+// that can load its scripts; and an operator endpoint for the log level that exists only with an admin token and
+// requires it.
 func TestNewHandler(t *testing.T) {
 	f := newFixture(t)
 
-	articleLifecycle(t, f, "")
+	f.provision(t, "staff@example.com", "staff-password", contract.RoleCustomer, contract.RoleStaff)
+	articleLifecycle(t, f, f.signIn(t, "staff@example.com", "staff-password").access)
+	t.Run("only staff write the news", func(t *testing.T) { newsWriters(t, f) })
 	t.Run("a user registers, verifies, signs in and out", func(t *testing.T) { signUpAndOut(t, f) })
 	t.Run("an unverified user cannot sign in", func(t *testing.T) { unverifiedSignIn(t, f) })
 	t.Run("one of twenty concurrent refreshes wins, and a reuse after the grace revokes them all",
@@ -304,8 +307,18 @@ func TestNewHandler(t *testing.T) {
 	platformRoutes(t, f)
 }
 
-// articleLifecycle creates, reads, publishes and deletes an article, sending writer as the bearer token of
-// every request, or none when writer is "".
+// newsWriters tries to create an article as a customer and with no token.
+func newsWriters(t *testing.T, f *fixture) {
+	const body = `{"slug":"not-staff","title":"Hello"}`
+	f.provision(t, "reader@example.com", "reader-password", contract.RoleCustomer)
+	customer := f.signIn(t, "reader@example.com", "reader-password").access
+
+	wantProblem(t, f.do("POST", "/v1/articles", body, customer), 403, "forbidden", "create as a customer")
+	wantProblem(t, f.do("POST", "/v1/articles", body, ""), 401, "unauthenticated", "create with no token")
+}
+
+// articleLifecycle creates, reads, publishes and deletes an article, sending writer as the bearer token of every
+// request on the write routes.
 func articleLifecycle(t *testing.T, f *fixture, writer string) {
 	recorder := f.do("POST", "/v1/articles", `{"slug":"hello-world","title":"Hello","body":"Text"}`, writer)
 	wantStatus(t, recorder, 201, "create")

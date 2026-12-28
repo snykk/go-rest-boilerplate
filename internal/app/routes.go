@@ -7,6 +7,7 @@ import (
 	httpSwagger "github.com/swaggo/http-swagger/v2"
 
 	_ "github.com/snykk/go-rest-boilerplate/api/openapi" // registers the document served at /swagger/doc.json
+	accountcontract "github.com/snykk/go-rest-boilerplate/internal/modules/account/contract"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/auth"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/ratelimit"
@@ -17,8 +18,9 @@ import (
 // when an admin token is configured, and every module mounted under /v1. Each client address is limited to
 // RATE_LIMIT_PUBLIC requests on the module routes and, on the account module's public routes such as
 // registration and sign-in, to RATE_LIMIT_LOGIN as well. A request on the signed-in group carries an access
-// token of the account module, as the caller's profile needs. A group that needs its own middleware, such as
-// authentication or a limit, is created here.
+// token of the account module, as the caller's profile needs, and one on the staff group a token that carries the
+// staff role, as writing the news needs. A group that needs its own middleware, such as authentication or a limit,
+// is created here.
 func routes(router *httpserver.Router, config Config, deps Deps, featureModules modules) {
 	router.Handle(http.MethodGet, "/health", httpserver.Health())
 	router.Handle(http.MethodGet, "/ready", httpserver.Ready(deps.Log, 2*time.Second, httpserver.Check{
@@ -45,6 +47,7 @@ func routes(router *httpserver.Router, config Config, deps Deps, featureModules 
 	public := v1.Group("", limitByIP("public", config.RateLimit.Public))
 	signIn := public.Group("", limitByIP("login", config.RateLimit.Login))
 	signedIn := public.Group("", auth.Authenticate(featureModules.account.Authenticator(), "Bearer", deps.Log))
-	featureModules.article.RegisterRoutes(public, public)
+	staff := signedIn.Group("", auth.Require(auth.Role(accountcontract.RoleStaff)))
+	featureModules.article.RegisterRoutes(public, staff)
 	featureModules.account.RegisterRoutes(signIn, signedIn)
 }

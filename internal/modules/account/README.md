@@ -70,8 +70,8 @@ The verifier accepts an access token up to 10 seconds past its expiry, for clock
   `note` at most 500; every part is trimmed and on one line, except that a note may hold line breaks. A user
   holds at most 10, counted under the user's row lock, so creations at the same time cannot pass the limit. An
   address of another user is `not_found`.
-- A phone and a street are personal data, not secrets, so the access record keeps them as it keeps an email. Add
-  `phone` and `street` to `LOG_REDACT_KEYS` where policy asks for it.
+- A phone and a street are personal data, not secrets, so the access record keeps them as it keeps an email.
+  Add `phone` and `street` to `LOG_REDACT_KEYS` where policy asks for it.
 - Roles: `customer` for every user who registers (`contract.RoleCustomer`). No endpoint grants a role.
   `Provision` creates a verified account with the roles it is given, such as `contract.RoleStaff`, and only
   the development seed data calls it. In production an operator grants `staff` to a user who has verified
