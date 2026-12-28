@@ -9,12 +9,16 @@ import (
 	_ "github.com/snykk/go-rest-boilerplate/api/openapi" // registers the document served at /swagger/doc.json
 	"github.com/snykk/go-rest-boilerplate/internal/platform/auth"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/ratelimit"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/redis"
 )
 
 // routes is the application's route map: the platform routes at the root, the operator routes under /admin
-// when an admin token is configured, and every module mounted on the /v1 group. A group that needs its own
-// middleware, such as authentication, is created here.
+// when an admin token is configured, and every module mounted under /v1. Each client address is limited to
+// RATE_LIMIT_PUBLIC requests on the module routes and, on the account module's public routes such as
+// registration and sign-in, to RATE_LIMIT_LOGIN as well. A request on the signed-in group carries an access
+// token of the account module, as the caller's profile needs. A group that needs its own middleware, such as
+// authentication or a limit, is created here.
 func routes(router *httpserver.Router, config Config, deps Deps, featureModules modules) {
 	router.Handle(http.MethodGet, "/health", httpserver.Health())
 	router.Handle(http.MethodGet, "/ready", httpserver.Ready(deps.Log, 2*time.Second, httpserver.Check{
@@ -32,6 +36,15 @@ func routes(router *httpserver.Router, config Config, deps Deps, featureModules 
 		admin.Handle(http.MethodPut, "/log-level", httpserver.LogLevel(deps.Level, deps.Log))
 	}
 
+	byIP := ratelimit.ByIP(config.Platform.HTTP.TrustedProxies)
+	limitByIP := func(name string, limit ratelimit.Limit) httpserver.Middleware {
+		return ratelimit.Middleware(deps.Redis, name, limit, byIP, deps.Log, deps.Telemetry.MeterProvider)
+	}
+
 	v1 := router.Group("/v1")
-	featureModules.article.RegisterRoutes(v1, v1)
+	public := v1.Group("", limitByIP("public", config.RateLimit.Public))
+	signIn := public.Group("", limitByIP("login", config.RateLimit.Login))
+	signedIn := public.Group("", auth.Authenticate(featureModules.account.Authenticator(), "Bearer", deps.Log))
+	featureModules.article.RegisterRoutes(public, public)
+	featureModules.account.RegisterRoutes(signIn, signedIn)
 }
