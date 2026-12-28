@@ -23,7 +23,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     flags="-s -w -X ${pkg}.version=${VERSION} -X ${pkg}.commit=${COMMIT}" && \
     go build -trimpath -ldflags="${flags}" -o /out/server ./cmd/server && \
     go build -trimpath -ldflags="${flags}" -o /out/migrate ./cmd/migrate && \
-    go build -trimpath -ldflags="${flags}" -o /out/fakepay ./cmd/fakepay
+    go build -trimpath -ldflags="${flags}" -o /out/fakepay ./cmd/fakepay && \
+    go build -trimpath -ldflags="${flags}" -o /out/seed ./cmd/seed
 
 # The fake payment provider, for development only: docker build --target fakepay.
 FROM gcr.io/distroless/static-debian12:nonroot AS fakepay
@@ -35,7 +36,17 @@ USER nonroot:nonroot
 EXPOSE 8090
 ENTRYPOINT ["/app/fakepay"]
 
-# Runtime stage: distroless static, no shell, runs as nonroot. The migrations are embedded in /app/migrate.
+# The seed data, for development only: docker build --target seed. The production image does not contain it.
+FROM gcr.io/distroless/static-debian12:nonroot AS seed
+
+WORKDIR /app
+COPY --from=builder /out/seed /app/
+
+USER nonroot:nonroot
+ENTRYPOINT ["/app/seed"]
+
+# Runtime stage, the default target: distroless static, no shell, runs as nonroot. The migrations are embedded in
+# /app/migrate.
 FROM gcr.io/distroless/static-debian12:nonroot
 
 WORKDIR /app
