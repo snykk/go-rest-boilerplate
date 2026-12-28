@@ -4,14 +4,16 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 )
 
 // modules holds every feature module of the application.
 type modules struct {
-	article *article.Module
-	account *account.Module
-	catalog *catalog.Module
+	article   *article.Module
+	account   *account.Module
+	catalog   *catalog.Module
+	inventory *inventory.Module
 }
 
 // newModules builds every module on the shared resources, one event bus and its own settings. A module that
@@ -36,11 +38,18 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Log:    deps.Log,
 		Config: config.Catalog,
 	})
+	stock := inventory.New(inventory.Deps{
+		Pool:    deps.Pool,
+		Log:     deps.Log,
+		Meters:  deps.Telemetry.MeterProvider,
+		Catalog: products.API(),
+	})
 
 	return modules{
-		article: articles,
-		account: accounts,
-		catalog: products,
+		article:   articles,
+		account:   accounts,
+		catalog:   products,
+		inventory: stock,
 	}, nil
 }
 

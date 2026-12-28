@@ -1729,6 +1729,120 @@ const docTemplate = `{
                 ]
             }
         },
+        "/products/{id}/stock": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Get the stock of a product",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Product ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Stock"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "Records how many units are in the store, after a restock or a count. Units reserved for unpaid orders stay reserved.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Set the stock of a product",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Product ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The count",
+                        "name": "stock",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/SetStockRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/StockLevel"
+                        }
+                    },
+                    "400": {
+                        "description": "malformed_json",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "body_too_large",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
         "/users/me": {
             "get": {
                 "produces": [
@@ -2279,6 +2393,61 @@ const docTemplate = `{
                     "description": "Token is the reset token mailed to the account.",
                     "type": "string",
                     "example": "Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r"
+                }
+            }
+        },
+        "SetStockRequest": {
+            "type": "object",
+            "required": [
+                "on_hand"
+            ],
+            "properties": {
+                "on_hand": {
+                    "description": "OnHand is the number of units in the store, from 0 to 1000000, those reserved for unpaid orders included.",
+                    "type": "integer",
+                    "example": 10
+                }
+            }
+        },
+        "Stock": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is how many units an order may still take.",
+                    "type": "integer",
+                    "example": 7
+                },
+                "in_stock": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "product_id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46"
+                }
+            }
+        },
+        "StockLevel": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "description": "Available is how many units an order may still take.",
+                    "type": "integer",
+                    "example": 7
+                },
+                "on_hand": {
+                    "description": "OnHand is the number of units in the store, the reserved ones included.",
+                    "type": "integer",
+                    "example": 10
+                },
+                "product_id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46"
+                },
+                "reserved": {
+                    "description": "Reserved is the number of units held for orders that are not paid yet.",
+                    "type": "integer",
+                    "example": 3
                 }
             }
         },

@@ -370,6 +370,49 @@ definitions:
     - password
     - token
     type: object
+  SetStockRequest:
+    properties:
+      on_hand:
+        description: OnHand is the number of units in the store, from 0 to 1000000,
+          those reserved for unpaid orders included.
+        example: 10
+        type: integer
+    required:
+    - on_hand
+    type: object
+  Stock:
+    properties:
+      available:
+        description: Available is how many units an order may still take.
+        example: 7
+        type: integer
+      in_stock:
+        example: true
+        type: boolean
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+    type: object
+  StockLevel:
+    properties:
+      available:
+        description: Available is how many units an order may still take.
+        example: 7
+        type: integer
+      on_hand:
+        description: OnHand is the number of units in the store, the reserved ones
+          included.
+        example: 10
+        type: integer
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      reserved:
+        description: Reserved is the number of units held for orders that are not
+          paid yet.
+        example: 3
+        type: integer
+    type: object
   TokenPair:
     properties:
       access_expires_at:
@@ -1621,6 +1664,81 @@ paths:
       summary: Replace a product
       tags:
       - catalog
+  /products/{id}/stock:
+    get:
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Stock'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Get the stock of a product
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: Records how many units are in the store, after a restock or a count.
+        Units reserved for unpaid orders stay reserved.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The count
+        in: body
+        name: stock
+        required: true
+        schema:
+          $ref: '#/definitions/SetStockRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/StockLevel'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Set the stock of a product
+      tags:
+      - inventory
   /users/me:
     get:
       produces:
