@@ -68,3 +68,18 @@ func (mr *MockUseCasesMockRecorder) MarkOrdered(ctx, event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkOrdered", reflect.TypeOf((*MockUseCases)(nil).MarkOrdered), ctx, event)
 }
+
+// Redeem mocks base method.
+func (m *MockUseCases) Redeem(ctx context.Context, event usecase.OrderEvent) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Redeem", ctx, event)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Redeem indicates an expected call of Redeem.
+func (mr *MockUseCasesMockRecorder) Redeem(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Redeem", reflect.TypeOf((*MockUseCases)(nil).Redeem), ctx, event)
+}

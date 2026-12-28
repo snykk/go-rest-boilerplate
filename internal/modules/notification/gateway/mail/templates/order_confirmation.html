@@ -1,0 +1,22 @@
+{{define "content"}}
+<p style="margin:0 0 16px;">Hello {{.Name}},</p>
+<p style="margin:0 0 16px;">Thank you, we received your payment for the order {{.OrderID}}:</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #e4e4e7;">
+{{range .Lines}}  <tr>
+    <td style="padding:8px 0;">{{.Quantity}} x {{.Product}}</td>
+    <td align="right" style="padding:8px 0;white-space:nowrap;">{{.Total}}</td>
+  </tr>
+{{end}}  <tr>
+    <td style="padding:8px 0;border-top:1px solid #e4e4e7;">Subtotal</td>
+    <td align="right" style="padding:8px 0;border-top:1px solid #e4e4e7;white-space:nowrap;">{{.Subtotal}}</td>
+  </tr>
+{{with .Discount}}  <tr>
+    <td style="padding:8px 0;">Discount</td>
+    <td align="right" style="padding:8px 0;white-space:nowrap;">-{{.}}</td>
+  </tr>
+{{end}}  <tr>
+    <td style="padding:8px 0;font-weight:bold;">Total</td>
+    <td align="right" style="padding:8px 0;font-weight:bold;white-space:nowrap;">{{.Total}}</td>
+  </tr>
+</table>
+{{end}}

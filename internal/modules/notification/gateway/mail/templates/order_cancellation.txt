@@ -1,0 +1,4 @@
+Hello {{.Name}},
+
+Your order {{.OrderID}} was cancelled{{with .Reason}} {{.}}{{end}}.
+If you still want what was in it, you can order it again at any time.

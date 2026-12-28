@@ -29,6 +29,7 @@ func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repo
 		return work(usecase.Repositories{
 			Orders: NewOrderRepo(transaction),
 			Events: NewEvents(transaction),
+			Inbox:  NewInbox(transaction),
 		})
 	})
 }

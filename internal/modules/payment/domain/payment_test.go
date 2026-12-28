@@ -1,0 +1,113 @@
+package domain_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/snykk/go-rest-boilerplate/internal/modules/payment/domain"
+)
+
+var baseTime = time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+
+// A new payment is created at now, unknown to the provider.
+func TestNewPayment(t *testing.T) {
+	got := domain.NewPayment(domain.Draft{
+		ID:        "payment-1",
+		OrderID:   "order-1",
+		AccountID: "account-1",
+		Amount:    2250,
+		Currency:  "USD",
+	}, baseTime).Stored()
+
+	want := domain.PaymentStored{
+		ID:        "payment-1",
+		OrderID:   "order-1",
+		AccountID: "account-1",
+		Amount:    2250,
+		Currency:  "USD",
+		State:     domain.StateCreated,
+		CreatedAt: baseTime,
+	}
+	if got != want {
+		t.Errorf("NewPayment = %+v, want %+v", got, want)
+	}
+}
+
+// A payment goes from created to processing to succeeded or failed, and never back.
+func TestPaymentTransitions(t *testing.T) {
+	process := func(payment *domain.Payment) error { return payment.Process("pi_1", "http://pay.test/pi_1") }
+	fail := func(payment *domain.Payment) error { return payment.Fail("card_declined") }
+	created := domain.PaymentStored{ID: "payment-1", State: domain.StateCreated}
+	processing := domain.PaymentStored{
+		ID:         "payment-1",
+		State:      domain.StateProcessing,
+		IntentID:   "pi_1",
+		ConfirmURL: "http://pay.test/pi_1",
+	}
+	settledIn := func(state domain.State, reason string) domain.PaymentStored {
+		settled := processing
+		settled.State, settled.FailureReason = state, reason
+		return settled
+	}
+	succeeded, failed := settledIn(domain.StateSucceeded, ""), settledIn(domain.StateFailed, "card_declined")
+	tCases := []struct {
+		name    string
+		from    domain.PaymentStored
+		change  func(payment *domain.Payment) error
+		want    domain.PaymentStored
+		wantErr error
+	}{
+		{name: "the provider takes a created payment", from: created, change: process, want: processing},
+		{name: "it takes the same one again", from: processing, change: process, want: processing},
+		{
+			name:    "it takes the payment as another intent",
+			from:    processing,
+			change:  func(payment *domain.Payment) error { return payment.Process("pi_2", "http://pay.test/pi_2") },
+			want:    processing,
+			wantErr: domain.ErrInvalidTransition,
+		},
+		{
+			name:    "it takes a settled payment",
+			from:    failed,
+			change:  process,
+			want:    failed,
+			wantErr: domain.ErrInvalidTransition,
+		},
+		{name: "a processing payment succeeds", from: processing, change: (*domain.Payment).Succeed, want: succeeded},
+		{name: "a processing payment fails", from: processing, change: fail, want: failed},
+		{
+			name:    "a created payment succeeds",
+			from:    created,
+			change:  (*domain.Payment).Succeed,
+			want:    created,
+			wantErr: domain.ErrInvalidTransition,
+		},
+		{
+			name:    "a succeeded payment fails",
+			from:    succeeded,
+			change:  fail,
+			want:    succeeded,
+			wantErr: domain.ErrInvalidTransition,
+		},
+		{
+			name:    "a failed payment succeeds",
+			from:    failed,
+			change:  (*domain.Payment).Succeed,
+			want:    failed,
+			wantErr: domain.ErrInvalidTransition,
+		},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			payment := domain.RestorePayment(tc.from)
+
+			err := tc.change(payment)
+
+			if !errors.Is(err, tc.wantErr) || payment.Stored() != tc.want {
+				t.Errorf("payment = %+v, %v, want %+v, %v", payment.Stored(), err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}

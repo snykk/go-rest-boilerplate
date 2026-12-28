@@ -9,11 +9,15 @@ import (
 // State is where an order stands.
 type State string
 
-// The states of an order. A pending one awaits its payment until it expires; a cancelled one is final.
+// The states of an order. A pending one awaits its payment until it expires; a paid and a cancelled one are final.
 const (
 	StatePending   State = "pending"
+	StatePaid      State = "paid"
 	StateCancelled State = "cancelled"
 )
+
+// notePaidLate is the note of a payment that came after the order was cancelled.
+const notePaidLate = "paid after it was cancelled"
 
 // Order is what a customer bought, as it was when they checked out: a later change of a product, an address or a
 // voucher changes nothing in it. Its state changes only through its methods.
@@ -34,7 +38,9 @@ type OrderStored struct {
 	Discount    int64
 	Total       int64
 	Address     Address
-	PlacedAt    time.Time
+	// PaymentID is the payment that paid the order; empty until then.
+	PaymentID string
+	PlacedAt  time.Time
 	// ExpiresAt is when a pending order is cancelled unless it was paid.
 	ExpiresAt time.Time
 	// History is what happened to the order, oldest first.
@@ -72,7 +78,7 @@ type Address struct {
 }
 
 // HistoryEntry is something that happened to an order: the state it left the order in and a note, such as why it was
-// cancelled, which may be empty.
+// cancelled or why a payment failed, which may be empty.
 type HistoryEntry struct {
 	State State
 	Note  string
@@ -153,6 +159,28 @@ func (o *Order) Expire(reason string, now time.Time) bool {
 	}
 	o.moveTo(StateCancelled, reason, now)
 	return true
+}
+
+// Pay records at now that the payment paid the order, and reports whether it made the order paid. A pending order is
+// paid even past its expiry, since it still holds what it sells. A cancelled one stays cancelled and records the
+// payment, for the money to be given back. A paid one does not change.
+func (o *Order) Pay(paymentID string, now time.Time) bool {
+	if o.stored.State == StatePaid {
+		return false
+	}
+	o.stored.PaymentID = paymentID
+	if o.stored.State == StateCancelled {
+		o.moveTo(StateCancelled, notePaidLate, now)
+		return false
+	}
+	o.moveTo(StatePaid, "", now)
+	return true
+}
+
+// RecordPaymentFailure records at now that a payment of the order failed for reason. The order stays in its state, so a
+// pending one can be paid again.
+func (o *Order) RecordPaymentFailure(reason string, now time.Time) {
+	o.moveTo(o.stored.State, "payment failed: "+reason, now)
 }
 
 func (o *Order) moveTo(state State, note string, now time.Time) {

@@ -51,13 +51,15 @@ func (s *Service) Handler() http.Handler {
 
 // Relays returns the component that publishes the events the modules stored, until its context ends.
 func (s *Service) Relays() lifecycle.ComponentFunc {
-	return s.together(s.modules.order.Relay())
+	return s.together(s.modules.order.Relay(), s.modules.payment.Relay())
 }
 
 // Consumers returns the component that applies the events on the streams to the modules that react to them, until its
-// context ends: what happens to an order to its stock, its voucher and the cart it came from.
+// context ends: what becomes of a payment to its order, and what happens to an order to its stock, its voucher, the
+// cart it came from and the inbox of its customer.
 func (s *Service) Consumers() lifecycle.ComponentFunc {
-	return s.together(s.modules.inventory.Consumer(), s.modules.voucher.Consumer(), s.modules.cart.Consumer())
+	return s.together(s.modules.order.Consumer(), s.modules.inventory.Consumer(), s.modules.voucher.Consumer(),
+		s.modules.cart.Consumer(), s.modules.notification.Consumer())
 }
 
 // Jobs returns the modules' scheduled jobs, which Cron runs.

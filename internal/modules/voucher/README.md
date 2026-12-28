@@ -64,6 +64,7 @@ Read from the order module's stream `events.order` in the consumer group `vouche
 | Type | Effect |
 |---|---|
 | `order.placed` | The use is `ordered`: kept while the order can be paid |
+| `order.paid` | The use is `redeemed` |
 | `order.cancelled` | The use is `released` |
 
 ## Schema

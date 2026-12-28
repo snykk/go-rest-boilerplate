@@ -6,7 +6,9 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/notification"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/payment"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
@@ -14,13 +16,15 @@ import (
 
 // modules holds every feature module of the application.
 type modules struct {
-	article   *article.Module
-	account   *account.Module
-	catalog   *catalog.Module
-	inventory *inventory.Module
-	cart      *cart.Module
-	voucher   *voucher.Module
-	order     *order.Module
+	article      *article.Module
+	account      *account.Module
+	catalog      *catalog.Module
+	inventory    *inventory.Module
+	cart         *cart.Module
+	voucher      *voucher.Module
+	order        *order.Module
+	payment      *payment.Module
+	notification *notification.Module
 }
 
 // newModules builds every module on the shared resources, one event bus, one stream publisher and its own settings. A
@@ -29,6 +33,7 @@ type modules struct {
 // stream are the modules' consumers, which Service.Consumers lists. It returns an error when a module cannot be built.
 func newModules(config Config, deps Deps) (modules, error) {
 	bus := events.NewBus(deps.Log, deps.Telemetry.TracerProvider)
+	publisher := stream.NewPublisher(deps.Redis, config.Stream.MaxLen)
 	accounts, err := NewAccount(config, deps)
 	if err != nil {
 		return modules{}, err
@@ -74,9 +79,12 @@ func newModules(config Config, deps Deps) (modules, error) {
 	})
 	orders := order.New(order.Deps{
 		Pool:      deps.Pool,
+		Redis:     deps.Redis,
+		Streams:   config.Stream,
 		Log:       deps.Log,
+		Tracers:   deps.Telemetry.TracerProvider,
 		Meters:    deps.Telemetry.MeterProvider,
-		Publisher: stream.NewPublisher(deps.Redis, config.Stream.MaxLen),
+		Publisher: publisher,
 		Outbox:    config.Outbox,
 		Account:   accounts.API(),
 		Cart:      carts.API(),
@@ -85,15 +93,42 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Voucher:   vouchers.API(),
 		Config:    config.Order,
 	})
+	payments := payment.New(payment.Deps{
+		Pool:      deps.Pool,
+		Log:       deps.Log,
+		Tracers:   deps.Telemetry.TracerProvider,
+		Meters:    deps.Telemetry.MeterProvider,
+		Publisher: publisher,
+		Outbox:    config.Outbox,
+		Order:     orders.API(),
+		Config:    config.Payment,
+	})
+	notifications, err := notification.New(notification.Deps{
+		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
+		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
+		Meters:  deps.Telemetry.MeterProvider,
+		Mail:    deps.Sender,
+		Service: config.Platform.Service,
+		Account: accounts.API(),
+		Catalog: products.API(),
+	})
+	if err != nil {
+		return modules{}, err
+	}
 
 	return modules{
-		article:   articles,
-		account:   accounts,
-		catalog:   products,
-		inventory: stock,
-		cart:      carts,
-		voucher:   vouchers,
-		order:     orders,
+		article:      articles,
+		account:      accounts,
+		catalog:      products,
+		inventory:    stock,
+		cart:         carts,
+		voucher:      vouchers,
+		order:        orders,
+		payment:      payments,
+		notification: notifications,
 	}, nil
 }
 

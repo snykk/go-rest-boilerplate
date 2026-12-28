@@ -34,6 +34,11 @@ func (e *Events) Placed(ctx context.Context, event contract.OrderPlaced) error {
 	return e.append(ctx, event.EventID, contract.TypeOrderPlaced, event.At, event)
 }
 
+// Paid announces an order that was paid.
+func (e *Events) Paid(ctx context.Context, event contract.OrderPaid) error {
+	return e.append(ctx, event.EventID, contract.TypeOrderPaid, event.At, event)
+}
+
 // Cancelled announces a cancelled order.
 func (e *Events) Cancelled(ctx context.Context, event contract.OrderCancelled) error {
 	return e.append(ctx, event.EventID, contract.TypeOrderCancelled, event.At, event)

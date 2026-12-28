@@ -23,6 +23,8 @@ type Deps struct {
 	Telemetry *telemetry.Providers
 	// Mail takes the email the modules send, such as the account module's verification codes.
 	Mail mailer.Enqueuer
+	// Sender sends the email a module waits for, such as the notification module's order confirmations.
+	Sender mailer.Sender
 }
 
 // newHandler returns the application's HTTP handler: the route map of routes.go, served so that a path or

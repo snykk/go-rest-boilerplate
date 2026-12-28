@@ -60,6 +60,7 @@ func (u *directUnit) Do(_ context.Context, work func(repositories usecase.Reposi
 type fixture struct {
 	orders    *MockOrderRepository
 	events    *MockEvents
+	inbox     *MockInbox
 	carts     *MockCarts
 	products  *MockProducts
 	addresses *MockAddresses
@@ -76,6 +77,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{
 		orders:    NewMockOrderRepository(controller),
 		events:    NewMockEvents(controller),
+		inbox:     NewMockInbox(controller),
 		carts:     NewMockCarts(controller),
 		products:  NewMockProducts(controller),
 		addresses: NewMockAddresses(controller),
@@ -83,7 +85,7 @@ func newFixture(t *testing.T) *fixture {
 		stock:     NewMockStock(controller),
 		logs:      &bytes.Buffer{},
 	}
-	f.unit = &directUnit{repositories: usecase.Repositories{Orders: f.orders, Events: f.events}}
+	f.unit = &directUnit{repositories: usecase.Repositories{Orders: f.orders, Events: f.events, Inbox: f.inbox}}
 	f.useCase = usecase.NewOrderUsecase(usecase.OrderDeps{
 		Orders:        f.orders,
 		Unit:          f.unit,

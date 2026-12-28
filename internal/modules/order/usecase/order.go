@@ -21,6 +21,7 @@ type OrderView struct {
 	Discount    int64
 	Total       int64
 	Address     domain.Address
+	PaymentID   string
 	PlacedAt    time.Time
 	ExpiresAt   time.Time
 	History     []domain.HistoryEntry
@@ -91,6 +92,7 @@ func viewOf(order *domain.Order) OrderView {
 		Discount:    stored.Discount,
 		Total:       stored.Total,
 		Address:     stored.Address,
+		PaymentID:   stored.PaymentID,
 		PlacedAt:    stored.PlacedAt,
 		ExpiresAt:   stored.ExpiresAt,
 		History:     stored.History,
@@ -109,6 +111,14 @@ func lineViewsOf(lines []domain.Line) []LineView {
 		}
 	}
 	return views
+}
+
+func eventLinesOf(lines []domain.Line) []contract.Line {
+	announced := make([]contract.Line, len(lines))
+	for i, line := range lines {
+		announced[i] = contract.Line{ProductID: line.ProductID, Quantity: line.Quantity, UnitPrice: line.UnitPrice}
+	}
+	return announced
 }
 
 // pricedCart is a cart at the prices of now.

@@ -12,7 +12,7 @@ import (
 type orderResponse struct {
 	ID        string          `json:"id" example:"0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50"`
 	AccountID string          `json:"account_id" example:"0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c44"`
-	State     domain.State    `json:"state" swaggertype:"string" enums:"pending,cancelled" example:"pending"`
+	State     domain.State    `json:"state" swaggertype:"string" enums:"pending,paid,cancelled" example:"pending"`
 	Lines     []lineResponse  `json:"lines"`
 	Currency  string          `json:"currency" example:"USD"`
 	Subtotal  int64           `json:"subtotal" example:"2500"`
@@ -20,7 +20,9 @@ type orderResponse struct {
 	Discount  int64           `json:"discount" example:"250"`
 	Total     int64           `json:"total" example:"2250"`
 	Address   addressResponse `json:"address"`
-	PlacedAt  time.Time       `json:"placed_at"`
+	// PaymentID is the payment that paid the order; absent until then.
+	PaymentID string    `json:"payment_id,omitempty" example:"0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60"`
+	PlacedAt  time.Time `json:"placed_at"`
 	// ExpiresAt is when a pending order is cancelled unless it was paid.
 	ExpiresAt time.Time `json:"expires_at"`
 	// History is what happened to the order, oldest first.
@@ -49,8 +51,8 @@ type addressResponse struct {
 // historyResponse is something that happened to an order.
 type historyResponse struct {
 	// State is the one it left the order in.
-	State domain.State `json:"state" swaggertype:"string" enums:"pending,cancelled" example:"cancelled"`
-	// Note says why, such as expired, customer or staff for a cancelled order; it may be empty.
+	State domain.State `json:"state" swaggertype:"string" enums:"pending,paid,cancelled" example:"cancelled"`
+	// Note says why, such as expired, customer or staff for a cancelled order, or why a payment failed; it may be empty.
 	Note string    `json:"note" example:"expired"`
 	At   time.Time `json:"at"`
 } // @name OrderHistoryEntry
@@ -76,6 +78,7 @@ func toOrderResponse(view usecase.OrderView) orderResponse {
 		Discount:  view.Discount,
 		Total:     view.Total,
 		Address:   addressResponse(view.Address),
+		PaymentID: view.PaymentID,
 		PlacedAt:  view.PlacedAt,
 		ExpiresAt: view.ExpiresAt,
 		History:   make([]historyResponse, len(view.History)),

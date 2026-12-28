@@ -2,6 +2,7 @@ package rest_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"go.uber.org/mock/gomock"
@@ -17,12 +18,21 @@ func TestHandlerGetOrder(t *testing.T) {
 			f.useCases.EXPECT().GetOrder(gomock.Any(), caller, orderID).Return(view, err)
 		}
 	}
+	paid := viewFixture()
+	paid.State, paid.PaymentID = domain.StatePaid, "payment-1"
+	paidJSON := strings.Replace(orderJSON, `"state":"cancelled"`, `"state":"paid","payment_id":"payment-1"`, 1)
 	checkExchanges(t, http.MethodGet, []exchange{
 		{
 			name:   "a customer's order",
 			target: "/v1/orders/" + orderID,
 			mock:   returns(customer, viewFixture(), nil),
 			want:   outcome{status: http.StatusOK, body: orderJSON},
+		},
+		{
+			name:   "a paid order",
+			target: "/v1/orders/" + orderID,
+			mock:   returns(customer, paid, nil),
+			want:   outcome{status: http.StatusOK, body: paidJSON},
 		},
 		{
 			name:   "an order for staff",

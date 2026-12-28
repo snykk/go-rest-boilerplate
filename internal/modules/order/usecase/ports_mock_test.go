@@ -157,6 +157,20 @@ func (mr *MockEventsMockRecorder) Cancelled(ctx, event any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Cancelled", reflect.TypeOf((*MockEvents)(nil).Cancelled), ctx, event)
 }
 
+// Paid mocks base method.
+func (m *MockEvents) Paid(ctx context.Context, event contract.OrderPaid) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Paid", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Paid indicates an expected call of Paid.
+func (mr *MockEventsMockRecorder) Paid(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Paid", reflect.TypeOf((*MockEvents)(nil).Paid), ctx, event)
+}
+
 // Placed mocks base method.
 func (m *MockEvents) Placed(ctx context.Context, event contract.OrderPlaced) error {
 	m.ctrl.T.Helper()
@@ -169,6 +183,45 @@ func (m *MockEvents) Placed(ctx context.Context, event contract.OrderPlaced) err
 func (mr *MockEventsMockRecorder) Placed(ctx, event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Placed", reflect.TypeOf((*MockEvents)(nil).Placed), ctx, event)
+}
+
+// MockInbox is a mock of Inbox interface.
+type MockInbox struct {
+	ctrl     *gomock.Controller
+	recorder *MockInboxMockRecorder
+	isgomock struct{}
+}
+
+// MockInboxMockRecorder is the mock recorder for MockInbox.
+type MockInboxMockRecorder struct {
+	mock *MockInbox
+}
+
+// NewMockInbox creates a new mock instance.
+func NewMockInbox(ctrl *gomock.Controller) *MockInbox {
+	mock := &MockInbox{ctrl: ctrl}
+	mock.recorder = &MockInboxMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockInbox) EXPECT() *MockInboxMockRecorder {
+	return m.recorder
+}
+
+// Seen mocks base method.
+func (m *MockInbox) Seen(ctx context.Context, eventID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Seen", ctx, eventID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Seen indicates an expected call of Seen.
+func (mr *MockInboxMockRecorder) Seen(ctx, eventID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Seen", reflect.TypeOf((*MockInbox)(nil).Seen), ctx, eventID)
 }
 
 // MockUnitOfWork is a mock of UnitOfWork interface.

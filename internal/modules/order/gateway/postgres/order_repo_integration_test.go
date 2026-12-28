@@ -117,6 +117,28 @@ func TestOrderRepoUpdate(t *testing.T) {
 	}
 }
 
+// Update saves the payment of a paid order.
+func TestOrderRepoUpdatePaid(t *testing.T) {
+	repo := postgres.NewOrderRepo(newPool(t))
+	orderID, paymentID := addOrder(t, repo, id.New(), baseTime), id.New()
+
+	_, err := repo.Update(t.Context(), orderID, func(order *domain.Order) error {
+		order.Pay(paymentID, baseTime.Add(time.Minute))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Update = %v, want nil", err)
+	}
+
+	stored, err := repo.ByID(t.Context(), orderID)
+	if err != nil {
+		t.Fatalf("ByID = %v, want nil", err)
+	}
+	if got := stored.Stored(); got.State != domain.StatePaid || got.PaymentID != paymentID || len(got.History) != 2 {
+		t.Errorf("order = %+v, want it paid by %s", got, paymentID)
+	}
+}
+
 // Of concurrent updates of one order, the row lock lets one cancel it and shows the others that it is cancelled.
 func TestOrderRepoUpdateConcurrently(t *testing.T) {
 	repo := postgres.NewOrderRepo(newPool(t))

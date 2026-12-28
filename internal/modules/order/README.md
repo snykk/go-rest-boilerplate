@@ -51,9 +51,18 @@ Read by `config.go`; the application reports an invalid value at start-up.
 - An order is in one state, and its `history` says when it entered each and why:
 
   ```
-  pending ──customer, staff, or its time runs out──► cancelled
+  pending ──a payment succeeds──► paid
+     │
+     └──customer, staff, or its time runs out──► cancelled
   ```
 
+- A payment that succeeds makes a pending order paid, even past `expires_at`: until `order.expire` cancels it,
+  the order still holds its stock. One that fails is noted in the `history` with its reason, and the order can
+  be paid again.
+- A payment that succeeds after the order was cancelled does not bring it back. It is recorded on the order,
+  as `payment_id` and in the `history`, and logged at WARN as `cancelled order was paid`: staff give the money
+  back.
+- An event about a payment is applied once, however often it is delivered.
 - `expires_at` is the payment window after the order was placed. The job `order.expire` cancels the orders
   past it every minute, 500 at most each time.
 - The cart is not emptied by the checkout itself but by the event, so it still holds the items for a moment.
@@ -66,27 +75,40 @@ announces and carried to Redis by the module's relay (`Relay()`). Delivery is at
 | Type | When | Payload in `contract/` |
 |---|---|---|
 | `order.placed` | A checkout succeeded | `OrderPlaced`: the lines, the amounts and the voucher's code |
+| `order.paid` | A payment made a pending order paid | `OrderPaid`: the lines, the amounts and the payment's ID |
 | `order.cancelled` | A pending order was cancelled | `OrderCancelled`: the `reason`, `expired`, `customer` or `staff` |
+
+Read from the payment module's stream `events.payment` in the consumer group `order` (`Consumer()`). An event
+of another type is passed over; one that fails is tried again, and after `STREAM_MAX_DELIVERIES` times moved
+to the dead letter stream `events.payment.dead`.
+
+| Type | Effect |
+|---|---|
+| `payment.succeeded` | The order is `paid` |
+| `payment.failed` | The failure and its reason are in the order's `history` |
 
 ## Schema
 
 `orders`: `id` (UUIDv7), `account_id`, `state`, the amounts (`currency`, `subtotal`, `voucher_code`, empty for
 none, `discount`, `total`), the address (`recipient`, `phone`, `street`, `city`, `postal_code`,
-`delivery_note`), `placed_at`, `expires_at`. Partial index `orders_pending_expires_at_idx` serves the expiry
-job.
+`delivery_note`), `payment_id`, empty until a payment succeeds, `placed_at`, `expires_at`. Partial index
+`orders_pending_expires_at_idx` serves the expiry job.
 
 `order_lines`: `order_id` and `position` (together the primary key), `product_id`, `name`, `quantity`,
 `unit_price`. `order_history`: `order_id` and `position`, `state`, `note`, `at`. Both go with their order.
 
-`order_outbox`, the events to publish, with the layout `internal/platform/outbox` asks for.
+`order_outbox`, the events to publish, and `order_inbox`, those already handled, with the layouts
+`internal/platform/outbox` and `internal/platform/inbox` ask for.
 
-Every change locks the order's row first, so of a cancel and an expiry at the same moment one wins.
+Every change locks the order's row first, so of a payment, a cancel and an expiry at the same moment one wins.
 
 ## Metrics
 
 | Counter | Counts |
 |---|---|
 | `orders_placed_total` | Orders placed |
+| `orders_paid_total` | Orders paid |
+| `revenue_minor_units_total` | What the paid orders cost, by `currency` |
 | `orders_cancelled_total` | Orders cancelled before they were paid, by `reason` |
 
 ## Public API
@@ -95,18 +117,20 @@ Every change locks the order's row first, so of a cancel and an expiry at the sa
   library only.
 - `api.go`: `(*Module).API()` returns `API`, whose `Payable(ctx, accountID, orderID)` returns what an order
   costs while it is pending and its time is not over.
-- `(*Module).Jobs()` returns the scheduled job, and `(*Module).Relay()` the component that publishes the
-  events; `internal/app` runs both.
+- `(*Module).Jobs()` returns the scheduled job, `(*Module).Relay()` the component that publishes the events
+  and `(*Module).Consumer()` the one that handles those about payments; `internal/app` runs them.
 
 ## Dependencies
 
 `account`, `cart`, `catalog`, `inventory` and `voucher`, each asked through its `API` by a gateway of the same
-name under `gateway/`, which translates their `contract/` into the module's own terms.
+name under `gateway/`, which translates their `contract/` into the module's own terms. Of `payment` it knows
+only the events: `payment` asks `order` what an order costs, never the other way round.
 
 ## Reading order
 
 1. `domain/`: `order.go`, then `errors.go`.
-2. `usecase/ports.go`, `order.go`, then `checkout.go`, `cancel_order.go` and `expire_orders.go`.
+2. `usecase/ports.go`, `order.go`, then `checkout.go`, `mark_paid.go`, `cancel_order.go` and
+   `expire_orders.go`.
 3. `gateway/voucher/vouchers.go`, for one of the five modules it asks, and `gateway/postgres/`:
    `order_repo.go`, `order_update.go`, `events.go` and `unit_of_work.go`.
 4. `transport/rest/`, `transport/cron/` and `transport/event/`.

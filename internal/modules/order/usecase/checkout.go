@@ -94,16 +94,12 @@ func (u *OrderUsecase) place(ctx context.Context, draft domain.Draft, now time.T
 }
 
 func (u *OrderUsecase) placed(order domain.OrderStored) contract.OrderPlaced {
-	lines := make([]contract.Line, len(order.Lines))
-	for i, line := range order.Lines {
-		lines[i] = contract.Line{ProductID: line.ProductID, Quantity: line.Quantity, UnitPrice: line.UnitPrice}
-	}
 	return contract.OrderPlaced{
 		EventID:     u.deps.IDs.NewID(),
 		OrderID:     order.ID,
 		AccountID:   order.AccountID,
 		At:          order.PlacedAt,
-		Lines:       lines,
+		Lines:       eventLinesOf(order.Lines),
 		Subtotal:    order.Subtotal,
 		Discount:    order.Discount,
 		Total:       order.Total,

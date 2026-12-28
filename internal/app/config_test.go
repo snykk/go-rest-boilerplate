@@ -10,12 +10,17 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/ratelimit"
 )
 
-// jwtSecret is a JWT secret of the 32 bytes the account module requires at least.
-const jwtSecret = "0123456789abcdef0123456789abcdef"
+const (
+	// jwtSecret is a JWT secret of the 32 bytes the account module requires at least.
+	jwtSecret = "0123456789abcdef0123456789abcdef"
+	// providerKey and webhookSecret are what the store and its payment provider share.
+	providerKey   = "test-provider-key"
+	webhookSecret = "test-webhook-secret"
+)
 
 // LoadConfig reads the platform's settings, those of the platform packages that read their own and every
-// module's from one source, and reports the problems of all of them in one error, the development JWT secret in
-// production among them: the value .env.example publishes, whatever that file says.
+// module's from one source, and reports the problems of all of them in one error, the development secrets in
+// production among them: the values .env.example publishes, whatever that file says.
 func TestLoadConfig(t *testing.T) {
 	tCases := []struct {
 		name         string
@@ -25,20 +30,23 @@ func TestLoadConfig(t *testing.T) {
 		{
 			name: "valid settings give the platform's, the packages' and the modules' configuration",
 			env: map[string]string{
-				"DATABASE_URL":          "postgres://x",
-				"REDIS_URL":             "redis://x",
-				"RATE_LIMIT_LOGIN":      "5/s",
-				"MAIL_SMTP_ADDR":        "mail:25",
-				"ARTICLE_MAX_PAGE_SIZE": "50",
-				"ACCOUNT_JWT_SECRET":    jwtSecret,
-				"ACCOUNT_ACCESS_TTL":    "5m",
-				"CATALOG_CURRENCY":      "IDR",
-				"VOUCHER_MAX_PAGE_SIZE": "50",
-				"OUTBOX_BATCH_SIZE":     "10",
-				"STREAM_CONCURRENCY":    "2",
-				"LEASE_TTL":             "1m",
-				"IDEMPOTENCY_TTL":       "1h",
-				"ORDER_PAYMENT_WINDOW":  "30m",
+				"DATABASE_URL":              "postgres://x",
+				"REDIS_URL":                 "redis://x",
+				"RATE_LIMIT_LOGIN":          "5/s",
+				"MAIL_SMTP_ADDR":            "mail:25",
+				"ARTICLE_MAX_PAGE_SIZE":     "50",
+				"ACCOUNT_JWT_SECRET":        jwtSecret,
+				"ACCOUNT_ACCESS_TTL":        "5m",
+				"CATALOG_CURRENCY":          "IDR",
+				"VOUCHER_MAX_PAGE_SIZE":     "50",
+				"OUTBOX_BATCH_SIZE":         "10",
+				"STREAM_CONCURRENCY":        "2",
+				"LEASE_TTL":                 "1m",
+				"IDEMPOTENCY_TTL":           "1h",
+				"ORDER_PAYMENT_WINDOW":      "30m",
+				"PAYMENT_PROVIDER_API_KEY":  providerKey,
+				"PAYMENT_WEBHOOK_SECRET":    webhookSecret,
+				"PAYMENT_WEBHOOK_TOLERANCE": "1m",
 			},
 		},
 		{
@@ -54,6 +62,7 @@ func TestLoadConfig(t *testing.T) {
 				"LEASE_TTL":             "0s",
 				"IDEMPOTENCY_TTL":       "0s",
 				"ORDER_PAYMENT_WINDOW":  "1s",
+				"PAYMENT_CALL_TIMEOUT":  "0s",
 			},
 			wantProblems: []string{
 				"DATABASE_URL",
@@ -69,18 +78,27 @@ func TestLoadConfig(t *testing.T) {
 				"LEASE_TTL",
 				"IDEMPOTENCY_TTL",
 				"ORDER_PAYMENT_WINDOW",
+				"PAYMENT_PROVIDER_API_KEY",
+				"PAYMENT_WEBHOOK_SECRET",
+				"PAYMENT_CALL_TIMEOUT",
 			},
 		},
 		{
-			name: "the development secret is the one .env.example publishes",
+			name: "the development secrets are those .env.example publishes",
 			env: map[string]string{
 				"APP_ENV":                   "production",
 				"DATABASE_URL":              "postgres://x",
 				"REDIS_URL":                 "redis://x",
 				"HTTP_CORS_ALLOWED_ORIGINS": "https://store.example.com",
 				"ACCOUNT_JWT_SECRET":        envExampleValue(t, "ACCOUNT_JWT_SECRET"),
+				"PAYMENT_PROVIDER_API_KEY":  envExampleValue(t, "PAYMENT_PROVIDER_API_KEY"),
+				"PAYMENT_WEBHOOK_SECRET":    envExampleValue(t, "PAYMENT_WEBHOOK_SECRET"),
 			},
-			wantProblems: []string{"ACCOUNT_JWT_SECRET: must not be the development value in production"},
+			wantProblems: []string{
+				"ACCOUNT_JWT_SECRET: must not be the development value in production",
+				"PAYMENT_PROVIDER_API_KEY: must not be the development value in production",
+				"PAYMENT_WEBHOOK_SECRET: must not be the development value in production",
+			},
 		},
 		{
 			name: "the development JWT secret in production is reported with the other problems",
@@ -123,6 +141,9 @@ func TestLoadConfig(t *testing.T) {
 				t.Errorf("LoadConfig = outbox batch size %d, stream concurrency %d, lease TTL %v, idempotency TTL %v, "+
 					"payment window %v; want 10, 2, 1m, 1h, 30m", got.Outbox.BatchSize, got.Stream.Concurrency,
 					got.Lease.TTL, got.Idempotency.TTL, got.Order.PaymentWindow)
+			}
+			if got.Payment.WebhookTolerance != time.Minute {
+				t.Errorf("LoadConfig = webhook tolerance %v, want 1m", got.Payment.WebhookTolerance)
 			}
 			wantLimits := ratelimit.Config{
 				Public: ratelimit.Limit{

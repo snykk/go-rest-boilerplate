@@ -3,6 +3,7 @@ package domain_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -117,10 +118,24 @@ func TestOrderCancel(t *testing.T) {
 		name        string
 		state       domain.State
 		want        error
+		wantState   domain.State
 		wantHistory int
 	}{
-		{name: "a pending order", state: domain.StatePending, wantHistory: 2},
-		{name: "a cancelled order", state: domain.StateCancelled, want: domain.ErrInvalidTransition, wantHistory: 1},
+		{name: "a pending order", state: domain.StatePending, wantState: domain.StateCancelled, wantHistory: 2},
+		{
+			name:        "a paid order",
+			state:       domain.StatePaid,
+			want:        domain.ErrInvalidTransition,
+			wantState:   domain.StatePaid,
+			wantHistory: 1,
+		},
+		{
+			name:        "a cancelled order",
+			state:       domain.StateCancelled,
+			want:        domain.ErrInvalidTransition,
+			wantState:   domain.StateCancelled,
+			wantHistory: 1,
+		},
 	}
 
 	for _, tc := range tCases {
@@ -133,8 +148,8 @@ func TestOrderCancel(t *testing.T) {
 				t.Fatalf("Cancel = %v, want %v", err, tc.want)
 			}
 			stored := order.Stored()
-			if stored.State != domain.StateCancelled || len(stored.History) != tc.wantHistory {
-				t.Fatalf("order = %+v, want cancelled with %d history entries", stored, tc.wantHistory)
+			if stored.State != tc.wantState || len(stored.History) != tc.wantHistory {
+				t.Fatalf("order = %+v, want %s with %d history entries", stored, tc.wantState, tc.wantHistory)
 			}
 			entry := domain.HistoryEntry{State: domain.StateCancelled, Note: "customer", At: cancelledAt}
 			if tc.want == nil && stored.History[1] != entry {
@@ -157,6 +172,7 @@ func TestOrderExpire(t *testing.T) {
 	}{
 		{name: "before its expiry", state: domain.StatePending, now: expiresAt.Add(-time.Second), wantPayable: true},
 		{name: "at its expiry", state: domain.StatePending, now: expiresAt, wantExpired: true},
+		{name: "a paid order", state: domain.StatePaid, now: expiresAt.Add(time.Hour)},
 		{name: "an order cancelled before", state: domain.StateCancelled, now: expiresAt.Add(time.Hour)},
 		{name: "a cancelled order in its time", state: domain.StateCancelled, now: baseTime},
 	}
@@ -174,6 +190,69 @@ func TestOrderExpire(t *testing.T) {
 				t.Errorf("state = %s, want cancelled", order.Stored().State)
 			}
 		})
+	}
+}
+
+// A payment pays a pending order, whether or not its time is over. On a cancelled one it is only recorded, and a paid
+// one keeps the payment it has.
+func TestOrderPay(t *testing.T) {
+	paidAt := baseTime.Add(time.Hour)
+	tCases := []struct {
+		name        string
+		state       domain.State
+		want        bool
+		wantState   domain.State
+		wantPayment string
+		wantHistory []domain.HistoryEntry
+	}{
+		{
+			name:        "a pending order",
+			state:       domain.StatePending,
+			want:        true,
+			wantState:   domain.StatePaid,
+			wantPayment: "payment-1",
+			wantHistory: []domain.HistoryEntry{{State: domain.StatePaid, At: paidAt}},
+		},
+		{
+			name:        "a cancelled order",
+			state:       domain.StateCancelled,
+			wantState:   domain.StateCancelled,
+			wantPayment: "payment-1",
+			wantHistory: []domain.HistoryEntry{
+				{State: domain.StateCancelled, Note: "paid after it was cancelled", At: paidAt},
+			},
+		},
+		{name: "a paid order", state: domain.StatePaid, wantState: domain.StatePaid},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			order := orderIn(tc.state)
+
+			got := order.Pay("payment-1", paidAt)
+
+			stored := order.Stored()
+			if got != tc.want || stored.State != tc.wantState || stored.PaymentID != tc.wantPayment {
+				t.Errorf("Pay = %t, %s by %q, want %t, %s by %q",
+					got, stored.State, stored.PaymentID, tc.want, tc.wantState, tc.wantPayment)
+			}
+			if added := stored.History[1:]; !slices.Equal(added, tc.wantHistory) {
+				t.Errorf("history = %+v, want %+v added", added, tc.wantHistory)
+			}
+		})
+	}
+}
+
+// A payment that failed is recorded with its reason and changes nothing else.
+func TestOrderRecordPaymentFailure(t *testing.T) {
+	order, failedAt := orderIn(domain.StatePending), baseTime.Add(time.Minute)
+
+	order.RecordPaymentFailure("card_declined", failedAt)
+
+	stored := order.Stored()
+	want := domain.HistoryEntry{State: domain.StatePending, Note: "payment failed: card_declined", At: failedAt}
+	if stored.State != domain.StatePending || stored.PaymentID != "" || stored.History[1] != want {
+		t.Errorf("order = %+v, want it pending with %+v last", stored, want)
 	}
 }
 

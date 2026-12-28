@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-# Build stage: both binaries, static and stripped. BUILDPLATFORM and TARGETOS/TARGETARCH come from
+# Build stage: the binaries, static and stripped. BUILDPLATFORM and TARGETOS/TARGETARCH come from
 # `docker buildx` for multi-arch builds; a plain `docker build` targets the local platform.
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 
@@ -22,7 +22,18 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     pkg=github.com/snykk/go-rest-boilerplate/internal/platform/buildinfo && \
     flags="-s -w -X ${pkg}.version=${VERSION} -X ${pkg}.commit=${COMMIT}" && \
     go build -trimpath -ldflags="${flags}" -o /out/server ./cmd/server && \
-    go build -trimpath -ldflags="${flags}" -o /out/migrate ./cmd/migrate
+    go build -trimpath -ldflags="${flags}" -o /out/migrate ./cmd/migrate && \
+    go build -trimpath -ldflags="${flags}" -o /out/fakepay ./cmd/fakepay
+
+# The fake payment provider, for development only: docker build --target fakepay.
+FROM gcr.io/distroless/static-debian12:nonroot AS fakepay
+
+WORKDIR /app
+COPY --from=builder /out/fakepay /app/
+
+USER nonroot:nonroot
+EXPOSE 8090
+ENTRYPOINT ["/app/fakepay"]
 
 # Runtime stage: distroless static, no shell, runs as nonroot. The migrations are embedded in /app/migrate.
 FROM gcr.io/distroless/static-debian12:nonroot

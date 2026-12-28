@@ -6,7 +6,9 @@ import (
 	"log/slog"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	goredis "github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/gateway/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/gateway/cart"
@@ -29,9 +31,13 @@ import (
 
 // Deps are what the order module takes from the application.
 type Deps struct {
-	Pool   *pgxpool.Pool
-	Log    *slog.Logger
-	Meters metric.MeterProvider
+	Pool *pgxpool.Pool
+	// Redis carries the events of the payment module, which the module reads as Streams says.
+	Redis   *goredis.Client
+	Streams stream.Config
+	Log     *slog.Logger
+	Tracers trace.TracerProvider
+	Meters  metric.MeterProvider
 	// Publisher takes the module's events to their stream, as Outbox says.
 	Publisher *stream.Publisher
 	Outbox    outbox.Config
@@ -44,13 +50,14 @@ type Deps struct {
 	Config    Config
 }
 
-// Module serves the checkout and the order endpoints, the API other modules call, the module's scheduled job and the
-// relay of its events.
+// Module serves the checkout and the order endpoints, the API other modules call, the module's scheduled job, the relay
+// of its events and its reactions to payments.
 type Module struct {
-	rest   *rest.Handler
-	orders *metered
-	relay  *outbox.Relay
-	log    *slog.Logger
+	rest     *rest.Handler
+	orders   *metered
+	relay    *outbox.Relay
+	consumer *stream.Consumer
+	log      *slog.Logger
 }
 
 // New builds the order module over deps.
@@ -70,10 +77,11 @@ func New(deps Deps) *Module {
 		PageSize:      usecase.PageSize{Default: deps.Config.DefaultPageSize, Max: deps.Config.MaxPageSize},
 	}), deps.Meters)
 	return &Module{
-		rest:   rest.NewHandler(orders, deps.Log),
-		orders: orders,
-		relay:  event.NewRelay(deps.Pool, postgres.OutboxTable, deps.Publisher, deps.Outbox, deps.Log, deps.Meters),
-		log:    deps.Log,
+		rest:     rest.NewHandler(orders, deps.Log),
+		orders:   orders,
+		relay:    event.NewRelay(deps.Pool, postgres.OutboxTable, deps.Publisher, deps.Outbox, deps.Log, deps.Meters),
+		consumer: event.NewConsumer(deps.Redis, orders, deps.Streams, deps.Log, deps.Tracers, deps.Meters),
+		log:      deps.Log,
 	}
 }
 
@@ -90,6 +98,11 @@ func (m *Module) Jobs() []cron.Job {
 // Relay returns the component that publishes the module's events to contract.Stream.
 func (m *Module) Relay() lifecycle.Component {
 	return m.relay
+}
+
+// Consumer returns the component that applies what becomes of payments to their orders, until its context ends.
+func (m *Module) Consumer() lifecycle.Component {
+	return m.consumer
 }
 
 // RegisterRoutes adds the endpoints relative to the prefixes of the groups they go on. orders must let any signed-in
