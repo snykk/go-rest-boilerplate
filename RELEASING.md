@@ -81,13 +81,17 @@ A change to the repository's tooling, such as CI or the release workflow, is a p
    `bash .github/scripts/release.sh tag-message vX.Y.Z "<title>"` previews the message of the tag, and
    `bash .github/scripts/release.sh notes vX.Y.Z` the notes of the GitHub Release once the tag exists.
 
-4. Push the topic branches and the release branch, and wait until CI passes on the release branch:
+4. Push the topic branches and the release branch, and wait until the `CI` and `Security` workflows pass on the
+   release branch:
 
    ```sh
    git push origin feat/x release/vX.Y.Z
    gh run list --branch release/vX.Y.Z
    gh run watch <run id> --exit-status
    ```
+
+   `Security` can fail on code the release did not touch, when a vulnerability of a dependency was published
+   since the last release. Upgrade the dependency on a topic branch of its own and merge it into the release.
 
 5. Open a pull request from the release branch into `master`, titled `go-rest-boilerplate <what it brings>
    release`, such as `go-rest-boilerplate modular core release`:
@@ -238,6 +242,10 @@ which names the files, and a line that lags behind `master`'s newest version get
 known before a sync is tried. Run it by hand with `gh workflow run examples.yml`. Before a release of
 `master` is merged, run the same check locally on its pushed release branch:
 `bash .github/scripts/examples.sh check origin/release/vX.Y.Z`.
+
+The weekly run of the `Security` workflow scans every line beside `master`, and also runs by hand, with
+`gh workflow run security.yml`. A line it fails takes the fix from its next sync, or in a release of its own
+when that is far away.
 
 After a line's release, the next release of `master` updates the line's row in the README's Examples table
 and moves every link to the line's previous tag, in the README and the guides, to its new tag, after checking
