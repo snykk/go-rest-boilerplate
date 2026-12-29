@@ -23,6 +23,12 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Fixed
+
+- **A vulnerable dependency**: `golang.org/x/net` moves from v0.62.0 to v0.64.0, past
+  [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), an excessive use of CPU in `ReverseProxy`, and
+  `golang.org/x/crypto` follows to v0.60.0.
+
 ## [v0.6.0] - 2026-12-05
 
 The eighth release shows where an error came from on the two paths that still lost it:
