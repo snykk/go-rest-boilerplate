@@ -34,6 +34,10 @@ Changes on `master` that are not in a release yet.
 - **A vulnerable dependency**: `golang.org/x/net` moves from v0.62.0 to v0.64.0, past
   [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), an excessive use of CPU in `ReverseProxy`, and
   `golang.org/x/crypto` follows to v0.60.0.
+- **Validation problems that name nested fields**: `field` is now the path of the field in the body, such as
+  `address.city` or `items[1].quantity`, instead of its last name alone, which two fields could share. An
+  invalid entry of a map is reported under the map's name, so its key, a submitted value, no longer reaches
+  the response or the log. A field at the top of the body keeps its name.
 
 ## [v0.6.0] - 2026-12-05
 

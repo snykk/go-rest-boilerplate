@@ -144,6 +144,8 @@ required"}]`. Every response carries `X-Request-ID`. The error codes of each end
 module card, [internal/modules/article/README.md](internal/modules/article/README.md), and in the OpenAPI
 document at `/swagger/doc.json`.
 
+`field` is the path of the invalid field in the body, such as `title` or `items[1].quantity`.
+
 ## Observability
 
 - **Logs.**
