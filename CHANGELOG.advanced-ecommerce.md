@@ -20,6 +20,13 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Changed
+
+- **Built on master v0.6.1**: the line merges master's v0.6.1, whose changes [CHANGELOG.md](CHANGELOG.md) lists. The
+  weekly security scan now covers this line, a nested field of a refused body is named by its path, and the test
+  commands of the README run in an interactive zsh. The upgrade of `golang.org/x/net` was already in
+  `advanced-ecommerce/v0.6.0`.
+
 ## [advanced-ecommerce/v0.6.0] - 2026-12-29
 
 The first release of the advanced example grows the core into the backend of an online store, on master
