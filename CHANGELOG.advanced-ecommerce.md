@@ -20,12 +20,18 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+## [advanced-ecommerce/v0.6.1] - 2026-12-29
+
+The second release of the advanced example builds it on master v0.6.1: the weekly security scan now covers the
+line, and a validation problem names a nested field by its path. The store itself does not change.
+
 ### Changed
 
 - **Built on master v0.6.1**: the line merges master's v0.6.1, whose changes [CHANGELOG.md](CHANGELOG.md) lists. The
   weekly security scan now covers this line, a nested field of a refused body is named by its path, and the test
   commands of the README run in an interactive zsh. The upgrade of `golang.org/x/net` was already in
   `advanced-ecommerce/v0.6.0`.
+  ([bb29b52](https://github.com/snykk/go-rest-boilerplate/commit/bb29b52a7774304031a43d0464d7e438fe675ab4))
 
 ## [advanced-ecommerce/v0.6.0] - 2026-12-29
 
@@ -114,4 +120,5 @@ webhook never comes, and shipping are for later releases of the line.
   `ReverseProxy`. `golang.org/x/crypto` follows to v0.60.0.
   ([3a1d14a](https://github.com/snykk/go-rest-boilerplate/commit/3a1d14a37ec97109899acc43914f7ec0e44e2872))
 
+[advanced-ecommerce/v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.0...advanced-ecommerce/v0.6.1
 [advanced-ecommerce/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...advanced-ecommerce/v0.6.0
