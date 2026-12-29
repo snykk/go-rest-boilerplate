@@ -277,17 +277,20 @@ step with `master`.
 
 | Line | Built on | Modules | What it shows | Start |
 |---|---|---|---|---|
-| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/advanced-ecommerce`](https://github.com/snykk/go-rest-boilerplate/tree/examples/advanced-ecommerce) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `account`, `catalog`, `inventory`, `voucher`, `cart`, `order`, `payment`, `notification` | An online store's backend, from the cart to an order paid by webhook: steps across modules without a shared transaction, an outbox and Redis Streams, scheduled jobs under a lease, a cache, rate limits, idempotency keys and a fake payment provider | `git clone --branch examples/advanced-ecommerce https://github.com/snykk/go-rest-boilerplate.git` |
 
-**Learning path.** Start on `master`, then go on to a line:
+**Learning path.** Start on `master`, then go on to `examples/standard-blog`, then to `examples/advanced-ecommerce`:
 
 1. On `master`, read [AGENTS.md](AGENTS.md) for the rules of the code, the
    [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
    endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
-2. On the line, read the section of its README named after it, such as
-   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/README.md#examples-standard-blog),
-   for what the line adds and how to run it. Its
-   [learning path](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/README.md#learning-path)
+2. On each line, read the section of its README named after it,
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#examples-standard-blog) and
+   [Examples: advanced-ecommerce](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#examples-advanced-ecommerce),
+   for what the line adds and how to run it. The section's learning path, of
+   [the standard line](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#learning-path) and of
+   [the advanced one](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#learning-path),
    then walks the line's commits in order, one step per commit.
 
 ## Testing
