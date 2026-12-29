@@ -75,11 +75,18 @@ refuses `APP_ENV=production`.
 Requires Go 1.26 or newer and a PostgreSQL server.
 
 ```sh
-cp .env.example .env      # then point DATABASE_URL at your database
+cp .env.example .env
+```
+
+Point `DATABASE_URL` in `.env` at your database, then:
+
+```sh
 make migrate-up
-make seed     # optional, development only: an editor, a reader, three articles and two comments
+make seed
 make run
 ```
+
+`make seed` is optional and for development only: it creates an editor, a reader, three articles and two comments.
 
 `make help` lists every target. [AGENTS.md](AGENTS.md) holds the rules for changing the code: architecture,
 conventions, and the definition of done.
@@ -119,14 +126,15 @@ the patterns you need.
 ### Run it
 
 ```sh
-make docker-up        # Postgres, the migrations, Mailpit and the API on :8080
+make docker-up
 docker compose -f deployment/compose.yml --profile seed run --build --rm seed
 ```
 
-The second command is the seed data; `--rm` leaves no stopped container behind for `make docker-down` to miss.
-Mailpit's inbox, with the emails the API sends, is at <http://localhost:8025>. `make docker-down` stops the
-stack and deletes its database volume. With your own PostgreSQL, as in
-[Local development](#local-development), `make seed` creates the same data; run it after `make migrate-up`.
+`make docker-up` starts Postgres, the migrations, Mailpit and the API on `:8080`. The second command is the
+seed data; `--rm` leaves no stopped container behind for `make docker-down` to miss. Mailpit's inbox, with the
+emails the API sends, is at <http://localhost:8025>. `make docker-down` stops the stack and deletes its
+database volume. With your own PostgreSQL, as in [Local development](#local-development), `make seed` creates
+the same data; run it after `make migrate-up`.
 
 The seed accounts are `editor@example.com` with the password `editor-password` and `reader@example.com` with
 `reader-password`. Their emails and passwords come from the `SEED_` settings, and running the seed again adds
@@ -151,11 +159,14 @@ login() {
 editor=$(login editor@example.com editor-password)
 article=$(curl -s -X POST $api/articles -H "$json" -H "Authorization: Bearer $editor" \
   -d '{"slug":"my-first-post","title":"My first post","body":"Written by an editor."}' | field id)
-curl -s -o /dev/null -w '%{http_code}\n' $api/articles/$article                 # 404: a draft is not public
-curl -s $api/articles/drafts -H "Authorization: Bearer $editor"                  # the editor's drafts
+curl -s -o /dev/null -w '%{http_code}\n' $api/articles/$article
+curl -s $api/articles/drafts -H "Authorization: Bearer $editor"
 curl -s -X POST $api/articles/$article/publish -H "Authorization: Bearer $editor"
-curl -s $api/articles/$article                                                    # now anyone can read it
+curl -s $api/articles/$article
 ```
+
+The first read answers 404, since a draft is not public; the editor finds it among the drafts. Once it is
+published, anyone reads it.
 
 **A reader comments; only an editor writes articles.**
 
@@ -163,36 +174,41 @@ curl -s $api/articles/$article                                                  
 reader=$(login reader@example.com reader-password)
 curl -s -X POST $api/comments -H "$json" -H "Authorization: Bearer $reader" \
   -d "{\"article_id\":\"$article\",\"body\":\"Nice post.\"}"
-curl -s "$api/comments?article_id=$article"                                       # anyone lists the comments
+curl -s "$api/comments?article_id=$article"
 curl -s -X POST $api/articles -H "$json" -H "Authorization: Bearer $reader" \
-  -d '{"slug":"nope","title":"Nope","body":"A reader may not."}'                  # 403 forbidden
+  -d '{"slug":"nope","title":"Nope","body":"A reader may not."}'
 ```
+
+Anyone lists the comments; the reader's article is refused with 403 `forbidden`.
 
 **Deleting the article removes its comments.**
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $api/articles/$article -H "Authorization: Bearer $editor"   # 204
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $api/articles/$article -H "Authorization: Bearer $editor"
 ```
 
-The comment module removes the article's comments when it handles `ArticleDeleted`. No request shows that:
-listing the comments of a deleted article answers 404 `not_found` because the article is gone, whether its
-comments are or not. The integration test "deleting an article deletes its comments" in `internal/app` counts
-the article's rows in the `comments` table and finds none left.
+It answers 204. The comment module removes the article's comments when it handles `ArticleDeleted`. No request
+shows that: listing the comments of a deleted article answers 404 `not_found` because the article is gone,
+whether its comments are or not. The integration test "deleting an article deletes its comments" in
+`internal/app` counts the article's rows in the `comments` table and finds none left.
 
 **A new account registers, verifies the email, signs in, refreshes and signs out.**
 
 ```sh
 curl -s -X POST $api/auth/register -H "$json" \
   -d '{"email":"ada@example.com","password":"correct-horse-battery","display_name":"Ada"}'
-sleep 1                                                                          # the mail goes out in the background
+sleep 1
 code=$(curl -s -G localhost:8025/api/v1/search --data-urlencode 'query=to:ada@example.com' \
-  | sed -E 's/.*verify your email address: ([0-9]{6}).*/\1/')                      # or read it at http://localhost:8025
-curl -s -X POST $api/auth/verification -H "$json" -d "{\"email\":\"ada@example.com\",\"code\":\"$code\"}"   # 204
+  | sed -E 's/.*verify your email address: ([0-9]{6}).*/\1/')
+curl -s -X POST $api/auth/verification -H "$json" -d "{\"email\":\"ada@example.com\",\"code\":\"$code\"}"
 pair=$(curl -s -X POST $api/auth/login -H "$json" -d '{"email":"ada@example.com","password":"correct-horse-battery"}')
 curl -s $api/users/me -H "Authorization: Bearer $(echo "$pair" | field access_token)"
 pair=$(curl -s -X POST $api/auth/refresh -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}")
-curl -s -X POST $api/auth/logout -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}"   # 204
+curl -s -X POST $api/auth/logout -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}"
 ```
+
+The `sleep` leaves the mail, which goes out in the background, the time to arrive; the code can also be read at
+<http://localhost:8025>. The verification and the sign-out answer 204 without a body.
 
 The password reset is the same shape: `POST /v1/auth/password/forgot` mails a token that
 `POST /v1/auth/password/reset` takes with the new password.
@@ -367,6 +383,8 @@ module cards, [internal/modules/article/README.md](internal/modules/article/READ
 [internal/modules/comment/README.md](internal/modules/comment/README.md), and in the OpenAPI document at
 `/swagger/doc.json`.
 
+`field` is the path of the invalid field in the body, such as `title` or `items[1].quantity`.
+
 ## Observability
 
 - **Logs.**
@@ -499,26 +517,32 @@ step with `master`.
 
 | Line | Built on | Modules | What it shows | Start |
 |---|---|---|---|---|
-| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/advanced-ecommerce`](https://github.com/snykk/go-rest-boilerplate/tree/examples/advanced-ecommerce) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `account`, `catalog`, `inventory`, `voucher`, `cart`, `order`, `payment`, `notification` | An online store's backend, from the cart to an order paid by webhook: steps across modules without a shared transaction, an outbox and Redis Streams, scheduled jobs under a lease, a cache, rate limits, idempotency keys and a fake payment provider | `git clone --branch examples/advanced-ecommerce https://github.com/snykk/go-rest-boilerplate.git` |
 
-**Learning path.** Start on `master`, then go on to a line:
+**Learning path.** Start on `master`, then go on to `examples/standard-blog`, then to `examples/advanced-ecommerce`:
 
 1. On `master`, read [AGENTS.md](AGENTS.md) for the rules of the code, the
    [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
    endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
-2. On the line, read the section of its README named after it, such as
-   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/README.md#examples-standard-blog),
-   for what the line adds and how to run it. Its
-   [learning path](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/README.md#learning-path)
+2. On each line, read the section of its README named after it,
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#examples-standard-blog) and
+   [Examples: advanced-ecommerce](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#examples-advanced-ecommerce),
+   for what the line adds and how to run it. The section's learning path, of
+   [the standard line](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#learning-path) and of
+   [the advanced one](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#learning-path),
    then walks the line's commits in order, one step per commit.
 
 ## Testing
 
 ```sh
-make test               # unit tests and the architecture test
-make test-integration   # also the tests against Postgres in Docker
+make test
+make test-integration
 make lint
 ```
+
+`make test` runs the unit tests and the architecture test; `make test-integration` also runs the tests against
+Postgres in Docker.
 
 - **Unit tests** are table-driven, one test function per unit, with gomock mocks generated by `make generate`.
 - **Integration tests** carry the build tag `integration`. Each test binary starts one Postgres container,
@@ -540,6 +564,7 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.4.2`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.2) | go-rest-boilerplate examples hub release | The Examples section, guide links to the standard example, and a weekly merge check of the example lines |
 | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | go-rest-boilerplate request logging release | Request data, caller and the origin of errors in each request's record, with levels that decide what is written |
 | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | go-rest-boilerplate error origins release | Where a failed transaction or event handler broke, in its log record (`database.InTransaction`); the examples hub on `standard-blog/v0.5.0` |
+| [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | go-rest-boilerplate security scans release | A vulnerable dependency upgraded, security scans of release branches and example lines, invalid fields named by their path; the examples hub on both lines at `v0.6.0` |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.

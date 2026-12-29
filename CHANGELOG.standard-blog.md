@@ -14,6 +14,17 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+### Changed
+
+- **Built on master v0.6.1**: the line merges master's v0.6.1, whose changes [CHANGELOG.md](CHANGELOG.md) lists. It
+  closes [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) in `golang.org/x/net`, brings the weekly security scan to
+  this line, and names a nested field of a refused body by its path.
+
+### Fixed
+
+- **README commands that run in zsh**: the commands of the example's sections carry no comment behind them, which an
+  interactive zsh takes as arguments: `make docker-up` ended in an error, and `curl` asked for more addresses.
+
 ## [standard-blog/v0.6.0] - 2026-12-08
 
 The third release of the standard example builds it on master v0.6.0 and takes up its error origins: the

@@ -26,9 +26,9 @@ In scope are bugs in this repository that let a request or a configuration:
 - forge the client IP or another value the server trusts;
 - crash the process, or exhaust its memory or connections beyond the configured limits.
 
-Out of scope are vulnerabilities in dependencies that are already public, which the weekly `govulncheck`
-scan tracks and which belong upstream; weaknesses of the deployment around the service, such as TLS or the
-database's network; and code that a project changed after copying the boilerplate.
+Out of scope are vulnerabilities in dependencies that are already public, which `govulncheck` tracks
+every week on `master` and the example lines, and which belong upstream; weaknesses of the deployment around
+the service, such as TLS or the database's network; and code that a project changed after copying the boilerplate.
 
 ## Supported versions
 
