@@ -83,7 +83,7 @@ func (c *Client) Do(req *http.Request, idempotent bool) (*http.Response, error) 
 		attempts += c.retries
 	}
 
-	resp, err := c.client.Do(req) //nolint:gosec // Do sends the request its caller built, to the URL the caller chose
+	resp, err := c.client.Do(req) // #nosec G704 -- Do sends the request its caller built, to the URL the caller chose
 	attempt := 1
 	for ; attempt < attempts && retryable(req.Context(), resp, err); attempt++ {
 		if !sleep(req.Context(), c.delay(attempt)) {
@@ -94,7 +94,7 @@ func (c *Client) Do(req *http.Request, idempotent bool) (*http.Response, error) 
 			break
 		}
 		discard(resp)
-		resp, err = c.client.Do(again) //nolint:gosec // a copy of the caller's request, to the URL the caller chose
+		resp, err = c.client.Do(again) // #nosec G704 -- a copy of the caller's request, to the URL the caller chose
 	}
 
 	c.record(req, resp, err, attempt, time.Since(start))
@@ -107,7 +107,7 @@ func (c *Client) delay(n int) time.Duration {
 	for i := 1; i < n && delay <= maxDelay/2; i++ {
 		delay *= 2
 	}
-	return delay + rand.N(delay/2+1) //nolint:gosec // jitter spreads retries out and needs no unpredictable numbers
+	return delay + rand.N(delay/2+1) // #nosec G404 -- jitter spreads retries out and needs no unpredictable numbers
 }
 
 // record logs the call of req that ended with resp or err after attempts, as Do describes.
