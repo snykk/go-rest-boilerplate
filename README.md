@@ -311,6 +311,7 @@ and back-in-stock emails.
 | Release | Built on | What it brings |
 |---|---|---|
 | [`advanced-ecommerce/v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.0) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | The store from the catalog to a paid order: eight modules, the platform packages for events, scheduled jobs, limits and idempotency under them, a fake payment provider, seed data and a smoke test |
+| [`advanced-ecommerce/v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.1) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | Master's security scans release on the line: a weekly vulnerability scan, and invalid fields named by their path |
 
 Each release is a tag `advanced-ecommerce/vX.Y.Z` on `examples/advanced-ecommerce`, built on a release of
 `master`; [CHANGELOG.advanced-ecommerce.md](CHANGELOG.advanced-ecommerce.md) records what each one changed.
@@ -507,6 +508,8 @@ required"}]`. Every response carries `X-Request-ID`. The error codes of each end
 cards of the modules, linked [above](#what-it-adds-to-master), and in the OpenAPI document at
 `/swagger/doc.json`.
 
+`field` is the path of the invalid field in the body, such as `title` or `items[1].quantity`.
+
 ## Observability
 
 - **Logs.**
@@ -642,26 +645,32 @@ step with `master`.
 
 | Line | Built on | Modules | What it shows | Start |
 |---|---|---|---|---|
-| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/advanced-ecommerce`](https://github.com/snykk/go-rest-boilerplate/tree/examples/advanced-ecommerce) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `account`, `catalog`, `inventory`, `voucher`, `cart`, `order`, `payment`, `notification` | An online store's backend, from the cart to an order paid by webhook: steps across modules without a shared transaction, an outbox and Redis Streams, scheduled jobs under a lease, a cache, rate limits, idempotency keys and a fake payment provider | `git clone --branch examples/advanced-ecommerce https://github.com/snykk/go-rest-boilerplate.git` |
 
-**Learning path.** Start on `master`, then go on to a line:
+**Learning path.** Start on `master`, then go on to `examples/standard-blog`, then to `examples/advanced-ecommerce`:
 
 1. On `master`, read [AGENTS.md](AGENTS.md) for the rules of the code, the
    [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
    endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
-2. On the line, read the section of its README named after it, such as
-   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/README.md#examples-standard-blog),
-   for what the line adds and how to run it. Its
-   [learning path](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.5.0/README.md#learning-path)
+2. On each line, read the section of its README named after it,
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#examples-standard-blog) and
+   [Examples: advanced-ecommerce](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#examples-advanced-ecommerce),
+   for what the line adds and how to run it. The section's learning path, of
+   [the standard line](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#learning-path) and of
+   [the advanced one](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#learning-path),
    then walks the line's commits in order, one step per commit.
 
 ## Testing
 
 ```sh
-make test               # unit tests and the architecture test
-make test-integration   # also the tests against Postgres and Redis in Docker
+make test
+make test-integration
 make lint
 ```
+
+`make test` runs the unit tests and the architecture test; `make test-integration` also runs the tests against
+Postgres and Redis in Docker.
 
 - **Unit tests** are table-driven, one test function per unit, with gomock mocks generated by `make generate`.
 - **Integration tests** carry the build tag `integration`. Each test binary starts one Postgres and one Redis
@@ -684,6 +693,7 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.4.2`](https://github.com/snykk/go-rest-boilerplate/tree/v0.4.2) | go-rest-boilerplate examples hub release | The Examples section, guide links to the standard example, and a weekly merge check of the example lines |
 | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | go-rest-boilerplate request logging release | Request data, caller and the origin of errors in each request's record, with levels that decide what is written |
 | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | go-rest-boilerplate error origins release | Where a failed transaction or event handler broke, in its log record (`database.InTransaction`); the examples hub on `standard-blog/v0.5.0` |
+| [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | go-rest-boilerplate security scans release | A vulnerable dependency upgraded, security scans of release branches and example lines, invalid fields named by their path; the examples hub on both lines at `v0.6.0` |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.
