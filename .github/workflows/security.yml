@@ -1,28 +1,72 @@
+# Scans the code for known vulnerabilities (govulncheck) and insecure patterns (gosec). A release branch is
+# scanned when it is pushed, before its pull request exists, and the pull request is scanned again. Every week,
+# and when the workflow runs by hand (gh workflow run security.yml), it scans the default branch and every
+# example line (examples/<line>), because GitHub runs a schedule only on the default branch. RELEASING.md
+# describes the release branches and the lines.
+
 name: Security
 
 on:
   schedule:
     - cron: "0 9 * * 1"
+  push:
+    branches: ["release/**"]
   pull_request:
     branches: [master, "examples/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  govulncheck:
+  # refs is the JSON list of the refs to scan. The empty one is the ref that started the run.
+  branches:
     runs-on: ubuntu-latest
+    outputs:
+      refs: ${{ steps.list.outputs.refs }}
+    steps:
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          refs='[""]'
+          case "$GITHUB_EVENT_NAME" in
+            schedule | workflow_dispatch)
+              refs="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/examples/" \
+                --jq '[""] + [.[].ref | ltrimstr("refs/heads/")] | tojson')"
+              ;;
+          esac
+          echo "refs=$refs" >> "$GITHUB_OUTPUT"
+
+  govulncheck:
+    name: govulncheck${{ matrix.ref && format(' ({0})', matrix.ref) }}
+    needs: branches
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(needs.branches.outputs.refs) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26"
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   gosec:
+    name: gosec${{ matrix.ref && format(' ({0})', matrix.ref) }}
+    needs: branches
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(needs.branches.outputs.refs) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
       - uses: securego/gosec@v2.30.0
         with:
           args: ./...
