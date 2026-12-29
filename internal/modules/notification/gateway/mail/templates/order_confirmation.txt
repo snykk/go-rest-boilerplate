@@ -1,0 +1,9 @@
+Hello {{.Name}},
+
+Thank you, we received your payment for the order {{.OrderID}}:
+
+{{range .Lines}}{{.Quantity}} x {{.Product}}: {{.Total}}
+{{end}}
+Subtotal: {{.Subtotal}}
+{{with .Discount}}Discount: -{{.}}
+{{end}}Total: {{.Total}}

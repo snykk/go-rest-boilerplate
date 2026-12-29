@@ -1,0 +1,65 @@
+// Package event applies what happens to orders to the vouchers held for them.
+package event
+
+import (
+	"context"
+	"log/slog"
+
+	goredis "github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order/contract"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher/usecase"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
+)
+
+//go:generate go tool mockgen -source=consumer.go -destination=consumer_mock_test.go -package=event_test
+
+// group is the consumer group the module's replicas share, so each event is handled by one of them.
+const group = "voucher"
+
+// UseCases is what the handlers need from the hold use cases. Handling an event again changes nothing.
+type UseCases interface {
+	// MarkOrdered keeps the voucher of a placed order until the order is paid or cancelled.
+	MarkOrdered(ctx context.Context, event usecase.OrderEvent) error
+	// Redeem counts the voucher of a paid order as used, and reports whether it had been released before.
+	Redeem(ctx context.Context, event usecase.OrderEvent) (overused bool, err error)
+	// Cancel gives back the voucher of a cancelled order.
+	Cancel(ctx context.Context, event usecase.OrderEvent) error
+}
+
+// Handler handles the events about orders over the module's use cases. It is safe for concurrent use when they are.
+type Handler struct {
+	useCases UseCases
+}
+
+// NewHandler returns a Handler over useCases.
+func NewHandler(useCases UseCases) *Handler {
+	return &Handler{useCases: useCases}
+}
+
+// NewConsumer returns the consumer that hands the events of contract.Stream to a Handler over useCases.
+func NewConsumer(
+	client *goredis.Client, useCases UseCases, config stream.Config, log *slog.Logger,
+	tracerProvider trace.TracerProvider, meterProvider metric.MeterProvider,
+) *stream.Consumer {
+	return stream.NewConsumer(client, contract.Stream, group, NewHandler(useCases).Handle, config, log,
+		tracerProvider, meterProvider)
+}
+
+// Handle keeps the voucher of a placed order, uses up that of a paid one and gives back that of a cancelled one. It
+// returns nil for an event of any other type, which does not concern the module, and an error for a payload that is not
+// its type's and for a use case that fails, so the event is delivered again.
+func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
+	switch record.Event.Type {
+	case contract.TypeOrderPlaced:
+		return h.orderPlaced(ctx, record.Event)
+	case contract.TypeOrderPaid:
+		return h.orderPaid(ctx, record.Event)
+	case contract.TypeOrderCancelled:
+		return h.orderCancelled(ctx, record.Event)
+	default:
+		return nil
+	}
+}

@@ -59,3 +59,65 @@ jobs:
           go-version: "1.26"
       - run: go build ./...
       - run: docker build -f deployment/Dockerfile .
+      - run: docker build --target fakepay -f deployment/Dockerfile .
+      - run: docker build --target seed -f deployment/Dockerfile .
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack
+        run: docker compose -f deployment/compose.yml up --build -d
+      - name: Wait for the API
+        run: |
+          for _ in $(seq 60); do
+            curl -fsS localhost:8080/ready && exit 0
+            sleep 2
+          done
+          echo "the API did not become ready" >&2
+          exit 1
+      - name: Seed the store
+        run: docker compose -f deployment/compose.yml --profile seed run --build --rm seed
+      - name: Buy a product as the seeded customer
+        run: |
+          api=localhost:8080/v1
+          json='Content-Type: application/json'
+          token=$(curl -fsS -X POST "$api/auth/login" -H "$json" \
+            -d '{"email":"customer@example.com","password":"customer-password"}' | jq -er .access_token)
+          auth="Authorization: Bearer $token"
+          mug=$(curl -fsS "$api/products?q=stoneware" | jq -er '.items[0].id')
+          address=$(curl -fsS "$api/account/addresses" -H "$auth" | jq -er '.items[0].id')
+          curl -fsS -X PUT "$api/cart/items/$mug" -H "$auth" -H "$json" -d '{"quantity":2}'
+          order=$(curl -fsS -X POST "$api/checkout" -H "$auth" -H "$json" -H 'Idempotency-Key: smoke-checkout' \
+            -d "{\"address_id\":\"$address\",\"voucher_code\":\"WELCOME10\"}" | jq -er .id)
+          confirm_url=$(curl -fsS -X POST "$api/orders/$order/payment" -H "$auth" -H 'Idempotency-Key: smoke-payment' \
+            | jq -er .confirm_url)
+          curl -fsS -X POST "$confirm_url" -H "$json" -d '{"token":"tok_success"}'
+          echo "order=$order" >> "$GITHUB_ENV"
+          for _ in $(seq 30); do
+            state=$(curl -fsS "$api/orders/$order" -H "$auth" | jq -er .state)
+            [ "$state" = paid ] && exit 0
+            sleep 1
+          done
+          echo "the order is $state, want paid" >&2
+          exit 1
+      - name: Find the confirmation email of the order
+        run: |
+          for _ in $(seq 30); do
+            found=$(curl -fsS -G localhost:8025/api/v1/search \
+              --data-urlencode "query=to:customer@example.com subject:confirmed \"$order\"" | jq -er .messages_count)
+            [ "$found" = 1 ] && exit 0
+            sleep 1
+          done
+          echo "Mailpit holds $found confirmations of the order, want 1" >&2
+          exit 1
+      - name: Show the logs of the stack
+        if: failure()
+        run: docker compose -f deployment/compose.yml --profile seed logs
+      - name: Stop the stack and delete its volumes
+        if: always()
+        run: docker compose -f deployment/compose.yml --profile seed down -v

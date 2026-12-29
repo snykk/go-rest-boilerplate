@@ -1,5 +1,19 @@
-# Local stack: Postgres, then the migrations once, then the API on :8080. Configuration is passed as
-# environment variables only; no .env file is read inside the containers.
+# Local stack: Postgres, Redis, Mailpit and the fake payment provider, then the migrations once, then the API on
+# :8080. Configuration is passed as environment variables only; no .env file is read inside the containers.
+#
+# Mail: the API sends through Mailpit, a mail server that keeps every message instead of delivering it. The
+# container reaches it at mailpit:1025, an API run on the host at localhost:1025; read the messages in its inbox
+# at http://localhost:8025.
+#
+# Payments: fakepay stands for a payment provider and moves no money. A buyer confirms a payment at
+# http://localhost:8090 with a test token: tok_success, tok_declined, tok_delayed or tok_silent.
+#
+# Seed data: docker compose -f deployment/compose.yml --profile seed run --build --rm seed creates a member of
+# staff and a customer (SEED_STAFF_EMAIL, SEED_STAFF_PASSWORD, SEED_CUSTOMER_EMAIL and SEED_CUSTOMER_PASSWORD set
+# them; the defaults are in the README), three categories, twelve products with their stock, and two vouchers. It
+# skips what exists, so it can run twice. It is for local development only and refuses APP_ENV=production. Run it
+# with `run --rm`, not `up seed`: the container of `up` stays behind after `down` and then points at a network
+# that no longer exists.
 #
 # Telemetry: OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318 docker compose -f deployment/compose.yml
 # --profile telemetry up --build also starts an OpenTelemetry Collector, which sends traces to Jaeger (UI at
@@ -11,6 +25,12 @@ services:
     # Checked over TCP: on a new volume the image first runs a socket-only server for initialisation.
     healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d app"], interval: 3s, timeout: 3s, retries: 20 }
     volumes: [postgres_data:/var/lib/postgresql/data]
+  redis:
+    image: redis:8-alpine
+    # The append-only file keeps streams and keys across a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, timeout: 3s, retries: 20 }
+    volumes: [redis_data:/data]
   migrate:
     build: { context: .., dockerfile: deployment/Dockerfile }
     entrypoint: ["/app/migrate", "up"]
@@ -24,14 +44,57 @@ services:
     environment:
       APP_ENV: development
       DATABASE_URL: "postgres://app:app@postgres:5432/app?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
       OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-}"
       METRICS_EXPORT_INTERVAL: "${METRICS_EXPORT_INTERVAL:-}"
       ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
+      MAIL_SMTP_ADDR: mailpit:1025
+      # A development value; a deployment sets its own random secret of at least 32 bytes.
+      ACCOUNT_JWT_SECRET: "${ACCOUNT_JWT_SECRET:-development-secret-32-bytes-long}"
+      # Development values, those of the fakepay service below.
+      PAYMENT_PROVIDER_URL: http://fakepay:8090
+      PAYMENT_PROVIDER_API_KEY: development-payment-api-key
+      PAYMENT_WEBHOOK_SECRET: development-payment-webhook-secret
+      ORDER_PAYMENT_WINDOW: "${ORDER_PAYMENT_WINDOW:-}"
     ports: ["8080:8080"]
-    depends_on: { migrate: { condition: service_completed_successfully } }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_started }
+      fakepay: { condition: service_started }
     # After SIGTERM, requests get HTTP_SHUTDOWN_TIMEOUT (10s), the components a second more, then the resources
     # up to 10s to close and flush telemetry. Docker's default of 10s would kill the process midway.
     stop_grace_period: 25s
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+  fakepay:
+    build: { context: .., dockerfile: deployment/Dockerfile, target: fakepay }
+    environment:
+      # Development values, those the API uses.
+      FAKEPAY_API_KEY: development-payment-api-key
+      FAKEPAY_WEBHOOK_SECRET: development-payment-webhook-secret
+      FAKEPAY_WEBHOOK_URL: http://api:8080/v1/payments/webhook
+      FAKEPAY_WEBHOOK_DELAY: "${FAKEPAY_WEBHOOK_DELAY:-}"
+      FAKEPAY_DUPLICATE_WEBHOOKS: "${FAKEPAY_DUPLICATE_WEBHOOKS:-}"
+    ports: ["127.0.0.1:8090:8090"]
+  seed:
+    build: { context: .., dockerfile: deployment/Dockerfile, target: seed }
+    profiles: [seed]
+    environment:
+      APP_ENV: development
+      DATABASE_URL: "postgres://app:app@postgres:5432/app?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
+      ACCOUNT_JWT_SECRET: "${ACCOUNT_JWT_SECRET:-development-secret-32-bytes-long}"
+      PAYMENT_PROVIDER_API_KEY: development-payment-api-key
+      PAYMENT_WEBHOOK_SECRET: development-payment-webhook-secret
+      SEED_STAFF_EMAIL: "${SEED_STAFF_EMAIL:-}"
+      SEED_STAFF_PASSWORD: "${SEED_STAFF_PASSWORD:-}"
+      SEED_CUSTOMER_EMAIL: "${SEED_CUSTOMER_EMAIL:-}"
+      SEED_CUSTOMER_PASSWORD: "${SEED_CUSTOMER_PASSWORD:-}"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
   otel-collector:
     image: otel/opentelemetry-collector:0.140.0
     profiles: [telemetry]
@@ -43,3 +106,4 @@ services:
     ports: ["16686:16686"]
 volumes:
   postgres_data: {}
+  redis_data: {}

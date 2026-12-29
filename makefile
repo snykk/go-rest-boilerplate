@@ -4,8 +4,8 @@
 
 COMPOSE := docker compose -f deployment/compose.yml
 
-.PHONY: help run test test-integration lint generate generate-check openapi openapi-check \
-	migrate-up migrate-down migrate-status migrate-create docker-up docker-down tidy
+.PHONY: help run run-fakepay test test-integration lint generate generate-check openapi openapi-check \
+	migrate-up migrate-down migrate-status migrate-create seed replay-dead docker-up docker-down tidy
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-18s %s\n", $$1, $$2}'
@@ -13,10 +13,13 @@ help: ## List the targets
 run: ## Run the API; it reads .env when present
 	go run ./cmd/server
 
+run-fakepay: ## Run the fake payment provider; it reads .env when present
+	go run ./cmd/fakepay
+
 test: ## Run the unit and architecture tests
 	go test ./...
 
-test-integration: ## Run every test, including those against Postgres in Docker, one package at a time
+test-integration: ## Run every test, including those against Postgres and Redis in Docker, one package at a time
 	go test -p 1 -tags=integration ./...
 
 lint: ## Run golangci-lint
@@ -47,10 +50,17 @@ migrate-create: ## Create a migration: make migrate-create name=<module>_<action
 	@test -n "$(name)" || { echo "usage: make migrate-create name=<module>_<action>"; exit 1; }
 	go run ./cmd/migrate create $(name)
 
-docker-up: ## Build and start Postgres, the migrations and the API
+seed: ## Fill the development database with a small store; safe to run twice
+	go run ./cmd/seed
+
+replay-dead: ## Move a dead stream entry back to its stream: make replay-dead stream=<stream> id=<id>
+	@test -n "$(stream)" && test -n "$(id)" || { echo "usage: make replay-dead stream=<stream> id=<id>"; exit 1; }
+	go run ./cmd/streams replay-dead -stream "$(stream)" -id "$(id)"
+
+docker-up: ## Build and start the local stack: the API with everything it uses
 	$(COMPOSE) up --build -d
 
-docker-down: ## Stop the stack and delete its database volume
+docker-down: ## Stop the stack and delete its volumes
 	$(COMPOSE) down -v
 
 tidy: ## Tidy go.mod and go.sum

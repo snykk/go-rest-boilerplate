@@ -1,0 +1,51 @@
+package cron_test
+
+import (
+	"bytes"
+	"errors"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"go.uber.org/mock/gomock"
+
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order/transport/cron"
+)
+
+// ExpireOrders runs every minute, logs how many orders it cancelled when there were any, and returns the use
+// case's error.
+func TestExpireOrders(t *testing.T) {
+	errStoreDown := errors.New("dial tcp: connection refused")
+	tCases := []struct {
+		name    string
+		expired int
+		err     error
+		wantLog bool
+	}{
+		{name: "cancelled orders are logged", expired: 3, wantLog: true},
+		{name: "nothing cancelled is not logged"},
+		{name: "a failure is returned with what was cancelled logged", expired: 1, err: errStoreDown, wantLog: true},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			useCases := NewMockUseCases(gomock.NewController(t))
+			useCases.EXPECT().ExpireOrders(gomock.Any()).Return(tc.expired, tc.err)
+			logs := &bytes.Buffer{}
+			job := cron.ExpireOrders(useCases, slog.New(slog.NewJSONHandler(logs, nil)))
+
+			err := job.Run(t.Context())
+
+			if !errors.Is(err, tc.err) {
+				t.Errorf("Run = %v, want %v", err, tc.err)
+			}
+			if logged := strings.Contains(logs.String(), "expired orders cancelled"); logged != tc.wantLog {
+				t.Errorf("logs = %s, want a record %t", logs, tc.wantLog)
+			}
+			if job.Name != "order.expire" || job.Every != time.Minute {
+				t.Errorf("job = %s every %v, want order.expire every minute", job.Name, job.Every)
+			}
+		})
+	}
+}

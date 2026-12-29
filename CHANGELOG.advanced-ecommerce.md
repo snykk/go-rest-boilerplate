@@ -1,0 +1,110 @@
+# Changelog: advanced-ecommerce
+
+> This e-commerce domain is a simulation built to show the architecture under realistic pressure: modules
+> that call each other, events that must not be lost, background work, and failure paths. It is not a
+> reference for a real store. Real commerce adds taxes, shipping rates and carriers, multiple currencies,
+> fraud checks, PCI-compliant payment handling, returns logistics, and much more; none of that is modeled
+> here, and the payment provider is a fake.
+
+All notable changes to the advanced example line, go-rest-boilerplate built into an e-commerce service, newest
+first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): each release groups its
+changes under Added, Changed, Removed and Fixed, in that order.
+
+Each release is an annotated git tag `advanced-ecommerce/vX.Y.Z` on `examples/advanced-ecommerce`: its minor
+follows the `master` release the line is built on, and its patch counts the line's own releases. Merging a
+release's pull request into the line tags its merge commit, and the release workflow publishes the release's
+section below as the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELOG.md);
+[RELEASING.md](RELEASING.md#example-lines) describes the flow.
+
+## Unreleased
+
+Changes on `examples/advanced-ecommerce` that are not in a release yet.
+
+## [advanced-ecommerce/v0.6.0] - 2026-12-29
+
+The first release of the advanced example grows the core into the backend of an online store, on master
+v0.6.0. A customer browses products, fills a cart, checks out with a voucher and pays at a provider that
+answers by webhook; the stock, the voucher and the emails follow from events carried by an outbox and Redis
+Streams, and an order nobody pays is cancelled by a job. Eight modules and ten platform packages come with
+seed data, a fake payment provider and a CI job that buys a product. The store is a simulation that shows the
+architecture under pressure, not a reference for real commerce. Refunds, the reconciliation of payments whose
+webhook never comes, and shipping are for later releases of the line.
+
+### Added
+
+- **Platform packages for the line**: a Redis client that every Redis-backed package shares, traced and
+  measured, with a readiness check, opened and closed with the database pool; an outbox that stores a
+  module's events in the transaction of the change they announce, with a relay that publishes them, and an
+  inbox that lets a consumer apply an event delivered twice only once; Redis Streams consumer groups that
+  acknowledge an event once its handler succeeds and move one that keeps failing to a dead letter stream,
+  which `cmd/streams` replays once its cause is fixed; leases in Postgres, and a cron runner that runs each
+  job on the one replica holding its lease; rate limits shared by every replica, which let requests through
+  while Redis is down; idempotency keys that answer a repeated `POST` with its first response, and refuse
+  it with 503 while Redis is down rather than run it unprotected; a JSON cache over Redis, whose misses and
+  failures a caller falls through; and an outgoing HTTP client with a timeout and a client span per
+  attempt, retries with backoff for idempotent calls, and one log record per call without its query,
+  headers or bodies.
+  ([e895989](https://github.com/snykk/go-rest-boilerplate/commit/e895989e273b812d2f57326f36f5b9ecd1b8852c),
+  [46c974f](https://github.com/snykk/go-rest-boilerplate/commit/46c974fdca6119980ab77ea6ce91d7dc7e923c86),
+  [4aa8b4c](https://github.com/snykk/go-rest-boilerplate/commit/4aa8b4c92df01ce8ed75fbf794fcc079822ff9f8),
+  [4c9a4be](https://github.com/snykk/go-rest-boilerplate/commit/4c9a4beb3aa8f069cd6ca9673fc8003405638683),
+  [9739d17](https://github.com/snykk/go-rest-boilerplate/commit/9739d17b2487d9fcf2b7c8ce1eb9e48068898273),
+  [d00e1e8](https://github.com/snykk/go-rest-boilerplate/commit/d00e1e862247a74b80a1cb6d70c085d7c10e75b2))
+- **Accounts**: the standard example's `identity` module, copied as `account`, with registration, email
+  verification, sign-in, rotating refresh tokens, and password resets and changes. Its roles are `customer`,
+  which every registration gets, and `staff`, which only an operator grants. A customer keeps up to 10
+  shipping addresses under `/v1/account/addresses`. Requests are limited per client address on every `/v1`
+  route, and more tightly on the public account routes. The core's articles are the store's news pages, which
+  only staff write.
+  ([50401f2](https://github.com/snykk/go-rest-boilerplate/commit/50401f227aba70a292a9e769bb6ee3b2ce20b967),
+  [4dd5b94](https://github.com/snykk/go-rest-boilerplate/commit/4dd5b944277f26dd27cabd9b73e9c66fc892a2c4),
+  [8d226ef](https://github.com/snykk/go-rest-boilerplate/commit/8d226efc2be5c0e9925efac3a313c76756da2700))
+- **A store's catalog, stock, vouchers and carts**: anyone browses products by category, price and name,
+  in one currency that a setting names, with the busiest reads cached in Redis; staff manage the products,
+  a tree of categories one level deep, the stock and the vouchers. Stock and vouchers are reserved for an
+  order all or none, under row locks, so concurrent orders never take the same unit or pass a voucher's
+  quota, and a job on one replica gives back what an order that was never placed still held. A voucher
+  takes a percentage or a fixed amount off, within its dates, its minimum and its limit per account. A
+  customer's cart holds up to 50 products and is priced from the catalog on every read.
+  ([ea4e7ea](https://github.com/snykk/go-rest-boilerplate/commit/ea4e7eab4311fce52241910fd8ca062187d0aaf5),
+  [6d6efd5](https://github.com/snykk/go-rest-boilerplate/commit/6d6efd520b39c25df8dd944f99a1d3919faa74bf),
+  [f85dcdb](https://github.com/snykk/go-rest-boilerplate/commit/f85dcdb96e081f9c4433146c90ada461d3e68357),
+  [43349ff](https://github.com/snykk/go-rest-boilerplate/commit/43349ff0cde7d18c899a2046db39360ae9b34904))
+- **Checkout**: a customer previews what the cart costs with a voucher, then checks it out into an order
+  at the prices of now, to one of their addresses. A checkout reserves the stock and holds the voucher
+  first and gives both back when it fails; it carries an `Idempotency-Key`, so a repeat gets the first
+  answer instead of a second order, and is limited per customer. An order is cancelled by its customer, by
+  staff, or on its own when it is not paid within `ORDER_PAYMENT_WINDOW`. Each placed or cancelled order
+  is announced by an event written in the order's own transaction and carried over Redis Streams, from
+  which the stock and the vouchers are kept or given back, and the ordered units leave the cart, once
+  each.
+  ([bd79428](https://github.com/snykk/go-rest-boilerplate/commit/bd794280190ae9165c49a6c09be3b4fad108732a),
+  [83bfe27](https://github.com/snykk/go-rest-boilerplate/commit/83bfe27a3e2bee39527bd76c85be9696e5333e3b))
+- **Payment**: a customer pays an order at a payment provider, a fake one that `cmd/fakepay` runs in
+  development, whose tokens decide how a payment ends. The provider tells the store by webhook, which counts
+  only with its signature of the last minutes, and once however often it comes. An order has one payment at a
+  time, and a declined one can be followed by another. A payment that succeeds makes the order paid, sells
+  its stock and uses up its voucher, also when it comes after the order's time but before the order is
+  cancelled; one that comes after the cancel is recorded on the order for staff. The customer gets an email
+  when an order is paid or cancelled, which is tried again when the mail server does not take it.
+  ([562ff95](https://github.com/snykk/go-rest-boilerplate/commit/562ff95ba0b87a932807a043b84e81c76d31c023),
+  [8acb7a1](https://github.com/snykk/go-rest-boilerplate/commit/8acb7a16e1bd07e918e856d091144b8e03094fb1),
+  [9b0a3c0](https://github.com/snykk/go-rest-boilerplate/commit/9b0a3c0891759fbd14da8ff00b082b6ad618dd21),
+  [763e7b3](https://github.com/snykk/go-rest-boilerplate/commit/763e7b3e189fbaf8873059b02f6a2a4d038486d2))
+- **Seed data and a smoke test**: `make seed`, or the compose profile `seed`, fills a development database
+  with a member of staff, a customer with an address, products with their stock and two vouchers, and refuses
+  to run in production. CI starts the compose stack, seeds it, and buys a product from the cart to the
+  confirmation email. The README says what the line adds to `master`, how a purchase travels, and which
+  commands try it.
+  ([93baa83](https://github.com/snykk/go-rest-boilerplate/commit/93baa8327093bfc9a59648938e9f4f39830ab8e3),
+  [e50ebce](https://github.com/snykk/go-rest-boilerplate/commit/e50ebceff533bc87274cf7454415f90d8127e3a5),
+  [5d6f641](https://github.com/snykk/go-rest-boilerplate/commit/5d6f641fb071d6ccb4f4dfa1e190bd8503ea375e))
+
+### Fixed
+
+- **A vulnerable dependency**: `golang.org/x/net` moves from v0.62.0, which master v0.6.0 still has, to
+  v0.64.0, past [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), an excessive use of CPU in
+  `ReverseProxy`. `golang.org/x/crypto` follows to v0.60.0.
+  ([3a1d14a](https://github.com/snykk/go-rest-boilerplate/commit/3a1d14a37ec97109899acc43914f7ec0e44e2872))
+
+[advanced-ecommerce/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...advanced-ecommerce/v0.6.0

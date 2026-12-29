@@ -1,5 +1,69 @@
 basePath: /v1
 definitions:
+  Address:
+    properties:
+      city:
+        example: Jakarta
+        type: string
+      created_at:
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c45
+        type: string
+      note:
+        example: Ring twice
+        type: string
+      phone:
+        example: +62 812 0000 0000
+        type: string
+      postal_code:
+        example: "10110"
+        type: string
+      recipient:
+        example: Ada Lovelace
+        type: string
+      street:
+        example: Jl. Sudirman 1
+        type: string
+      updated_at:
+        type: string
+    type: object
+  AddressList:
+    properties:
+      items:
+        description: Items is an empty array, never null, for a caller with no address.
+        items:
+          $ref: '#/definitions/Address'
+        type: array
+    type: object
+  AddressRequest:
+    properties:
+      city:
+        example: Jakarta
+        type: string
+      note:
+        description: Note is at most 500 characters.
+        example: Ring twice
+        type: string
+      phone:
+        description: Phone is at most 32 characters.
+        example: +62 812 0000 0000
+        type: string
+      postal_code:
+        example: "10110"
+        type: string
+      recipient:
+        example: Ada Lovelace
+        type: string
+      street:
+        example: Jl. Sudirman 1
+        type: string
+    required:
+    - city
+    - postal_code
+    - recipient
+    - street
+    type: object
   Article:
     properties:
       body:
@@ -44,6 +108,156 @@ definitions:
         example: 1
         type: integer
     type: object
+  Cart:
+    properties:
+      currency:
+        description: Currency is absent when no item is available.
+        example: USD
+        type: string
+      items:
+        description: Items is an empty array, never null, when the cart is empty.
+          They are in the order they were added.
+        items:
+          $ref: '#/definitions/CartItem'
+        type: array
+      subtotal:
+        description: Subtotal is the total of the available items, in the minor unit
+          of the currency.
+        example: 2500
+        type: integer
+    type: object
+  CartItem:
+    properties:
+      available:
+        description: |-
+          Available is whether the store still sells the product; whether it is in stock is another question, which GET
+          /v1/products/{id}/stock answers. An item that is not available counts for nothing in the subtotal.
+        example: true
+        type: boolean
+      name:
+        description: Name is empty, and Price and Total are 0, when the item is not
+          available.
+        example: Stoneware mug
+        type: string
+      price:
+        example: 1250
+        type: integer
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      quantity:
+        example: 2
+        type: integer
+      total:
+        example: 2500
+        type: integer
+    type: object
+  Category:
+    properties:
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      name:
+        example: Kitchen
+        type: string
+      parent_id:
+        description: ParentID is null for a category at the top of the tree.
+        type: string
+    type: object
+  CategoryNode:
+    properties:
+      children:
+        description: Children is an empty array, never null, for a category with none.
+        items:
+          $ref: '#/definitions/Category'
+        type: array
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      name:
+        example: Kitchen
+        type: string
+    type: object
+  CategoryRequest:
+    properties:
+      name:
+        description: Name is 1 to 100 characters.
+        example: Mugs
+        type: string
+      parent_id:
+        description: ParentID is a category at the top of the tree; absent or null
+          puts this one at the top.
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+    required:
+    - name
+    type: object
+  CategoryTree:
+    properties:
+      items:
+        description: Items is an empty array, never null, when there is no category.
+        items:
+          $ref: '#/definitions/CategoryNode'
+        type: array
+    type: object
+  ChangePasswordRequest:
+    properties:
+      current_password:
+        example: correct-horse-battery
+        type: string
+      new_password:
+        description: NewPassword is 8 to 72 bytes.
+        example: battery-staple-horse
+        type: string
+    required:
+    - current_password
+    - new_password
+    type: object
+  CheckoutPreview:
+    properties:
+      currency:
+        example: USD
+        type: string
+      discount:
+        example: 250
+        type: integer
+      lines:
+        items:
+          $ref: '#/definitions/OrderLine'
+        type: array
+      subtotal:
+        example: 2500
+        type: integer
+      total:
+        example: 2250
+        type: integer
+      voucher_code:
+        example: WELCOME10
+        type: string
+    type: object
+  CheckoutPreviewRequest:
+    properties:
+      voucher_code:
+        description: VoucherCode, in any case, is the voucher to try; empty or absent
+          means none.
+        example: WELCOME10
+        type: string
+    type: object
+  CheckoutRequest:
+    properties:
+      address_id:
+        description: AddressID is one of the caller's addresses, as GET /v1/account/addresses
+          lists them.
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c45
+        type: string
+      voucher_code:
+        description: VoucherCode, in any case, is the voucher to use; empty or absent
+          means none.
+        example: WELCOME10
+        type: string
+    required:
+    - address_id
+    type: object
   CreateArticleRequest:
     properties:
       body:
@@ -59,6 +273,84 @@ definitions:
     - slug
     - title
     type: object
+  CreateProductRequest:
+    properties:
+      category_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      description:
+        description: Description is at most 5000 characters.
+        example: Holds tea.
+        type: string
+      name:
+        description: Name is 1 to 200 characters.
+        example: Mug
+        type: string
+      price:
+        description: 'Price is in the minor unit of the store''s currency, from 1
+          to 1000000000000: 1250 USD is $12.50.'
+        example: 1250
+        type: integer
+      sku:
+        description: SKU is 1 to 64 characters of A-Z, 0-9 and "-".
+        example: MUG-01
+        type: string
+    required:
+    - category_id
+    - name
+    - price
+    - sku
+    type: object
+  CreateVoucherRequest:
+    properties:
+      code:
+        description: Code is 1 to 32 characters of A-Z, 0-9 and "-"; customers may
+          write it in any case.
+        example: WELCOME10
+        type: string
+      kind:
+        enum:
+        - percent
+        - fixed
+        example: percent
+        type: string
+      max_discount:
+        description: MaxDiscount is the most a percent voucher takes off; 0 or absent
+          means no maximum.
+        example: 2000
+        type: integer
+      min_subtotal:
+        description: MinSubtotal is the lowest subtotal the voucher applies to; 0
+          or absent means any.
+        example: 5000
+        type: integer
+      per_account:
+        description: PerAccount is how many orders of one account may; 1 when absent.
+        example: 1
+        type: integer
+      quota:
+        description: Quota is how many orders may use the voucher, up to 1000000.
+        example: 100
+        type: integer
+      valid_from:
+        description: ValidFrom is the first moment the voucher applies, and ValidUntil
+          the first at which it no longer does.
+        type: string
+      valid_until:
+        type: string
+      value:
+        description: Value is a percentage from 1 to 100, or an amount above 0, by
+          kind.
+        example: 10
+        type: integer
+    required:
+    - code
+    - kind
+    - quota
+    - valid_from
+    - valid_until
+    - value
+    type: object
   FieldError:
     properties:
       field:
@@ -69,6 +361,229 @@ definitions:
         type: string
       rule:
         description: Rule is the validate tag that failed, such as "required".
+        type: string
+    type: object
+  ForgotPasswordRequest:
+    properties:
+      email:
+        example: ada@example.com
+        type: string
+    required:
+    - email
+    type: object
+  LoginRequest:
+    properties:
+      email:
+        example: ada@example.com
+        type: string
+      password:
+        example: correct-horse-battery
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  LogoutRequest:
+    properties:
+      refresh_token:
+        example: Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r
+        type: string
+    required:
+    - refresh_token
+    type: object
+  Order:
+    properties:
+      account_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c44
+        type: string
+      address:
+        $ref: '#/definitions/OrderAddress'
+      currency:
+        example: USD
+        type: string
+      discount:
+        example: 250
+        type: integer
+      expires_at:
+        description: ExpiresAt is when a pending order is cancelled unless it was
+          paid.
+        type: string
+      history:
+        description: History is what happened to the order, oldest first.
+        items:
+          $ref: '#/definitions/OrderHistoryEntry'
+        type: array
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50
+        type: string
+      lines:
+        items:
+          $ref: '#/definitions/OrderLine'
+        type: array
+      payment_id:
+        description: PaymentID is the payment that paid the order; absent until then.
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60
+        type: string
+      placed_at:
+        type: string
+      state:
+        enum:
+        - pending
+        - paid
+        - cancelled
+        example: pending
+        type: string
+      subtotal:
+        example: 2500
+        type: integer
+      total:
+        example: 2250
+        type: integer
+      voucher_code:
+        example: WELCOME10
+        type: string
+    type: object
+  OrderAddress:
+    properties:
+      city:
+        example: London
+        type: string
+      note:
+        example: Leave it with the porter
+        type: string
+      phone:
+        example: +44 20 7946 0000
+        type: string
+      postal_code:
+        example: SW1Y 4JH
+        type: string
+      recipient:
+        example: Ada Lovelace
+        type: string
+      street:
+        example: 12 St James's Square
+        type: string
+    type: object
+  OrderHistoryEntry:
+    properties:
+      at:
+        type: string
+      note:
+        description: Note says why, such as expired, customer or staff for a cancelled
+          order, or why a payment failed; it may be empty.
+        example: expired
+        type: string
+      state:
+        description: State is the one it left the order in.
+        enum:
+        - pending
+        - paid
+        - cancelled
+        example: cancelled
+        type: string
+    type: object
+  OrderLine:
+    properties:
+      name:
+        example: Stoneware mug
+        type: string
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      quantity:
+        example: 2
+        type: integer
+      total:
+        example: 2500
+        type: integer
+      unit_price:
+        example: 1250
+        type: integer
+    type: object
+  OrderList:
+    properties:
+      items:
+        description: Items is an empty array, never null, when the page holds no orders.
+        items:
+          $ref: '#/definitions/Order'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 1
+        type: integer
+    type: object
+  Payment:
+    properties:
+      amount:
+        example: 2250
+        type: integer
+      confirm_url:
+        description: ConfirmURL is where the buyer confirms a processing payment at
+          the provider; absent while it is created.
+        example: http://localhost:8090/v1/payment_intents/pi_0193f0a2/confirm
+        type: string
+      created_at:
+        type: string
+      currency:
+        example: USD
+        type: string
+      failure_reason:
+        description: FailureReason is the provider's reason for a failed payment.
+        example: card_declined
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60
+        type: string
+      intent_id:
+        description: IntentID is the provider's name for the payment; absent while
+          the payment is created.
+        example: pi_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c61
+        type: string
+      order_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50
+        type: string
+      state:
+        description: State is processing while the payment waits for the buyer.
+        enum:
+        - created
+        - processing
+        - succeeded
+        - failed
+        type: string
+    type: object
+  PaymentList:
+    properties:
+      items:
+        description: Items are newest first.
+        items:
+          $ref: '#/definitions/Payment'
+        type: array
+    type: object
+  PaymentWebhook:
+    properties:
+      id:
+        example: evt_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c62
+        type: string
+      intent:
+        $ref: '#/definitions/PaymentWebhookIntent'
+      type:
+        enum:
+        - payment_intent.succeeded
+        - payment_intent.payment_failed
+        type: string
+    type: object
+  PaymentWebhookIntent:
+    properties:
+      failure_reason:
+        example: card_declined
+        type: string
+      id:
+        example: pi_0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c61
         type: string
     type: object
   Problem:
@@ -92,6 +607,178 @@ definitions:
       type:
         type: string
     type: object
+  Product:
+    properties:
+      active:
+        example: true
+        type: boolean
+      category_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      created_at:
+        type: string
+      currency:
+        example: USD
+        type: string
+      description:
+        example: Holds tea.
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      name:
+        example: Mug
+        type: string
+      price:
+        description: 'Price is in the minor unit of the currency: 1250 USD is $12.50.'
+        example: 1250
+        type: integer
+      sku:
+        example: MUG-01
+        type: string
+      updated_at:
+        type: string
+    type: object
+  ProductList:
+    properties:
+      items:
+        description: Items is an empty array, never null, when the page holds no products.
+        items:
+          $ref: '#/definitions/Product'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 1
+        type: integer
+    type: object
+  RefreshRequest:
+    properties:
+      refresh_token:
+        example: Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r
+        type: string
+    required:
+    - refresh_token
+    type: object
+  RegisterRequest:
+    properties:
+      display_name:
+        description: DisplayName is 1 to 50 characters, none of them a control character.
+        example: Ada
+        type: string
+      email:
+        example: ada@example.com
+        type: string
+      password:
+        description: Password is 8 to 72 bytes.
+        example: correct-horse-battery
+        type: string
+    required:
+    - display_name
+    - email
+    - password
+    type: object
+  ResendVerificationRequest:
+    properties:
+      email:
+        example: ada@example.com
+        type: string
+    required:
+    - email
+    type: object
+  ResetPasswordRequest:
+    properties:
+      password:
+        description: Password is the new password, 8 to 72 bytes.
+        example: battery-staple-horse
+        type: string
+      token:
+        description: Token is the reset token mailed to the account.
+        example: Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r
+        type: string
+    required:
+    - password
+    - token
+    type: object
+  SetCartItemRequest:
+    properties:
+      quantity:
+        description: Quantity is the number of units the cart is to hold, from 0 to
+          99; 0 removes the product.
+        example: 2
+        type: integer
+    required:
+    - quantity
+    type: object
+  SetStockRequest:
+    properties:
+      on_hand:
+        description: OnHand is the number of units in the store, from 0 to 1000000,
+          those reserved for unpaid orders included.
+        example: 10
+        type: integer
+    required:
+    - on_hand
+    type: object
+  Stock:
+    properties:
+      available:
+        description: Available is how many units an order may still take.
+        example: 7
+        type: integer
+      in_stock:
+        example: true
+        type: boolean
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+    type: object
+  StockLevel:
+    properties:
+      available:
+        description: Available is how many units an order may still take.
+        example: 7
+        type: integer
+      on_hand:
+        description: OnHand is the number of units in the store, the reserved ones
+          included.
+        example: 10
+        type: integer
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      reserved:
+        description: Reserved is the number of units held for orders that are not
+          paid yet.
+        example: 3
+        type: integer
+    type: object
+  TokenPair:
+    properties:
+      access_expires_at:
+        type: string
+      access_token:
+        description: 'AccessToken goes with each request as "Authorization: Bearer
+          <access_token>" until it expires.'
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+      refresh_expires_at:
+        type: string
+      refresh_token:
+        description: 'RefreshToken gets the next pair from POST /auth/refresh, once:
+          the refresh spends it.'
+        example: Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r
+        type: string
+      token_type:
+        enum:
+        - Bearer
+        example: Bearer
+        type: string
+    type: object
   UpdateArticleRequest:
     properties:
       body:
@@ -104,14 +791,287 @@ definitions:
         example: Hello again
         type: string
     type: object
+  UpdateProductRequest:
+    properties:
+      active:
+        description: Active brings a deactivated product back or takes one out; absent
+          or null leaves it as it is.
+        example: true
+        type: boolean
+      category_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c47
+        type: string
+      description:
+        description: Description is at most 5000 characters.
+        example: Holds tea.
+        type: string
+      name:
+        description: Name is 1 to 200 characters.
+        example: Mug
+        type: string
+      price:
+        description: 'Price is in the minor unit of the store''s currency, from 1
+          to 1000000000000: 1250 USD is $12.50.'
+        example: 1250
+        type: integer
+      sku:
+        description: SKU is 1 to 64 characters of A-Z, 0-9 and "-".
+        example: MUG-01
+        type: string
+    required:
+    - category_id
+    - name
+    - price
+    - sku
+    type: object
+  User:
+    properties:
+      created_at:
+        type: string
+      display_name:
+        example: Ada
+        type: string
+      email:
+        example: ada@example.com
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c44
+        type: string
+      roles:
+        description: Roles is an empty array, never null, for a user with no role.
+        example:
+        - customer
+        items:
+          type: string
+        type: array
+      verified:
+        description: Verified is true once the user has confirmed their email with
+          the code they were sent.
+        example: false
+        type: boolean
+    type: object
+  VerifyRequest:
+    properties:
+      code:
+        description: Code is the six digits mailed to the email.
+        example: "042917"
+        type: string
+      email:
+        example: ada@example.com
+        type: string
+    required:
+    - code
+    - email
+    type: object
+  Voucher:
+    properties:
+      code:
+        example: WELCOME10
+        type: string
+      created_at:
+        type: string
+      held:
+        description: Held is how many uses belong to orders that are not paid yet.
+        example: 2
+        type: integer
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c49
+        type: string
+      kind:
+        enum:
+        - percent
+        - fixed
+        example: percent
+        type: string
+      max_discount:
+        description: MaxDiscount is the most a percent voucher takes off; 0 means
+          no maximum.
+        example: 2000
+        type: integer
+      min_subtotal:
+        example: 5000
+        type: integer
+      per_account:
+        example: 1
+        type: integer
+      quota:
+        example: 100
+        type: integer
+      redeemed:
+        description: Redeemed is how many uses belong to paid orders.
+        example: 40
+        type: integer
+      valid_from:
+        type: string
+      valid_until:
+        type: string
+      value:
+        description: Value is a percentage or an amount, by kind.
+        example: 10
+        type: integer
+    type: object
+  VoucherList:
+    properties:
+      items:
+        description: Items is an empty array, never null, when the page holds no vouchers.
+        items:
+          $ref: '#/definitions/Voucher'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        example: 1
+        type: integer
+    type: object
 info:
   contact: {}
-  description: 'Minimal REST core: platform packages and the article reference module.'
+  description: 'An online store, the advanced example of go-rest-boilerplate: customers
+    register, verify their email and sign in with JWT access tokens and rotating refresh
+    tokens; the core''s articles are the store''s news pages.'
   license:
     name: MIT
   title: Go REST Boilerplate API
   version: "1.0"
 paths:
+  /account/addresses:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/AddressList'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List the caller's shipping addresses
+      tags:
+      - account
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new address
+        in: body
+        name: address
+        required: true
+        schema:
+          $ref: '#/definitions/AddressRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Address'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: address_limit_reached, when the caller already holds 10
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Add a shipping address
+      tags:
+      - account
+  /account/addresses/{id}:
+    delete:
+      parameters:
+      - description: Address ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Delete a shipping address
+      tags:
+      - account
+    put:
+      consumes:
+      - application/json
+      description: Replaces every part of the address; a part the body leaves out
+        becomes empty. An address of another account is not found.
+      parameters:
+      - description: Address ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The address
+        in: body
+        name: address
+        required: true
+        schema:
+          $ref: '#/definitions/AddressRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Address'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Replace a shipping address
+      tags:
+      - account
   /articles:
     get:
       parameters:
@@ -166,6 +1126,14 @@ paths:
           description: malformed_json
           schema:
             $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
         "409":
           description: slug_taken
           schema:
@@ -179,6 +1147,8 @@ paths:
             or body_too_long
           schema:
             $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
       summary: Create a draft article
       tags:
       - articles
@@ -193,10 +1163,20 @@ paths:
       responses:
         "204":
           description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
         "404":
           description: not_found
           schema:
             $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
       summary: Delete an article
       tags:
       - articles
@@ -247,6 +1227,14 @@ paths:
           description: malformed_json
           schema:
             $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
         "404":
           description: not_found
           schema:
@@ -263,6 +1251,8 @@ paths:
           description: invalid_slug, invalid_title, invalid_body or body_too_long
           schema:
             $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
       summary: Update an article
       tags:
       - articles
@@ -281,6 +1271,14 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/Article'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
         "404":
           description: not_found
           schema:
@@ -293,6 +1291,8 @@ paths:
           description: empty_body
           schema:
             $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
       summary: Publish an article
       tags:
       - articles
@@ -322,6 +1322,16 @@ paths:
           description: invalid_query
           schema:
             $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
       summary: List drafts
       tags:
       - articles
@@ -340,11 +1350,1358 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/Article'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
         "404":
           description: not_found
           schema:
             $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
       summary: Get a draft
       tags:
       - articles
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Returns an access token and a refresh token for a verified account.
+        Wrong passwords lock the account for a while once too many have been tried.
+      parameters:
+      - description: The email and password
+        in: body
+        name: credentials
+        required: true
+        schema:
+          $ref: '#/definitions/LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/TokenPair'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: invalid_credentials
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: email_not_verified
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+        "423":
+          description: account_locked
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Sign in
+      tags:
+      - auth
+  /auth/logout:
+    post:
+      consumes:
+      - application/json
+      description: Revokes the refresh token and every token rotated from the same
+        sign-in. An access token stays valid until it expires.
+      parameters:
+      - description: The refresh token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/LogoutRequest'
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Sign out
+      tags:
+      - auth
+  /auth/password/change:
+    post:
+      consumes:
+      - application/json
+      description: Sets the new password when the current one is right, revokes every
+        refresh token of the account and returns the pair of a new sign-in. A wrong
+        current password counts toward the lockout as a failed sign-in does.
+      parameters:
+      - description: The current and the new password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ChangePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/TokenPair'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated or invalid_credentials
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+        "423":
+          description: account_locked
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Change the password
+      tags:
+      - auth
+  /auth/password/forgot:
+    post:
+      consumes:
+      - application/json
+      description: Mails a reset token, which replaces the one sent before, when the
+        email belongs to a verified account whose last token was issued at least ACCOUNT_RESEND_COOLDOWN
+        (60s by default) ago. The answer is the same for any email, so it does not
+        tell whether an account exists or a token was sent.
+      parameters:
+      - description: The email of the account
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ForgotPasswordRequest'
+      responses:
+        "202":
+          description: Accepted
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Ask for a password reset
+      tags:
+      - auth
+  /auth/password/reset:
+    post:
+      consumes:
+      - application/json
+      description: Sets the new password with the mailed token, spends the token,
+        ends any lockout of the account and revokes every refresh token of the account.
+      parameters:
+      - description: The token and the new password
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ResetPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed or invalid_token
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Reset the password
+      tags:
+      - auth
+  /auth/refresh:
+    post:
+      consumes:
+      - application/json
+      description: Spends the refresh token and returns the next pair. A token spent
+        moments ago, as by another tab refreshing at the same time, is refused and
+        changes nothing; a token spent earlier is taken as stolen, and every token
+        of its sign-in is revoked.
+      parameters:
+      - description: The refresh token
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/TokenPair'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: invalid_token
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Refresh the tokens
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Creates an unverified account with the role customer and mails
+        a verification code to its email. The account signs in once the email is verified
+        with POST /auth/verification.
+      parameters:
+      - description: The new account
+        in: body
+        name: account
+        required: true
+        schema:
+          $ref: '#/definitions/RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/User'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: email_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Register an account
+      tags:
+      - auth
+  /auth/verification:
+    post:
+      consumes:
+      - application/json
+      description: Marks the email verified when the code is the one mailed to it.
+        A wrong code counts as an attempt. The code expires, and after too many wrong
+        guesses it is refused even when right; either way the user asks for a new
+        one.
+      parameters:
+      - description: The email and its code
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/VerifyRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed, invalid_code, code_expired or too_many_attempts
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Verify an email
+      tags:
+      - auth
+  /auth/verification/resend:
+    post:
+      consumes:
+      - application/json
+      description: Mails a new code, which replaces the one sent before, when the
+        email belongs to an unverified account whose last code was issued at least
+        ACCOUNT_RESEND_COOLDOWN (60s by default) ago. The answer is the same for any
+        email, so it does not tell whether an account exists or a code was sent.
+      parameters:
+      - description: The email to verify
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ResendVerificationRequest'
+      responses:
+        "202":
+          description: Accepted
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Ask for a new verification code
+      tags:
+      - auth
+  /cart:
+    delete:
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Empty the cart
+      tags:
+      - cart
+    get:
+      description: The caller's cart at the catalog's prices now.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Cart'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Get the cart
+      tags:
+      - cart
+  /cart/items/{product_id}:
+    put:
+      consumes:
+      - application/json
+      description: Puts the product in the cart, replaces its quantity, or removes
+        it with 0. A cart holds 50 products at most.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: product_id
+        required: true
+        type: string
+      - description: The quantity
+        in: body
+        name: item
+        required: true
+        schema:
+          $ref: '#/definitions/SetCartItemRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Cart'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: cart_full
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Set a product's quantity in the cart
+      tags:
+      - cart
+  /categories:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/CategoryTree'
+      summary: List categories
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new category
+        in: body
+        name: category
+        required: true
+        schema:
+          $ref: '#/definitions/CategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Category'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: category_name_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Create a category
+      tags:
+      - catalog
+  /categories/{id}:
+    delete:
+      parameters:
+      - description: Category ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: category_not_empty
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Delete a category
+      tags:
+      - catalog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: Category ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The category
+        in: body
+        name: category
+        required: true
+        schema:
+          $ref: '#/definitions/CategoryRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Category'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: category_name_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Replace a category
+      tags:
+      - catalog
+  /checkout:
+    post:
+      consumes:
+      - application/json
+      description: Orders what is in the caller's cart at the prices of now, with
+        its stock reserved and its voucher held until expires_at; an order not paid
+        by then is cancelled. Sent again with the same Idempotency-Key, the request
+        gets the first answer.
+      parameters:
+      - description: A key of the client's own for this checkout, at most 64 printable
+          ASCII characters
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      - description: Where the order goes and the voucher it uses
+        in: body
+        name: checkout
+        required: true
+        schema:
+          $ref: '#/definitions/CheckoutRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Order'
+        "400":
+          description: malformed_json, idempotency_key_required or invalid_idempotency_key
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: cart_empty, product_unavailable, out_of_stock, voucher_exhausted,
+            voucher_already_used or idempotency_key_in_use
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed or idempotency_key_reused
+          schema:
+            $ref: '#/definitions/Problem'
+        "429":
+          description: rate_limited
+          schema:
+            $ref: '#/definitions/Problem'
+        "503":
+          description: unavailable
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Check out the cart
+      tags:
+      - checkout
+  /checkout/preview:
+    post:
+      consumes:
+      - application/json
+      description: Prices the caller's cart now, with a voucher's discount when a
+        code is given. Nothing is held for the caller, so a checkout may still find
+        the stock or the voucher gone.
+      parameters:
+      - description: The voucher to try
+        in: body
+        name: preview
+        required: true
+        schema:
+          $ref: '#/definitions/CheckoutPreviewRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/CheckoutPreview'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: cart_empty, product_unavailable, voucher_exhausted or voucher_already_used
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+        "429":
+          description: rate_limited
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Preview the checkout
+      tags:
+      - checkout
+  /orders:
+    get:
+      description: The caller's orders, newest first; staff get everyone's.
+      parameters:
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Orders to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/OrderList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List orders
+      tags:
+      - order
+  /orders/{id}:
+    get:
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, also for another customer's order
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Get an order
+      tags:
+      - order
+  /orders/{id}/cancel:
+    post:
+      description: Cancels an order that is still pending. Its stock and its voucher
+        are given back shortly after.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, also for another customer's order
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: invalid_transition
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Cancel an order
+      tags:
+      - order
+  /orders/{id}/payment:
+    get:
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/PaymentList'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, for an order without payments and for another customer's
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List the payments of an order
+      tags:
+      - payment
+    post:
+      description: Starts the payment of the caller's order at the payment provider,
+        where the buyer then confirms it at confirm_url. The provider tells the store
+        what became of it. While a payment waits to be confirmed, it is returned again;
+        a failed one is followed by a new one. Sent again with the same Idempotency-Key,
+        the request gets the first answer.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: A key of the client's own for this payment, at most 64 printable
+          ASCII characters
+        in: header
+        name: Idempotency-Key
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Payment'
+        "400":
+          description: idempotency_key_required or invalid_idempotency_key
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found, also for another customer's order
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: order_not_payable or idempotency_key_in_use
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: idempotency_key_reused
+          schema:
+            $ref: '#/definitions/Problem'
+        "429":
+          description: rate_limited
+          schema:
+            $ref: '#/definitions/Problem'
+        "503":
+          description: payment_provider_unavailable or unavailable
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Pay an order
+      tags:
+      - payment
+  /payments/webhook:
+    post:
+      consumes:
+      - application/json
+      description: For the payment provider only. The signature is the HMAC-SHA256,
+        under the shared secret, of the time in t, a dot and the body.
+      parameters:
+      - description: t=<unix seconds>,v1=<hex>
+        in: header
+        name: Fakepay-Signature
+        required: true
+        type: string
+      - description: What happened to a payment intent
+        in: body
+        name: webhook
+        required: true
+        schema:
+          $ref: '#/definitions/PaymentWebhook'
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: invalid_signature
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Take a webhook of the payment provider
+      tags:
+      - payment
+  /products:
+    get:
+      parameters:
+      - description: Only products of this category (UUID), not of the ones under
+          it
+        in: query
+        name: category
+        type: string
+      - description: Lowest price, in the minor unit of the currency; 0 means no bound
+        in: query
+        minimum: 0
+        name: min_price
+        type: integer
+      - description: Highest price, in the minor unit of the currency; 0 means no
+          bound
+        in: query
+        minimum: 0
+        name: max_price
+        type: integer
+      - description: Part of the name, in any case
+        in: query
+        maxLength: 100
+        name: q
+        type: string
+      - default: newest
+        description: Order
+        enum:
+        - newest
+        - name
+        - price
+        in: query
+        name: sort
+        type: string
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Products to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ProductList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: List products
+      tags:
+      - catalog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new product
+        in: body
+        name: product
+        required: true
+        schema:
+          $ref: '#/definitions/CreateProductRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Product'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: sku_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Create a product
+      tags:
+      - catalog
+  /products/{id}:
+    delete:
+      description: Takes the product out of the catalog; PUT with active true brings
+        it back.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Deactivate a product
+      tags:
+      - catalog
+    get:
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Product'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Get a product
+      tags:
+      - catalog
+    put:
+      consumes:
+      - application/json
+      description: Replaces every part of the product, active or not. Orders already
+        placed keep the name and the price they were placed with.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The product
+        in: body
+        name: product
+        required: true
+        schema:
+          $ref: '#/definitions/UpdateProductRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Product'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: sku_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Replace a product
+      tags:
+      - catalog
+  /products/{id}/stock:
+    get:
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Stock'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: Get the stock of a product
+      tags:
+      - inventory
+    put:
+      consumes:
+      - application/json
+      description: Records how many units are in the store, after a restock or a count.
+        Units reserved for unpaid orders stay reserved.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The count
+        in: body
+        name: stock
+        required: true
+        schema:
+          $ref: '#/definitions/SetStockRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/StockLevel'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Set the stock of a product
+      tags:
+      - inventory
+  /users/me:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/User'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Get the caller's profile
+      tags:
+      - users
+  /vouchers:
+    get:
+      parameters:
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Vouchers to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/VoucherList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: List vouchers
+      tags:
+      - voucher
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: The new voucher
+        in: body
+        name: voucher
+        required: true
+        schema:
+          $ref: '#/definitions/CreateVoucherRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Voucher'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: voucher_code_taken
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Create a voucher
+      tags:
+      - voucher
+securityDefinitions:
+  BearerAuth:
+    description: An access token from POST /auth/login, sent as "Bearer <access_token>".
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"
