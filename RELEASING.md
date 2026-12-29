@@ -34,12 +34,13 @@ A change to the repository's tooling, such as CI or the release workflow, is a p
 ## A release, step by step
 
 1. Create the release branch from `origin/master` and merge every finished topic branch into it with
-   `--no-ff`, dependencies first. Git's default message is the right one:
+   `--no-ff`, dependencies first. Git's default message, such as "Merge branch 'feat/x' into release/vX.Y.Z",
+   is the right one:
 
    ```sh
    git fetch origin
    git switch -c release/vX.Y.Z origin/master
-   git merge --no-ff feat/x    # "Merge branch 'feat/x' into release/vX.Y.Z"
+   git merge --no-ff feat/x
    ```
 
 2. Close the release branch with these commits, in this order:

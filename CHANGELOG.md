@@ -38,6 +38,9 @@ Changes on `master` that are not in a release yet.
   `address.city` or `items[1].quantity`, instead of its last name alone, which two fields could share. An
   invalid entry of a map is reported under the map's name, so its key, a submitted value, no longer reaches
   the response or the log. A field at the top of the body keeps its name.
+- **Commands that run in zsh**: the commands of the README, RELEASING and the migrations guide carry no comment
+  behind them. An interactive zsh, the default shell of macOS, takes such a comment as arguments, so
+  `cp .env.example .env` failed and `make test` ended in an error.
 
 ## [v0.6.0] - 2026-12-05
 
