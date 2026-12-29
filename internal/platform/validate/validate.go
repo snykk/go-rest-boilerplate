@@ -12,7 +12,8 @@ import (
 
 // FieldError is one field that failed one rule.
 type FieldError struct {
-	// Field is the field's JSON name, such as "title".
+	// Field is the field's path in the JSON body, such as "title", "address.city" or "items[1].quantity". An
+	// invalid entry of a map is reported under the map's own path, since its key is a submitted value.
 	Field string `json:"field"`
 	// Rule is the validate tag that failed, such as "required".
 	Rule string `json:"rule"`
@@ -32,19 +33,7 @@ func (e Errors) Error() string {
 	return strings.Join(parts, "; ")
 }
 
-var engine = newEngine()
-
-func newEngine() *validator.Validate {
-	engine := validator.New(validator.WithRequiredStructEnabled())
-	engine.RegisterTagNameFunc(func(field reflect.StructField) string {
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name == "-" {
-			return ""
-		}
-		return name
-	})
-	return engine
-}
+var engine = validator.New(validator.WithRequiredStructEnabled())
 
 // Struct checks value against its validate tags. It returns nil when value is valid, Errors when one or more fields
 // are invalid, and another error when value cannot be checked, for example because it is not a struct.
@@ -59,9 +48,11 @@ func Struct(value any) error {
 		return err
 	}
 
+	root := pointedTo(reflect.ValueOf(value))
 	fields := make(Errors, len(failed))
 	for i, fieldError := range failed {
-		fields[i] = FieldError{Field: fieldError.Field(), Rule: fieldError.Tag(), Message: message(fieldError)}
+		namespace := strings.TrimPrefix(fieldError.StructNamespace(), root.Type().Name()+".")
+		fields[i] = FieldError{Field: fieldPath(root, namespace), Rule: fieldError.Tag(), Message: message(fieldError)}
 	}
 	return fields
 }
