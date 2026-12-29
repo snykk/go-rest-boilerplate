@@ -23,28 +23,40 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+## [v0.6.1] - 2026-12-29
+
+The ninth release closes a vulnerability in `golang.org/x/net` and makes the next one harder to miss: the
+security scans also run when a release branch is pushed, and every week on each example line. A validation
+problem names a nested field by its path and no longer repeats a map's key, the documented commands run in
+zsh, and the examples hub lists `examples/advanced-ecommerce`, whose code the extension guide now links.
+
 ### Changed
 
 - **Security scans that come earlier and reach every line**: `govulncheck` and `gosec` also run when a
   release branch is pushed, before its pull request exists, and the weekly run scans every example line beside
   `master`. The workflow can run by hand: `gh workflow run security.yml`.
+  ([215e8d4](https://github.com/snykk/go-rest-boilerplate/commit/215e8d4a793b9d673d5d8601f3535dc506ad29ae))
 - **The examples hub lists both lines**: the README's Examples section adds `examples/advanced-ecommerce`, and its
   learning path goes from the core to the standard and then the advanced example. `docs/extending.md` links its
   patterns for background work, the outbox, caching, external APIs, rate limits and idempotency keys to the
   code of `advanced-ecommerce/v0.6.0`, and the links to the standard example move to `standard-blog/v0.6.0`.
+  ([a7ff18b](https://github.com/snykk/go-rest-boilerplate/commit/a7ff18b7e8a85d018a312d7f6a9e1f79757f57bf))
 
 ### Fixed
 
 - **A vulnerable dependency**: `golang.org/x/net` moves from v0.62.0 to v0.64.0, past
   [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), an excessive use of CPU in `ReverseProxy`, and
   `golang.org/x/crypto` follows to v0.60.0.
+  ([afae391](https://github.com/snykk/go-rest-boilerplate/commit/afae391f48e7c7d2a6ac31bfd5265652ffb11816))
 - **Validation problems that name nested fields**: `field` is now the path of the field in the body, such as
   `address.city` or `items[1].quantity`, instead of its last name alone, which two fields could share. An
   invalid entry of a map is reported under the map's name, so its key, a submitted value, no longer reaches
   the response or the log. A field at the top of the body keeps its name.
+  ([3501603](https://github.com/snykk/go-rest-boilerplate/commit/3501603904b12600609c86d1a7a090e90f3e9c7d))
 - **Commands that run in zsh**: the commands of the README, RELEASING and the migrations guide carry no comment
   behind them. An interactive zsh, the default shell of macOS, takes such a comment as arguments, so
   `cp .env.example .env` failed and `make test` ended in an error.
+  ([bca6ba7](https://github.com/snykk/go-rest-boilerplate/commit/bca6ba7c29b08be3010d48d929b4a83a5f5377ba))
 
 ## [v0.6.0] - 2026-12-05
 
@@ -364,6 +376,7 @@ docker-compose, and unit tests on testify mocks, on Go 1.19.
 Its known issues are listed in its
 [GitHub Release](https://github.com/snykk/go-rest-boilerplate/releases/tag/v0.1.0).
 
+[v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...v0.6.1
 [v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.2...v0.5.0
 [v0.4.2]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...v0.4.2
