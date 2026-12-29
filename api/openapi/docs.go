@@ -458,7 +458,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "field": {
-                    "description": "Field is the field's JSON name, such as \"title\".",
+                    "description": "Field is the field's path in the JSON body, such as \"title\", \"address.city\" or \"items[1].quantity\". An\ninvalid entry of a map is reported under the map's own path, since its key is a submitted value.",
                     "type": "string"
                 },
                 "message": {
