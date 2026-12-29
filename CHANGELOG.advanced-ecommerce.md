@@ -100,4 +100,11 @@ webhook never comes, and shipping are for later releases of the line.
   [e50ebce](https://github.com/snykk/go-rest-boilerplate/commit/e50ebceff533bc87274cf7454415f90d8127e3a5),
   [5d6f641](https://github.com/snykk/go-rest-boilerplate/commit/5d6f641fb071d6ccb4f4dfa1e190bd8503ea375e))
 
+### Fixed
+
+- **A vulnerable dependency**: `golang.org/x/net` moves from v0.62.0, which master v0.6.0 still has, to
+  v0.64.0, past [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), an excessive use of CPU in
+  `ReverseProxy`. `golang.org/x/crypto` follows to v0.60.0.
+  ([3a1d14a](https://github.com/snykk/go-rest-boilerplate/commit/3a1d14a37ec97109899acc43914f7ec0e44e2872))
+
 [advanced-ecommerce/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...advanced-ecommerce/v0.6.0
