@@ -82,9 +82,11 @@ Point `DATABASE_URL` in `.env` at your database, then:
 
 ```sh
 make migrate-up
-make seed     # optional, development only: an editor, a reader, three articles and two comments
+make seed
 make run
 ```
+
+`make seed` is optional and for development only: it creates an editor, a reader, three articles and two comments.
 
 `make help` lists every target. [AGENTS.md](AGENTS.md) holds the rules for changing the code: architecture,
 conventions, and the definition of done.
@@ -124,14 +126,15 @@ the patterns you need.
 ### Run it
 
 ```sh
-make docker-up        # Postgres, the migrations, Mailpit and the API on :8080
+make docker-up
 docker compose -f deployment/compose.yml --profile seed run --build --rm seed
 ```
 
-The second command is the seed data; `--rm` leaves no stopped container behind for `make docker-down` to miss.
-Mailpit's inbox, with the emails the API sends, is at <http://localhost:8025>. `make docker-down` stops the
-stack and deletes its database volume. With your own PostgreSQL, as in
-[Local development](#local-development), `make seed` creates the same data; run it after `make migrate-up`.
+`make docker-up` starts Postgres, the migrations, Mailpit and the API on `:8080`. The second command is the
+seed data; `--rm` leaves no stopped container behind for `make docker-down` to miss. Mailpit's inbox, with the
+emails the API sends, is at <http://localhost:8025>. `make docker-down` stops the stack and deletes its
+database volume. With your own PostgreSQL, as in [Local development](#local-development), `make seed` creates
+the same data; run it after `make migrate-up`.
 
 The seed accounts are `editor@example.com` with the password `editor-password` and `reader@example.com` with
 `reader-password`. Their emails and passwords come from the `SEED_` settings, and running the seed again adds
@@ -156,11 +159,14 @@ login() {
 editor=$(login editor@example.com editor-password)
 article=$(curl -s -X POST $api/articles -H "$json" -H "Authorization: Bearer $editor" \
   -d '{"slug":"my-first-post","title":"My first post","body":"Written by an editor."}' | field id)
-curl -s -o /dev/null -w '%{http_code}\n' $api/articles/$article                 # 404: a draft is not public
-curl -s $api/articles/drafts -H "Authorization: Bearer $editor"                  # the editor's drafts
+curl -s -o /dev/null -w '%{http_code}\n' $api/articles/$article
+curl -s $api/articles/drafts -H "Authorization: Bearer $editor"
 curl -s -X POST $api/articles/$article/publish -H "Authorization: Bearer $editor"
-curl -s $api/articles/$article                                                    # now anyone can read it
+curl -s $api/articles/$article
 ```
+
+The first read answers 404, since a draft is not public; the editor finds it among the drafts. Once it is
+published, anyone reads it.
 
 **A reader comments; only an editor writes articles.**
 
@@ -168,36 +174,41 @@ curl -s $api/articles/$article                                                  
 reader=$(login reader@example.com reader-password)
 curl -s -X POST $api/comments -H "$json" -H "Authorization: Bearer $reader" \
   -d "{\"article_id\":\"$article\",\"body\":\"Nice post.\"}"
-curl -s "$api/comments?article_id=$article"                                       # anyone lists the comments
+curl -s "$api/comments?article_id=$article"
 curl -s -X POST $api/articles -H "$json" -H "Authorization: Bearer $reader" \
-  -d '{"slug":"nope","title":"Nope","body":"A reader may not."}'                  # 403 forbidden
+  -d '{"slug":"nope","title":"Nope","body":"A reader may not."}'
 ```
+
+Anyone lists the comments; the reader's article is refused with 403 `forbidden`.
 
 **Deleting the article removes its comments.**
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $api/articles/$article -H "Authorization: Bearer $editor"   # 204
+curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $api/articles/$article -H "Authorization: Bearer $editor"
 ```
 
-The comment module removes the article's comments when it handles `ArticleDeleted`. No request shows that:
-listing the comments of a deleted article answers 404 `not_found` because the article is gone, whether its
-comments are or not. The integration test "deleting an article deletes its comments" in `internal/app` counts
-the article's rows in the `comments` table and finds none left.
+It answers 204. The comment module removes the article's comments when it handles `ArticleDeleted`. No request
+shows that: listing the comments of a deleted article answers 404 `not_found` because the article is gone,
+whether its comments are or not. The integration test "deleting an article deletes its comments" in
+`internal/app` counts the article's rows in the `comments` table and finds none left.
 
 **A new account registers, verifies the email, signs in, refreshes and signs out.**
 
 ```sh
 curl -s -X POST $api/auth/register -H "$json" \
   -d '{"email":"ada@example.com","password":"correct-horse-battery","display_name":"Ada"}'
-sleep 1                                                                          # the mail goes out in the background
+sleep 1
 code=$(curl -s -G localhost:8025/api/v1/search --data-urlencode 'query=to:ada@example.com' \
-  | sed -E 's/.*verify your email address: ([0-9]{6}).*/\1/')                      # or read it at http://localhost:8025
-curl -s -X POST $api/auth/verification -H "$json" -d "{\"email\":\"ada@example.com\",\"code\":\"$code\"}"   # 204
+  | sed -E 's/.*verify your email address: ([0-9]{6}).*/\1/')
+curl -s -X POST $api/auth/verification -H "$json" -d "{\"email\":\"ada@example.com\",\"code\":\"$code\"}"
 pair=$(curl -s -X POST $api/auth/login -H "$json" -d '{"email":"ada@example.com","password":"correct-horse-battery"}')
 curl -s $api/users/me -H "Authorization: Bearer $(echo "$pair" | field access_token)"
 pair=$(curl -s -X POST $api/auth/refresh -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}")
-curl -s -X POST $api/auth/logout -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}"   # 204
+curl -s -X POST $api/auth/logout -H "$json" -d "{\"refresh_token\":\"$(echo "$pair" | field refresh_token)\"}"
 ```
+
+The `sleep` leaves the mail, which goes out in the background, the time to arrive; the code can also be read at
+<http://localhost:8025>. The verification and the sign-out answer 204 without a body.
 
 The password reset is the same shape: `POST /v1/auth/password/forgot` mails a token that
 `POST /v1/auth/password/reset` takes with the new password.
