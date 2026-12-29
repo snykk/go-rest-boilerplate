@@ -28,6 +28,10 @@ Changes on `master` that are not in a release yet.
 - **Security scans that come earlier and reach every line**: `govulncheck` and `gosec` also run when a
   release branch is pushed, before its pull request exists, and the weekly run scans every example line beside
   `master`. The workflow can run by hand: `gh workflow run security.yml`.
+- **The examples hub lists both lines**: the README's Examples section adds `examples/advanced-ecommerce`, and its
+  learning path goes from the core to the standard and then the advanced example. `docs/extending.md` links its
+  patterns for background work, the outbox, caching, external APIs, rate limits and idempotency keys to the
+  code of `advanced-ecommerce/v0.6.0`, and the links to the standard example move to `standard-blog/v0.6.0`.
 
 ### Fixed
 
