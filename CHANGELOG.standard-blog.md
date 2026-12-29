@@ -14,6 +14,25 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+## [standard-blog/v0.6.1] - 2026-12-29
+
+The fourth release of the standard example builds it on master v0.6.1, which closes a vulnerability in
+`golang.org/x/net` and brings the weekly security scan to the line, and rewrites the README commands that an
+interactive zsh could not run.
+
+### Changed
+
+- **Built on master v0.6.1**: the line merges master's v0.6.1, whose changes [CHANGELOG.md](CHANGELOG.md) lists. It
+  closes [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) in `golang.org/x/net`, brings the weekly security scan to
+  this line, and names a nested field of a refused body by its path.
+  ([9244c6e](https://github.com/snykk/go-rest-boilerplate/commit/9244c6ee2fe742ca227e62df73b64b56c4f69949))
+
+### Fixed
+
+- **README commands that run in zsh**: the commands of the example's sections carry no comment behind them, which an
+  interactive zsh takes as arguments: `make docker-up` ended in an error, and `curl` asked for more addresses.
+  ([0bc990f](https://github.com/snykk/go-rest-boilerplate/commit/0bc990ff9876b369c7f2e22003248233ebcac909))
+
 ## [standard-blog/v0.6.0] - 2026-12-08
 
 The third release of the standard example builds it on master v0.6.0 and takes up its error origins: the
@@ -122,6 +141,7 @@ event; development seed data; and a compose stack with Mailpit, all on master v0
   verification email in Mailpit.
   ([a86e909](https://github.com/snykk/go-rest-boilerplate/commit/a86e9090ff8802613880ee4b61c6f58499d3c672))
 
+[standard-blog/v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.6.0...standard-blog/v0.6.1
 [standard-blog/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.5.0...standard-blog/v0.6.0
 [standard-blog/v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.4.0...standard-blog/v0.5.0
 [standard-blog/v0.4.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.1...standard-blog/v0.4.0

@@ -27,10 +27,11 @@ Each file holds a `-- +goose Up` section and a `-- +goose Down` section that und
 ## Running
 
 ```sh
-make migrate-up       # apply every pending migration
-make migrate-down     # roll back the latest one
-make migrate-status   # list them and when each was applied
+make migrate-up
+make migrate-down
+make migrate-status
 ```
 
+They apply every pending migration, roll back the latest one, and list them all with when each was applied.
 These read `DATABASE_URL` from the environment or `./.env`. In `deployment/compose.yml` the `migrate` service
 runs `migrate up` once before the API starts.
