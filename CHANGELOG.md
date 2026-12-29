@@ -23,6 +23,12 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Changed
+
+- **Security scans that come earlier and reach every line**: `govulncheck` and `gosec` also run when a
+  release branch is pushed, before its pull request exists, and the weekly run scans every example line beside
+  `master`. The workflow can run by hand: `gh workflow run security.yml`.
+
 ### Fixed
 
 - **A vulnerable dependency**: `golang.org/x/net` moves from v0.62.0 to v0.64.0, past
