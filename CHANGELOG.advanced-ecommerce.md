@@ -20,6 +20,14 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+## [advanced-ecommerce/v0.6.2] - 2027-01-01
+
+The third release of the advanced example, still on master v0.6.1, takes care of the payments that go wrong. One
+whose webhook never comes is settled by asking the provider, and one that succeeds after its order was
+cancelled is given back, also when the provider is down at that moment. Carts that nobody touched for a month
+are removed, and a browser on another origin can check out and pay. Shipping and cancelling a paid order are for
+a later release of the line.
+
 ### Added
 
 - **Payment reconciliation**: a payment whose webhook never comes is settled all the same. The job
@@ -27,24 +35,32 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   `PAYMENT_RECONCILE_AFTER` (2 minutes) after they started, and settles those that were paid or failed as the
   webhook would, once even when both come together. A payment its buyer abandoned is asked about ever more
   rarely, so old ones never crowd out new ones.
+  ([7b58882](https://github.com/snykk/go-rest-boilerplate/commit/7b588822ae9e3973caa998e81de963eb9abdce3e))
 - **Refunds of late payments**: a payment that succeeds after its order was cancelled is given back at the
   provider, once however often its events come. `GET /v1/orders/{id}/payment` shows the `refund`, and the
   order's history says `payment refunded`. While the provider is down the refund is tried again; after the last
   delivery it is `failed` and announced as `payment.refund_failed`, and `make replay-dead` makes it once the
   provider is back. For this, `internal/platform/stream` can call a hook before an event becomes a dead letter.
   A late payment that an earlier release recorded is not refunded by the upgrade.
+  ([e73c5b8](https://github.com/snykk/go-rest-boilerplate/commit/e73c5b89074d4cee60c693ebb31381d116664de5),
+  [8679123](https://github.com/snykk/go-rest-boilerplate/commit/86791231146a510bc807debab6ee658444f8fbe8),
+  [a94ae0f](https://github.com/snykk/go-rest-boilerplate/commit/a94ae0f10c2b36f37798d40cb8181ea68ce0d3a4))
 - **Cart cleanup**: the job `cart.cleanup` removes every hour the carts nobody changed for `CART_TTL` (30 days),
   a thousand at most each time, and never one that its customer is changing.
+  ([aaab81d](https://github.com/snykk/go-rest-boilerplate/commit/aaab81d51c68b409c1ed169ac3d1d2ac6248d7d4))
 - **The streams tool in the image**: `/app/streams` runs `replay-dead` beside the server, where Redis is in
   reach, such as with `docker compose exec api /app/streams replay-dead -stream <stream> -id <id>`.
+  ([f066c68](https://github.com/snykk/go-rest-boilerplate/commit/f066c6883adc91268ba49dface8015f1dca003d9))
 - **Failure paths in the README**: three flows to try: a webhook that never comes, a payment that comes after
   the cancellation, and a provider that is down when the money should go back.
+  ([c20be69](https://github.com/snykk/go-rest-boilerplate/commit/c20be69e17da9d25d13615d7c6342700a6ffb70e))
 
 ### Fixed
 
 - **Checkout from a browser on another origin**: a page on an origin of `HTTP_CORS_ALLOWED_ORIGINS` can now send
   `Idempotency-Key`, without which a checkout and a payment are refused, and read `Retry-After` and
   `Idempotency-Replayed`.
+  ([81d9be3](https://github.com/snykk/go-rest-boilerplate/commit/81d9be30b0e6deffebb9c4e57713198c291b2c91))
 
 ## [advanced-ecommerce/v0.6.1] - 2026-12-29
 
@@ -146,5 +162,6 @@ webhook never comes, and shipping are for later releases of the line.
   `ReverseProxy`. `golang.org/x/crypto` follows to v0.60.0.
   ([3a1d14a](https://github.com/snykk/go-rest-boilerplate/commit/3a1d14a37ec97109899acc43914f7ec0e44e2872))
 
+[advanced-ecommerce/v0.6.2]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.1...advanced-ecommerce/v0.6.2
 [advanced-ecommerce/v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.0...advanced-ecommerce/v0.6.1
 [advanced-ecommerce/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...advanced-ecommerce/v0.6.0
