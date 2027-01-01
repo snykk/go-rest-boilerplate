@@ -2670,6 +2670,65 @@ const docTemplate = `{
                 ]
             }
         },
+        "/reports/sales": {
+            "get": {
+                "description": "What the store sold and gave back on each day of a period and in total, for staff. A day is one in UTC; one without a sale or a refund is left out. Orders are counted on the day they were paid and refunds on the day the money went back. Amounts are in the minor unit of their currency, and each currency is counted on its own.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "report"
+                ],
+                "summary": "Report the sales",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "First day, such as 2026-12-01; without it the period has 30 days",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "date",
+                        "description": "Last day; without it the period ends today. A period has at most 366 days",
+                        "name": "to",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/SalesReport"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid_query",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
         "/users/me": {
             "get": {
                 "produces": [
@@ -3830,6 +3889,93 @@ const docTemplate = `{
                     "description": "Token is the reset token mailed to the account.",
                     "type": "string",
                     "example": "Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r"
+                }
+            }
+        },
+        "SalesDay": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                },
+                "day": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-28"
+                },
+                "net": {
+                    "description": "Net is the revenue less the refunds; it can be negative.",
+                    "type": "integer",
+                    "example": 42750
+                },
+                "orders": {
+                    "description": "Orders is how many orders were paid.",
+                    "type": "integer",
+                    "example": 12
+                },
+                "refunds": {
+                    "type": "integer",
+                    "example": 2250
+                },
+                "revenue": {
+                    "type": "integer",
+                    "example": 45000
+                }
+            }
+        },
+        "SalesReport": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "description": "Days are the days with a sale or a refund, by day and then by currency.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SalesDay"
+                    }
+                },
+                "from": {
+                    "description": "From and To are the first and the last day of the period.",
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-01"
+                },
+                "to": {
+                    "type": "string",
+                    "format": "date",
+                    "example": "2026-12-30"
+                },
+                "totals": {
+                    "description": "Totals add the days up, by currency.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/SalesTotal"
+                    }
+                }
+            }
+        },
+        "SalesTotal": {
+            "type": "object",
+            "properties": {
+                "currency": {
+                    "type": "string",
+                    "example": "USD"
+                },
+                "net": {
+                    "type": "integer",
+                    "example": 42750
+                },
+                "orders": {
+                    "type": "integer",
+                    "example": 12
+                },
+                "refunds": {
+                    "type": "integer",
+                    "example": 2250
+                },
+                "revenue": {
+                    "type": "integer",
+                    "example": 45000
                 }
             }
         },
