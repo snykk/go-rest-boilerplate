@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -193,8 +194,8 @@ func TestOrderExpire(t *testing.T) {
 	}
 }
 
-// A payment pays a pending order, whether or not its time is over. On a cancelled one it is only recorded, and a paid
-// one keeps the payment it has.
+// A payment pays a pending order, whether or not its time is over. On a cancelled one it is only recorded, and one paid
+// before keeps the payment it has.
 func TestOrderPay(t *testing.T) {
 	paidAt := baseTime.Add(time.Hour)
 	tCases := []struct {
@@ -223,6 +224,8 @@ func TestOrderPay(t *testing.T) {
 			},
 		},
 		{name: "a paid order", state: domain.StatePaid, wantState: domain.StatePaid},
+		{name: "a shipped order", state: domain.StateShipped, wantState: domain.StateShipped},
+		{name: "a delivered order", state: domain.StateDelivered, wantState: domain.StateDelivered},
 	}
 
 	for _, tc := range tCases {
@@ -240,6 +243,84 @@ func TestOrderPay(t *testing.T) {
 				t.Errorf("history = %+v, want %+v added", added, tc.wantHistory)
 			}
 		})
+	}
+}
+
+// Only a paid order can be shipped, with a tracking of 1 to 100 characters, which loses the spaces around it. A refused
+// shipment leaves the order as it was.
+func TestOrderShip(t *testing.T) {
+	longest := strings.Repeat("é", 100)
+	tCases := []struct {
+		name         string
+		state        domain.State
+		tracking     string
+		want         error
+		wantTracking string
+	}{
+		{name: "a paid order", state: domain.StatePaid, tracking: " JNE 0042\n", wantTracking: "JNE 0042"},
+		{name: "the longest tracking", state: domain.StatePaid, tracking: longest, wantTracking: longest},
+		{name: "a tracking too long", state: domain.StatePaid, tracking: longest + "é", want: domain.ErrInvalidTracking},
+		{name: "no tracking", state: domain.StatePaid, want: domain.ErrInvalidTracking},
+		{name: "a blank tracking", state: domain.StatePaid, tracking: "  ", want: domain.ErrInvalidTracking},
+		{name: "a pending order", state: domain.StatePending, tracking: "JNE", want: domain.ErrInvalidTransition},
+		{name: "a shipped order", state: domain.StateShipped, tracking: "JNE", want: domain.ErrInvalidTransition},
+		{name: "a delivered order", state: domain.StateDelivered, tracking: "JNE", want: domain.ErrInvalidTransition},
+		{name: "a cancelled order", state: domain.StateCancelled, tracking: "JNE", want: domain.ErrInvalidTransition},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			order, shippedAt := orderIn(tc.state), baseTime.Add(time.Hour)
+			want := order.Stored()
+			if tc.want == nil {
+				want.State, want.Tracking = domain.StateShipped, tc.wantTracking
+				want.History = append(want.History, domain.HistoryEntry{State: domain.StateShipped, At: shippedAt})
+			}
+
+			err := order.Ship(tc.tracking, shippedAt)
+
+			if !errors.Is(err, tc.want) || !reflect.DeepEqual(order.Stored(), want) {
+				t.Errorf("Ship = %v, %+v, want %v, %+v", err, order.Stored(), tc.want, want)
+			}
+		})
+	}
+}
+
+// Only a shipped order can be delivered. A refused delivery leaves the order as it was.
+func TestOrderDeliver(t *testing.T) {
+	deliveredAt := baseTime.Add(2 * time.Hour)
+	for _, state := range []domain.State{
+		domain.StatePending, domain.StatePaid, domain.StateShipped, domain.StateDelivered, domain.StateCancelled,
+	} {
+		order, wantErr := orderIn(state), domain.ErrInvalidTransition
+		want := order.Stored()
+		if state == domain.StateShipped {
+			want.State, wantErr = domain.StateDelivered, nil
+			want.History = append(want.History, domain.HistoryEntry{State: domain.StateDelivered, At: deliveredAt})
+		}
+
+		err := order.Deliver(deliveredAt)
+
+		if !errors.Is(err, wantErr) || !reflect.DeepEqual(order.Stored(), want) {
+			t.Errorf("%s order: Deliver = %v, %+v, want %v, %+v", state, err, order.Stored(), wantErr, want)
+		}
+	}
+}
+
+// Valid knows the states of an order and nothing else.
+func TestStateValid(t *testing.T) {
+	for state, want := range map[domain.State]bool{
+		domain.StatePending:   true,
+		domain.StatePaid:      true,
+		domain.StateShipped:   true,
+		domain.StateDelivered: true,
+		domain.StateCancelled: true,
+		"lost":                false,
+		"":                    false,
+	} {
+		if got := state.Valid(); got != want {
+			t.Errorf("%q: Valid = %t, want %t", state, got, want)
+		}
 	}
 }
 

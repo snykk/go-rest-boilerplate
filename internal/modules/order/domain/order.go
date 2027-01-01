@@ -3,18 +3,36 @@ package domain
 
 import (
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // State is where an order stands.
 type State string
 
-// The states of an order. A pending one awaits its payment until it expires; a paid and a cancelled one are final.
+// The states of an order. A pending one awaits its payment until it expires, and a paid one its shipment; a delivered
+// and a cancelled one are final.
 const (
 	StatePending   State = "pending"
 	StatePaid      State = "paid"
+	StateShipped   State = "shipped"
+	StateDelivered State = "delivered"
 	StateCancelled State = "cancelled"
 )
+
+// Valid reports whether s is one of the states of an order.
+func (s State) Valid() bool {
+	switch s {
+	case StatePending, StatePaid, StateShipped, StateDelivered, StateCancelled:
+		return true
+	default:
+		return false
+	}
+}
+
+// maxTracking is the most characters the tracking of a shipment has.
+const maxTracking = 100
 
 // notePaidLate is the note of a payment that came after the order was cancelled.
 const notePaidLate = "paid after it was cancelled"
@@ -43,7 +61,9 @@ type OrderStored struct {
 	Address     Address
 	// PaymentID is the payment that paid the order; empty until then.
 	PaymentID string
-	PlacedAt  time.Time
+	// Tracking is how the shipment is followed; empty until the order is shipped.
+	Tracking string
+	PlacedAt time.Time
 	// ExpiresAt is when a pending order is cancelled unless it was paid.
 	ExpiresAt time.Time
 	// History is what happened to the order, oldest first.
@@ -166,18 +186,44 @@ func (o *Order) Expire(reason string, now time.Time) bool {
 
 // Pay records at now that the payment paid the order, and reports whether it made the order paid. A pending order is
 // paid even past its expiry, since it still holds what it sells. A cancelled one stays cancelled and records the
-// payment, for the money to be given back. A paid one does not change.
+// payment, for the money to be given back. An order paid before does not change.
 func (o *Order) Pay(paymentID string, now time.Time) bool {
-	if o.stored.State == StatePaid {
-		return false
-	}
-	o.stored.PaymentID = paymentID
-	if o.stored.State == StateCancelled {
+	switch o.stored.State {
+	case StatePending:
+		o.stored.PaymentID = paymentID
+		o.moveTo(StatePaid, "", now)
+		return true
+	case StateCancelled:
+		o.stored.PaymentID = paymentID
 		o.moveTo(StateCancelled, notePaidLate, now)
 		return false
+	default:
+		return false
 	}
-	o.moveTo(StatePaid, "", now)
-	return true
+}
+
+// Ship records at now that a paid order left the store, to be followed by tracking, which loses the spaces around it.
+// It returns ErrInvalidTracking for one without 1 to 100 characters, and ErrInvalidTransition in any other state.
+func (o *Order) Ship(tracking string, now time.Time) error {
+	tracking = strings.TrimSpace(tracking)
+	if tracking == "" || utf8.RuneCountInString(tracking) > maxTracking {
+		return ErrInvalidTracking
+	}
+	if o.stored.State != StatePaid {
+		return ErrInvalidTransition
+	}
+	o.stored.Tracking = tracking
+	o.moveTo(StateShipped, "", now)
+	return nil
+}
+
+// Deliver records at now that a shipped order reached its customer. It returns ErrInvalidTransition in any other state.
+func (o *Order) Deliver(now time.Time) error {
+	if o.stored.State != StateShipped {
+		return ErrInvalidTransition
+	}
+	o.moveTo(StateDelivered, "", now)
+	return nil
 }
 
 // RecordPaymentFailure records at now that a payment of the order failed for reason. The order stays in its state, so a

@@ -1,14 +1,14 @@
 # Module: order
 
 The orders of the store: what a customer's cart costs now, the checkout that turns it into an order, and what
-becomes of the order until it is paid or cancelled.
+becomes of the order until it is delivered or cancelled.
 
 ## Endpoints
 
-All under `/v1`; errors are RFC 9457 problems. `RegisterRoutes(orders, preview, checkout)` puts them on three
-groups, which `internal/app` puts behind `auth.Authenticate`. The two checkout groups also need the `customer`
-role and count together against `RATE_LIMIT_CHECKOUT` per customer; `checkout` also requires an
-`Idempotency-Key`.
+All under `/v1`; errors are RFC 9457 problems. `RegisterRoutes(orders, staff, preview, checkout)` puts them on
+four groups, which `internal/app` puts behind `auth.Authenticate`. `staff` also needs the `staff` role. The
+two checkout groups need the `customer` role and count together against `RATE_LIMIT_CHECKOUT` per customer;
+`checkout` also requires an `Idempotency-Key`.
 
 | Group | Method | Path | Success | Errors |
 |---|---|---|---|---|
@@ -17,11 +17,13 @@ role and count together against `RATE_LIMIT_CHECKOUT` per customer; `checkout` a
 | orders | GET | `/orders` | 200, a page of the caller's orders, newest first | 400 `invalid_query` |
 | orders | GET | `/orders/{id}` | 200, the order | 404 `not_found` |
 | orders | POST | `/orders/{id}/cancel` | 200, the cancelled order | 404 `not_found`, 409 `invalid_transition` |
+| staff | POST | `/orders/{id}/ship` | 200, the shipped order | 400 `malformed_json`, 404 `not_found`, 409 `invalid_transition`, 413 `body_too_large`, 422 `validation_failed` |
+| staff | POST | `/orders/{id}/deliver` | 200, the delivered order | 404 `not_found`, 409 `invalid_transition` |
 
-Every endpoint also answers 401 `unauthenticated` and 429 `rate_limited`, and the two of the checkout 403
-`forbidden`. `GET /orders` takes `limit` and `offset`. Staff read, list and cancel everyone's orders through
-the same endpoints; to a customer, another customer's order is `not_found`. An `{id}` that is not a UUID
-answers 404 without reaching the database.
+Every endpoint also answers 401 `unauthenticated` and 429 `rate_limited`, and those on `staff`, `preview` and
+`checkout` 403 `forbidden`. `GET /orders` takes `state`, `limit` and `offset`: `?state=paid` is what staff
+have to ship. Staff read, list and cancel everyone's orders through the same endpoints; to a customer, another
+customer's order is `not_found`. An `{id}` that is not a UUID answers 404 without reaching the database.
 
 ## Settings
 
@@ -51,7 +53,7 @@ Read by `config.go`; the application reports an invalid value at start-up.
 - An order is in one state, and its `history` says when it entered each and why:
 
   ```
-  pending ──a payment succeeds──► paid
+  pending ──a payment succeeds──► paid ──staff──► shipped ──staff──► delivered
      │
      └──customer, staff, or its time runs out──► cancelled
   ```
@@ -62,6 +64,9 @@ Read by `config.go`; the application reports an invalid value at start-up.
 - A payment that succeeds after the order was cancelled does not bring it back. It is recorded on the order,
   as `payment_id` and in the `history`, and in the same transaction `order.refund_requested` asks `payment` to
   give the money back. Once it did, the `history` says `payment refunded`.
+- Staff ship a paid order with a `tracking` of 1 to 100 characters, such as a carrier and its number or a
+  link, and record when it was delivered. The module asks no carrier, and a tracking is not changed
+  afterwards.
 - An event about a payment is applied once, however often it is delivered.
 - `expires_at` is the payment window after the order was placed. The job `order.expire` cancels the orders
   past it every minute, 500 at most each time.
@@ -78,6 +83,8 @@ announces and carried to Redis by the module's relay (`Relay()`). Delivery is at
 | `order.paid` | A payment made a pending order paid | `OrderPaid`: the lines, the amounts and the payment's ID |
 | `order.cancelled` | A pending order was cancelled | `OrderCancelled`: the `reason`, `expired`, `customer` or `staff` |
 | `order.refund_requested` | A payment succeeded after the order was cancelled | `OrderRefundRequested`: the payment, its amount and the `reason`, `order_cancelled` |
+| `order.shipped` | Staff shipped a paid order | `OrderShipped`: the tracking |
+| `order.delivered` | A shipped order reached its customer | `OrderDelivered`: the lines |
 
 Read from the payment module's stream `events.payment` in the consumer group `order` (`Consumer()`). An event
 of another type is passed over; one that fails is tried again, and after `STREAM_MAX_DELIVERIES` times moved
@@ -93,8 +100,9 @@ to the dead letter stream `events.payment.dead`.
 
 `orders`: `id` (UUIDv7), `account_id`, `state`, the amounts (`currency`, `subtotal`, `voucher_code`, empty for
 none, `discount`, `total`), the address (`recipient`, `phone`, `street`, `city`, `postal_code`,
-`delivery_note`), `payment_id`, empty until a payment succeeds, `placed_at`, `expires_at`. Partial index
-`orders_pending_expires_at_idx` serves the expiry job.
+`delivery_note`), `payment_id`, empty until a payment succeeds, `tracking`, empty until it is shipped,
+`placed_at`, `expires_at`. Partial index `orders_pending_expires_at_idx` serves the expiry job, and
+`orders_state_placed_at_idx` the lists of one state.
 
 `order_lines`: `order_id` and `position` (together the primary key), `product_id`, `name`, `quantity`,
 `unit_price`. `order_history`: `order_id` and `position`, `state`, `note`, `at`. Both go with their order.
@@ -102,7 +110,8 @@ none, `discount`, `total`), the address (`recipient`, `phone`, `street`, `city`,
 `order_outbox`, the events to publish, and `order_inbox`, those already handled, with the layouts
 `internal/platform/outbox` and `internal/platform/inbox` ask for.
 
-Every change locks the order's row first, so of a payment, a cancel and an expiry at the same moment one wins.
+Every change locks the order's row first, so of a payment, a cancel, an expiry and a shipment at the same
+moment one wins.
 
 ## Metrics
 
@@ -132,7 +141,7 @@ only the events: `payment` asks `order` what an order costs, never the other way
 
 1. `domain/`: `order.go`, then `errors.go`.
 2. `usecase/ports.go`, `order.go`, then `checkout.go`, `mark_paid.go`, `record_refund.go`,
-   `cancel_order.go` and `expire_orders.go`.
+   `cancel_order.go`, `expire_orders.go`, `ship_order.go` and `deliver_order.go`.
 3. `gateway/voucher/vouchers.go`, for one of the five modules it asks, and `gateway/postgres/`:
    `order_repo.go`, `order_update.go`, `events.go` and `unit_of_work.go`.
 4. `transport/rest/`, `transport/cron/` and `transport/event/`.

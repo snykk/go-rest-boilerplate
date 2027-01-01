@@ -71,6 +71,21 @@ func (mr *MockUseCasesMockRecorder) Checkout(ctx, input any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Checkout", reflect.TypeOf((*MockUseCases)(nil).Checkout), ctx, input)
 }
 
+// DeliverOrder mocks base method.
+func (m *MockUseCases) DeliverOrder(ctx context.Context, orderID string) (usecase.OrderView, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeliverOrder", ctx, orderID)
+	ret0, _ := ret[0].(usecase.OrderView)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeliverOrder indicates an expected call of DeliverOrder.
+func (mr *MockUseCasesMockRecorder) DeliverOrder(ctx, orderID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeliverOrder", reflect.TypeOf((*MockUseCases)(nil).DeliverOrder), ctx, orderID)
+}
+
 // GetOrder mocks base method.
 func (m *MockUseCases) GetOrder(ctx context.Context, caller usecase.Caller, orderID string) (usecase.OrderView, error) {
 	m.ctrl.T.Helper()
@@ -87,18 +102,18 @@ func (mr *MockUseCasesMockRecorder) GetOrder(ctx, caller, orderID any) *gomock.C
 }
 
 // ListOrders mocks base method.
-func (m *MockUseCases) ListOrders(ctx context.Context, caller usecase.Caller, limit, offset int) (usecase.OrderPage, error) {
+func (m *MockUseCases) ListOrders(ctx context.Context, caller usecase.Caller, input usecase.ListInput) (usecase.OrderPage, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListOrders", ctx, caller, limit, offset)
+	ret := m.ctrl.Call(m, "ListOrders", ctx, caller, input)
 	ret0, _ := ret[0].(usecase.OrderPage)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListOrders indicates an expected call of ListOrders.
-func (mr *MockUseCasesMockRecorder) ListOrders(ctx, caller, limit, offset any) *gomock.Call {
+func (mr *MockUseCasesMockRecorder) ListOrders(ctx, caller, input any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListOrders", reflect.TypeOf((*MockUseCases)(nil).ListOrders), ctx, caller, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListOrders", reflect.TypeOf((*MockUseCases)(nil).ListOrders), ctx, caller, input)
 }
 
 // Preview mocks base method.
@@ -114,4 +129,19 @@ func (m *MockUseCases) Preview(ctx context.Context, accountID, voucherCode strin
 func (mr *MockUseCasesMockRecorder) Preview(ctx, accountID, voucherCode any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Preview", reflect.TypeOf((*MockUseCases)(nil).Preview), ctx, accountID, voucherCode)
+}
+
+// ShipOrder mocks base method.
+func (m *MockUseCases) ShipOrder(ctx context.Context, orderID, tracking string) (usecase.OrderView, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ShipOrder", ctx, orderID, tracking)
+	ret0, _ := ret[0].(usecase.OrderView)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ShipOrder indicates an expected call of ShipOrder.
+func (mr *MockUseCasesMockRecorder) ShipOrder(ctx, orderID, tracking any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ShipOrder", reflect.TypeOf((*MockUseCases)(nil).ShipOrder), ctx, orderID, tracking)
 }

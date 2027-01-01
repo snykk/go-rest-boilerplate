@@ -27,6 +27,10 @@ type Mail interface {
 	OrderConfirmation(ctx context.Context, customer domain.Customer, order domain.PaidOrder) error
 	// OrderCancellation tells the customer that their order was cancelled, and why.
 	OrderCancellation(ctx context.Context, customer domain.Customer, order domain.CancelledOrder) error
+	// OrderShipment tells the customer that their order is on its way, and how to follow it.
+	OrderShipment(ctx context.Context, customer domain.Customer, order domain.ShippedOrder) error
+	// OrderDelivery tells the customer that their order was delivered.
+	OrderDelivery(ctx context.Context, customer domain.Customer, order domain.DeliveredOrder) error
 }
 
 // Inbox remembers the events whose emails were sent.

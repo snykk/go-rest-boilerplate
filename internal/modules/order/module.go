@@ -106,7 +106,8 @@ func (m *Module) Consumer() lifecycle.Component {
 }
 
 // RegisterRoutes adds the endpoints relative to the prefixes of the groups they go on. orders must let any signed-in
-// account through, preview and checkout only customers; checkout must also handle the Idempotency-Key header.
-func (m *Module) RegisterRoutes(orders, preview, checkout *httpserver.Router) {
-	m.rest.Routes(orders, preview, checkout)
+// account through, staff only staff, and preview and checkout only customers; checkout must also handle the
+// Idempotency-Key header.
+func (m *Module) RegisterRoutes(orders, staff, preview, checkout *httpserver.Router) {
+	m.rest.Routes(orders, staff, preview, checkout)
 }

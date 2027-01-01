@@ -66,3 +66,11 @@ func addOrder(t *testing.T, repo *postgres.OrderRepo, accountID string, placedAt
 func cancelAt(at time.Time) func(order *domain.Order) error {
 	return func(order *domain.Order) error { return order.Cancel("customer", at) }
 }
+
+// payAt is a change that pays an order with payment-1 at at.
+func payAt(at time.Time) func(order *domain.Order) error {
+	return func(order *domain.Order) error {
+		order.Pay("payment-1", at)
+		return nil
+	}
+}
