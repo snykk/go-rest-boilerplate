@@ -19,6 +19,9 @@ const (
 // notePaidLate is the note of a payment that came after the order was cancelled.
 const notePaidLate = "paid after it was cancelled"
 
+// noteRefunded is the note of such a payment whose money went back.
+const noteRefunded = "payment refunded"
+
 // Order is what a customer bought, as it was when they checked out: a later change of a product, an address or a
 // voucher changes nothing in it. Its state changes only through its methods.
 type Order struct {
@@ -181,6 +184,16 @@ func (o *Order) Pay(paymentID string, now time.Time) bool {
 // pending one can be paid again.
 func (o *Order) RecordPaymentFailure(reason string, now time.Time) {
 	o.moveTo(o.stored.State, "payment failed: "+reason, now)
+}
+
+// RecordRefund records at now that the money of a cancelled order's payment went back, and reports whether it did. An
+// order in any other state does not change.
+func (o *Order) RecordRefund(now time.Time) bool {
+	if o.stored.State != StateCancelled {
+		return false
+	}
+	o.moveTo(StateCancelled, noteRefunded, now)
+	return true
 }
 
 func (o *Order) moveTo(state State, note string, now time.Time) {

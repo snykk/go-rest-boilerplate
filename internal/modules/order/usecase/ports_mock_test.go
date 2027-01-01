@@ -185,6 +185,20 @@ func (mr *MockEventsMockRecorder) Placed(ctx, event any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Placed", reflect.TypeOf((*MockEvents)(nil).Placed), ctx, event)
 }
 
+// RefundRequested mocks base method.
+func (m *MockEvents) RefundRequested(ctx context.Context, event contract.OrderRefundRequested) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RefundRequested", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RefundRequested indicates an expected call of RefundRequested.
+func (mr *MockEventsMockRecorder) RefundRequested(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefundRequested", reflect.TypeOf((*MockEvents)(nil).RefundRequested), ctx, event)
+}
+
 // MockInbox is a mock of Inbox interface.
 type MockInbox struct {
 	ctrl     *gomock.Controller

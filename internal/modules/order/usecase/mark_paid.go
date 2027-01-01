@@ -14,13 +14,15 @@ type PaymentEvent struct {
 	ID        string
 	OrderID   string
 	PaymentID string
+	// Amount is what was paid or given back, in the minor unit of the order's currency; 0 for a payment that failed.
+	Amount int64
 }
 
 // MarkPaid makes the order of a payment that succeeded paid and announces it, both or neither, and returns the order
 // and whether this event paid it. An order past its expiry that was not cancelled yet is paid as well. A cancelled one
-// stays cancelled: the payment is recorded on it and logged at WARN, since the money must go back. An order paid before
-// and an event handled before change nothing; for the latter the order returned is empty. It returns
-// domain.ErrOrderNotFound for an unknown order, and the store's error when it fails.
+// stays cancelled: the payment is recorded on it and its refund requested, both or neither. An order paid before and an
+// event handled before change nothing; for the latter the order returned is empty. It returns domain.ErrOrderNotFound
+// for an unknown order, and the store's error when it fails.
 func (u *OrderUsecase) MarkPaid(ctx context.Context, event PaymentEvent) (order OrderView, paid bool, err error) {
 	now := u.deps.Clock.Now()
 	err = u.deps.Unit.Do(ctx, func(repositories Repositories) error {
@@ -36,10 +38,22 @@ func (u *OrderUsecase) MarkPaid(ctx context.Context, event PaymentEvent) (order 
 			return err
 		}
 		order = viewOf(changed)
-		if !paid {
+		switch {
+		case paid:
+			return repositories.Events.Paid(ctx, u.paid(changed.Stored()))
+		case order.State == domain.StateCancelled:
+			return repositories.Events.RefundRequested(ctx, contract.OrderRefundRequested{
+				EventID:   u.deps.IDs.NewID(),
+				OrderID:   order.ID,
+				PaymentID: event.PaymentID,
+				At:        now,
+				Amount:    event.Amount,
+				Currency:  order.Currency,
+				Reason:    contract.RefundReasonOrderCancelled,
+			})
+		default:
 			return nil
 		}
-		return repositories.Events.Paid(ctx, u.paid(changed.Stored()))
 	})
 	if err != nil {
 		return OrderView{}, false, err
@@ -48,7 +62,7 @@ func (u *OrderUsecase) MarkPaid(ctx context.Context, event PaymentEvent) (order 
 	attrs := []any{slog.String("order_id", event.OrderID), slog.String("payment_id", event.PaymentID)}
 	switch {
 	case order.State == domain.StateCancelled:
-		u.deps.Log.WarnContext(ctx, "cancelled order was paid", attrs...)
+		u.deps.Log.InfoContext(ctx, "late payment to be refunded", attrs...)
 	case !paid:
 		u.deps.Log.DebugContext(ctx, "payment event changed no order", attrs...)
 	}

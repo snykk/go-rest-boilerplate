@@ -32,8 +32,8 @@ const instrumentationName = "github.com/snykk/go-rest-boilerplate/internal/platf
 const (
 	// readBlock is the longest a read waits for new entries.
 	readBlock = 5 * time.Second
-	// settleTimeout bounds acknowledging an entry, moving it to the dead letter stream and leaving the group, which
-	// go on after Run's context has ended.
+	// settleTimeout bounds acknowledging an entry, the dead letter hook, moving an entry to the dead letter stream
+	// and leaving the group, which each go on after Run's context has ended.
 	settleTimeout = 5 * time.Second
 	// maxBackoff is the longest Run waits after a failed read before it reads again.
 	maxBackoff = 30 * time.Second
@@ -86,6 +86,8 @@ type Consumer struct {
 	consumer string
 	handler  Handler
 	cfg      Config
+	// deadLetterHook is nil when no one is to be told of dead letters.
+	deadLetterHook DeadLetterHook
 	// poll is how long a read waits for new entries, and how often a claim looks for idle ones.
 	poll    time.Duration
 	log     *slog.Logger
@@ -125,9 +127,9 @@ type readState struct {
 // each record with tracerProvider, and records two counters with meterProvider, each with the attributes stream
 // and group: stream_records_total, the records it has finished, with the attribute result, ok when the handler
 // succeeded and error otherwise; and stream_dead_letters_total, the records it has moved to the dead letter
-// stream.
+// stream. options change it further.
 func NewConsumer(client *goredis.Client, name, group string, handler Handler, cfg Config, log *slog.Logger,
-	tracerProvider trace.TracerProvider, meterProvider metric.MeterProvider) *Consumer {
+	tracerProvider trace.TracerProvider, meterProvider metric.MeterProvider, options ...Option) *Consumer {
 	hostname, err := os.Hostname()
 	if err != nil {
 		hostname = "consumer"
@@ -167,6 +169,10 @@ func NewConsumer(client *goredis.Client, name, group string, handler Handler, cf
 		otel.Handle(err)
 	}
 	c.dead = dead
+
+	for _, option := range options {
+		option(c)
+	}
 	return c
 }
 
@@ -188,7 +194,10 @@ func NewConsumer(client *goredis.Client, name, group string, handler Handler, cf
 //     instead.
 //
 // An entry delivered more often than cfg.MaxDeliveries, or one that carries no event, is moved there without a
-// handler call. Moving an entry adds one to DeadLetter(stream) with the entry's fields and error (the error's
+// handler call. When the consumer has a DeadLetterHook, Run calls it with the record before each such move, except for
+// an entry that carries no event; when the hook fails or panics, the entry stays pending instead, and Run logs the
+// error at WARN as "stream dead letter hook failed", or the panic at ERROR as "stream dead letter hook panicked". Moving
+// an entry adds one to DeadLetter(stream) with the entry's fields and error (the error's
 // text), group, consumer (this consumer's name), deliveries and original_id (the entry's ID) in place of any it
 // had, and acknowledges the entry in the same transaction; Run logs the error at ERROR as "stream record dead".
 //
@@ -435,11 +444,13 @@ func (c *Consumer) process(ctx context.Context, d delivery) {
 	defer span.End()
 
 	record, err := recordOf(d.message, d.deliveries)
-	if err == nil && d.deliveries > c.cfg.MaxDeliveries {
-		err = fmt.Errorf("%w: delivery %d of at most %d", errOverdelivered, d.deliveries, c.cfg.MaxDeliveries)
-	}
 	if err != nil {
 		c.bury(ctx, span, d, err)
+		return
+	}
+	if d.deliveries > c.cfg.MaxDeliveries {
+		c.giveUp(ctx, span, d, record,
+			fmt.Errorf("%w: delivery %d of at most %d", errOverdelivered, d.deliveries, c.cfg.MaxDeliveries))
 		return
 	}
 
@@ -450,7 +461,7 @@ func (c *Consumer) process(ctx context.Context, d delivery) {
 	case ctx.Err() != nil:
 		// Run is stopping: the entry stays pending for a consumer of the group to claim.
 	case d.deliveries >= c.cfg.MaxDeliveries:
-		c.bury(ctx, span, d, err)
+		c.giveUp(ctx, span, d, record, err)
 	default:
 		c.retry(ctx, span, d, err)
 	}
@@ -476,22 +487,28 @@ func (c *Consumer) startSpan(ctx context.Context, d delivery) (context.Context, 
 	return ctx, span
 }
 
-// call runs the handler on record with a context that ends after the handler timeout, and returns the handler's
-// error, or, when the handler panics, an error wrapping errPanicked once it has logged the panic.
-func (c *Consumer) call(ctx context.Context, d delivery, record Record) (err error) {
+// call runs the handler on record with a context that ends after the handler timeout, and returns its error as guard
+// does.
+func (c *Consumer) call(ctx context.Context, d delivery, record Record) error {
 	ctx, cancel := context.WithTimeout(ctx, c.cfg.HandlerTimeout)
 	defer cancel()
+	return c.guard(ctx, d, "stream handler panicked", func() error { return c.handler(ctx, record) })
+}
+
+// guard returns the error of work, or, when work panics, an error wrapping errPanicked once it has logged the panic of
+// d as message.
+func (c *Consumer) guard(ctx context.Context, d delivery, message string, work func() error) (err error) {
 	defer func() {
 		recovered := recover()
 		if recovered == nil {
 			return
 		}
 		attrs := append(c.attrsOf(d), slog.Any("panic", recovered), slog.String("stack", string(debug.Stack())))
-		c.log.LogAttrs(ctx, slog.LevelError, "stream handler panicked", attrs...)
+		c.log.LogAttrs(ctx, slog.LevelError, message, attrs...)
 		err = fmt.Errorf("%w: %v", errPanicked, recovered)
 	}()
 
-	return c.handler(ctx, record)
+	return work()
 }
 
 // ack counts d as handled and acknowledges its entry.
@@ -515,6 +532,33 @@ func (c *Consumer) retry(ctx context.Context, span trace.Span, d delivery, err e
 	if !errors.Is(err, errPanicked) {
 		c.logFailure(ctx, slog.LevelWarn, "stream record failed", err, c.attrsOf(d)...)
 	}
+}
+
+// giveUp tells the dead letter hook, when there is one, that record is given up for cause, and then buries d. When the
+// hook fails, it counts d as failed and logs the hook's error instead, unless a panic it logged already caused it; the
+// entry stays pending.
+func (c *Consumer) giveUp(ctx context.Context, span trace.Span, d delivery, record Record, cause error) {
+	if err := c.tellHook(ctx, d, record, cause); err != nil {
+		c.records.Add(ctx, 1, c.failed)
+		markFailed(span, cause)
+		if !errors.Is(err, errPanicked) {
+			attrs := append(c.attrsOf(d), slog.String("cause", cause.Error()))
+			c.logFailure(ctx, slog.LevelWarn, "stream dead letter hook failed", err, attrs...)
+		}
+		return
+	}
+	c.bury(ctx, span, d, cause)
+}
+
+// tellHook runs the dead letter hook, when there is one, and returns its error as guard does.
+func (c *Consumer) tellHook(ctx context.Context, d delivery, record Record, cause error) error {
+	if c.deadLetterHook == nil {
+		return nil
+	}
+	ctx, cancel := settling(ctx)
+	defer cancel()
+	return c.guard(ctx, d, "stream dead letter hook panicked",
+		func() error { return c.deadLetterHook(ctx, record, cause) })
 }
 
 // bury counts d as failed with cause, adds its dead letter entry and acknowledges its entry, in one transaction,
@@ -608,7 +652,7 @@ func (c *Consumer) logFailure(ctx context.Context, level slog.Level, message str
 	c.log.LogAttrs(ctx, level, message, attrs...)
 }
 
-// settling returns a context for the commands that settle an entry after its handler returned: it keeps ctx's
+// settling returns a context for what settles an entry after its handler returned: it keeps ctx's
 // values, such as its span, but not its end, and ends after settleTimeout.
 func settling(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)

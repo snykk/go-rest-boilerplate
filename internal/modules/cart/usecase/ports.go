@@ -17,6 +17,9 @@ type CartRepository interface {
 	// Update loads the account's cart, or an empty one, applies change to it, saves it and returns it, as one step
 	// that concurrent updates of the same cart wait for. It returns change's error without saving anything.
 	Update(ctx context.Context, accountID string, change func(cart *domain.Cart) error) (*domain.Cart, error)
+	// RemoveStale removes at most limit carts last changed at before or earlier, oldest first, with what is in them, and
+	// returns how many it removed. It passes over a cart that is being changed.
+	RemoveStale(ctx context.Context, before time.Time, limit int) (int, error)
 }
 
 // Product is a product as the catalog has it now. Price is in the minor unit of Currency.

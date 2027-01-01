@@ -2,6 +2,7 @@ package rest_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"go.uber.org/mock/gomock"
@@ -18,6 +19,11 @@ func TestHandlerListPayments(t *testing.T) {
 		}
 	}
 	views := []usecase.PaymentView{processingView(), failedView()}
+	refunded := processingView()
+	refunded.State = domain.StateSucceeded
+	refunded.Refund = &usecase.RefundView{ID: "refund-1", State: domain.RefundPending, Amount: 2250, CreatedAt: baseTime}
+	refundedJSON := strings.Replace(strings.TrimSuffix(processingJSON, "}"), "processing", "succeeded", 1) +
+		`,"refund":{"id":"refund-1","state":"pending","amount":2250,"created_at":"2026-12-28T09:00:00Z"}}`
 	both := outcome{status: http.StatusOK, body: `{"items":[` + processingJSON + `,` + failedJSON + `]}`}
 	checkExchanges(t, http.MethodGet, []exchange{
 		{name: "to the customer", target: paymentTarget, mock: returns(customer, views, nil), want: both},
@@ -26,6 +32,12 @@ func TestHandlerListPayments(t *testing.T) {
 			target: "/staff/orders/" + orderID + "/payment",
 			mock:   returns(staff, views, nil),
 			want:   both,
+		},
+		{
+			name:   "a payment whose money goes back",
+			target: paymentTarget,
+			mock:   returns(customer, []usecase.PaymentView{refunded}, nil),
+			want:   outcome{status: http.StatusOK, body: `{"items":[` + refundedJSON + `]}`},
 		},
 		{
 			name:   "an order without payments",

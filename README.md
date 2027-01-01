@@ -126,7 +126,7 @@ others.
 | [`voucher`](internal/modules/voucher/README.md) | Vouchers with a quota and a limit per account | | orders |
 | [`cart`](internal/modules/cart/README.md) | One cart per customer, priced from the catalog on every read | `catalog` | orders |
 | [`order`](internal/modules/order/README.md) | The preview, the checkout, and an order until it is paid or cancelled | `account`, `cart`, `catalog`, `inventory`, `voucher` | payments |
-| [`payment`](internal/modules/payment/README.md) | Payments at the provider, settled by its signed webhook | `order` | |
+| [`payment`](internal/modules/payment/README.md) | Payments at the provider, settled by its signed webhook or by asking it, and refunds | `order` | orders |
 | [`notification`](internal/modules/notification/README.md) | The emails about orders | `account`, `catalog` | orders |
 
 The core's `article` stays as the store's news pages: anyone reads them, only staff write them.
@@ -162,9 +162,18 @@ POST /v1/payments/webhook       payment    checks the signature, settles the pay
                                 notification   emails the customer
 ```
 
+A payment that succeeds after its order was cancelled goes back the same way it came:
+
+```
+   events.payment ────────────► order      stays cancelled, records the payment, writes order.refund_requested
+        └─ events.order ─────► payment    refunds it at the provider, writes payment.refund_succeeded
+             └─ events.payment ► order     notes the refund in its history
+```
+
 No transaction spans two modules, and no request waits for a reaction. Whatever dies on the way is picked up
 again: an event stays in the outbox until it is published and in the stream until it is handled, a checkout
-that died gives back what it held once its time is over, and an order nobody pays is cancelled by a job.
+that died gives back what it held once its time is over, an order nobody pays is cancelled by a job, and a
+payment whose webhook never comes is settled by asking the provider.
 
 ### Run it
 
@@ -256,6 +265,61 @@ curl -s $api/products/$(product fountain)/stock | jq -c
 An order nobody pays is cancelled the same way after `ORDER_PAYMENT_WINDOW`: start the stack with
 `ORDER_PAYMENT_WINDOW=1m make docker-up`, check out, and look at the order two minutes later.
 
+**The webhook never comes, and the order is paid all the same.** The provider takes the money for
+`tok_silent` but does not say so. Two minutes after the payment started (`PAYMENT_RECONCILE_AFTER`) the job
+`payment.reconcile`, which runs every minute, asks.
+
+```sh
+put stoneware 1 | jq .subtotal
+order=$(checkout $(uuidgen) "" | jq -r .id)
+curl -s -X POST "$(pay)" -H "$json" -d '{"token":"tok_silent"}' | jq -r .status
+curl -s $api/orders/$order -H "$customer" | jq -r .state
+sleep 190
+curl -s $api/orders/$order -H "$customer" | jq '{state, history}'
+```
+
+**The payment comes after the cancellation, and goes back.** The webhook of `tok_delayed` takes a minute, in
+which the customer cancels. The order stays cancelled, and its payment is refunded.
+
+```sh
+put stoneware 1 | jq .subtotal
+order=$(checkout $(uuidgen) "" | jq -r .id)
+curl -s -X POST "$(pay)" -H "$json" -d '{"token":"tok_delayed"}' | jq -r .status
+curl -s -X POST $api/orders/$order/cancel -H "$customer" | jq -r .state
+sleep 70
+curl -s $api/orders/$order -H "$customer" | jq '{state, history}'
+curl -s $api/orders/$order/payment -H "$customer" | jq -c '.items[] | [.state, .refund.state, .refund.amount]'
+```
+
+**The provider is down when the money should go back.** Here the webhook is sent by hand, signed with the
+development secret, once the provider is paused. The refund is tried five times in about two minutes, then it is
+`failed` and its event is a dead letter. With the provider back, the operator's tool puts the event on its
+stream again, and the refund succeeds.
+
+```sh
+compose() { docker compose -f deployment/compose.yml "$@"; }
+put stoneware 1 | jq .subtotal
+order=$(checkout $(uuidgen) "" | jq -r .id)
+curl -s -X POST "$(pay)" -H "$json" -d '{"token":"tok_silent"}' | jq -r .status
+curl -s -X POST $api/orders/$order/cancel -H "$customer" | jq -r .state
+intent=$(curl -s $api/orders/$order/payment -H "$customer" | jq -r '.items[0].intent_id')
+compose pause fakepay
+body="{\"id\":\"evt_$(uuidgen)\",\"type\":\"payment_intent.succeeded\",\"intent\":{\"id\":\"$intent\"}}"
+now=$(date +%s)
+signature=$(printf '%s.%s' "$now" "$body" | openssl dgst -sha256 -hmac development-payment-webhook-secret)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $api/payments/webhook -H "$json" \
+  -H "Fakepay-Signature: t=$now,v1=${signature##* }" -d "$body"
+sleep 180
+curl -s $api/orders/$order/payment -H "$staff" | jq -c '.items[] | [.state, .refund.state]'
+compose unpause fakepay
+dead=$(compose exec -T redis redis-cli --raw XREVRANGE events.order.dead + - COUNT 1 | head -n 1)
+compose exec -T api /app/streams replay-dead -stream events.order -id "$dead"
+sleep 5
+curl -s $api/orders/$order/payment -H "$staff" | jq -c '.items[] | [.state, .refund.state]'
+```
+
+Against a Redis that the host reaches, `make replay-dead stream=events.order id=<id>` does the same.
+
 **The events, as they are on the streams:**
 
 ```sh
@@ -298,13 +362,18 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | 19 | `feat(notification): email order confirmations and cancellations` | `notification/usecase/notification.go`: an effect that cannot be rolled back |
 | 20 | `feat(seed): add the store's development data` | `cmd/seed` |
 | 21 | `ci: buy a product end to end on the example line` | the `smoke` job of `.github/workflows/ci.yml` |
+| 22 | `feat(payment): settle payments whose webhook never comes` | `payment/usecase/reconcile_payments.go`: asking when nobody calls, ever more rarely |
+| 23 | `feat(stream): tell a consumer's owner about its dead letters` | `internal/platform/stream/option.go`, then `giveUp` in `consumer.go`: the last thing to do before a dead letter |
+| 24 | `feat(payment): give the money of a payment back at the provider` | `payment/usecase/refund_payment.go` and `fail_refund.go`: an effect outside the database, made once |
+| 25 | `feat(order): give back a payment that comes after the cancellation` | `order/usecase/mark_paid.go` and `internal/app/refunds_integration_test.go`: compensation, and a provider that is down |
+| 26 | `feat(cart): remove carts nobody touched for a month` | `cart/gateway/postgres/cart_remove_stale.go`: a cleanup that waits for nobody |
+| 27 | `fix(app): let browsers on other origins send idempotency keys` | `internal/app/cors.go`: a policy of the line's own, and the test that holds it to the core's |
+| 28 | `build: put the streams tool in the image` | `deployment/Dockerfile`: an operator's tool where the operator is |
 
 ### What it does not do yet
 
-Later releases of this line add the failure paths and the operations: payments whose webhook never comes,
-settled by asking the provider; the refund of a payment that comes after its order was cancelled, which until
-then is recorded on the order and logged for staff; shipping, cancelling a paid order, a sales report, reviews
-and back-in-stock emails.
+A later release of this line adds the operations: shipping, cancelling a paid order, a sales report, reviews and
+back-in-stock emails.
 
 ### Releases of this example
 
@@ -312,6 +381,7 @@ and back-in-stock emails.
 |---|---|---|
 | [`advanced-ecommerce/v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.0) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | The store from the catalog to a paid order: eight modules, the platform packages for events, scheduled jobs, limits and idempotency under them, a fake payment provider, seed data and a smoke test |
 | [`advanced-ecommerce/v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.1) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | Master's security scans release on the line: a weekly vulnerability scan, and invalid fields named by their path |
+| [`advanced-ecommerce/v0.6.2`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.2) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | The failure paths of a payment: one whose webhook never comes is settled all the same, and one that comes after its order was cancelled is refunded; old carts are removed, and a browser on another origin can check out |
 
 Each release is a tag `advanced-ecommerce/vX.Y.Z` on `examples/advanced-ecommerce`, built on a release of
 `master`; [CHANGELOG.advanced-ecommerce.md](CHANGELOG.advanced-ecommerce.md) records what each one changed.
@@ -390,6 +460,7 @@ counts as unset.
 | `CATALOG_CACHE_TTL` | `60s` | How long a cached product or first page of a category lives |
 | `CATALOG_DEFAULT_PAGE_SIZE` | `20` | Products in a list that asks for no `limit` |
 | `CATALOG_MAX_PAGE_SIZE` | `100` | The most products a list returns; not below `CATALOG_DEFAULT_PAGE_SIZE` |
+| `CART_TTL` | `720h` | How long a cart is kept after its last change |
 | `VOUCHER_DEFAULT_PAGE_SIZE` | `20` | Vouchers in a list that asks for no `limit` |
 | `VOUCHER_MAX_PAGE_SIZE` | `100` | The most vouchers a list returns; not below `VOUCHER_DEFAULT_PAGE_SIZE` |
 | `ORDER_PAYMENT_WINDOW` | `15m` | How long a customer has to pay an order before it is cancelled; at least `1m` |
@@ -402,6 +473,7 @@ counts as unset.
 | `PAYMENT_CALL_BACKOFF` | `200ms` | The wait before the first retry; it doubles after each |
 | `PAYMENT_WEBHOOK_SECRET` | required | What the provider signs its webhooks with; the development value of `.env.example` is refused in production |
 | `PAYMENT_WEBHOOK_TOLERANCE` | `5m` | How far the time a webhook was signed at may be from now |
+| `PAYMENT_RECONCILE_AFTER` | `2m` | How long the provider has to say what became of a payment before it is asked |
 | `FAKEPAY_ADDR` | `:8090` | `cmd/fakepay` only, as the six below: where it listens |
 | `FAKEPAY_PUBLIC_URL` | `http://localhost:8090` | Where a buyer reaches it |
 | `FAKEPAY_API_KEY` | required | The payment module's `PAYMENT_PROVIDER_API_KEY` |

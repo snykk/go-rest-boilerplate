@@ -18,6 +18,7 @@ const (
 	accountID = "account-1"
 	mugID     = "product-mug"
 	bowlID    = "product-bowl"
+	ttl       = 720 * time.Hour
 )
 
 // errStoreDown is a store failing on its own: a connection it cannot make.
@@ -56,6 +57,7 @@ func newFixture(t *testing.T) *fixture {
 		Unit:     directUnit{repositories: usecase.Repositories{Carts: f.carts, Inbox: f.inbox}},
 		Products: f.products,
 		Clock:    fixedClock{},
+		TTL:      ttl,
 	})
 	return f
 }

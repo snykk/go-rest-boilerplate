@@ -39,6 +39,16 @@ func (e *Events) Failed(ctx context.Context, event contract.PaymentFailed) error
 	return e.append(ctx, event.EventID, contract.TypePaymentFailed, event.At, event)
 }
 
+// RefundSucceeded announces a payment whose money went back.
+func (e *Events) RefundSucceeded(ctx context.Context, event contract.RefundSucceeded) error {
+	return e.append(ctx, event.EventID, contract.TypeRefundSucceeded, event.At, event)
+}
+
+// RefundFailed announces a refund that was given up.
+func (e *Events) RefundFailed(ctx context.Context, event contract.RefundFailed) error {
+	return e.append(ctx, event.EventID, contract.TypeRefundFailed, event.At, event)
+}
+
 func (e *Events) append(ctx context.Context, eventID, eventType string, at time.Time, event any) error {
 	payload, err := json.Marshal(event)
 	if err != nil {

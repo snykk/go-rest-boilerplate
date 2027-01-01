@@ -11,7 +11,7 @@
 // consumer of the group claims it again once it has been idle for Config.ClaimIdle. An entry that fails on its
 // Config.MaxDeliveries-th delivery, that is delivered more often, or that does not carry an event, is moved to the
 // dead letter stream DeadLetter(name) and acknowledged; staff move it back with cmd/streams once its cause is
-// fixed.
+// fixed. A Consumer built WithDeadLetterHook tells the module first, so that it can announce what will not happen.
 //
 // Delivery is at least once: a handler may see an event again, after a failure or a relay's second publish, and
 // records the event IDs it has handled with package inbox. Nothing orders the entries of different streams, nor

@@ -13,7 +13,7 @@ import (
 )
 
 // paymentEvent is an event about the payment of the account's order.
-var paymentEvent = usecase.PaymentEvent{ID: "payment-event-1", OrderID: orderID, PaymentID: "payment-1"}
+var paymentEvent = usecase.PaymentEvent{ID: "payment-event-1", OrderID: orderID, PaymentID: "payment-1", Amount: 5000}
 
 // expectSeen makes the inbox say whether it had paymentEvent.
 func (f *fixture) expectSeen(seen bool, err error) {
@@ -21,7 +21,7 @@ func (f *fixture) expectSeen(seen bool, err error) {
 }
 
 // MarkPaid pays a pending order once, also past its expiry, and announces it. The payment of a cancelled order is
-// recorded and logged for someone to give the money back.
+// recorded, and its refund requested.
 func TestMarkPaid(t *testing.T) {
 	expectPaid := func(f *fixture, err error) {
 		f.events.EXPECT().Paid(gomock.Any(), contract.OrderPaid{
@@ -39,13 +39,24 @@ func TestMarkPaid(t *testing.T) {
 			Currency: "USD",
 		}).Return(err)
 	}
+	expectRefund := func(f *fixture, err error) {
+		f.events.EXPECT().RefundRequested(gomock.Any(), contract.OrderRefundRequested{
+			EventID:   "id-1",
+			OrderID:   orderID,
+			PaymentID: "payment-1",
+			At:        baseTime,
+			Amount:    5000,
+			Currency:  "USD",
+			Reason:    "order_cancelled",
+		}).Return(err)
+	}
 	tCases := []struct {
 		name      string
 		mock      func(f *fixture)
 		wantPaid  bool
 		wantState domain.State // "" means no order
 		wantErr   error
-		wantLog   string // the level of the record; "" means none
+		wantLog   string // part of the record; "" means none
 	}{
 		{
 			name: "a pending order",
@@ -72,9 +83,19 @@ func TestMarkPaid(t *testing.T) {
 			mock: func(f *fixture) {
 				f.expectSeen(false, nil)
 				f.expectUpdate(orderIn(domain.StateCancelled, baseTime))
+				expectRefund(f, nil)
 			},
 			wantState: domain.StateCancelled,
-			wantLog:   "WARN",
+			wantLog:   `"level":"INFO","msg":"late payment to be refunded"`,
+		},
+		{
+			name: "a cancelled order whose refund cannot be requested",
+			mock: func(f *fixture) {
+				f.expectSeen(false, nil)
+				f.expectUpdate(orderIn(domain.StateCancelled, baseTime))
+				expectRefund(f, errStoreDown)
+			},
+			wantErr: errStoreDown,
 		},
 		{
 			name: "an order paid before",
@@ -127,7 +148,7 @@ func TestMarkPaid(t *testing.T) {
 			}
 			logs := f.logs.String()
 			if tc.wantLog == "" && logs != "" || !strings.Contains(logs, tc.wantLog) {
-				t.Errorf("logs = %s, want a record at %q", logs, tc.wantLog)
+				t.Errorf("logs = %s, want a record with %q", logs, tc.wantLog)
 			}
 		})
 	}

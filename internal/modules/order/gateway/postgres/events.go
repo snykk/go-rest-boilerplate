@@ -44,6 +44,11 @@ func (e *Events) Cancelled(ctx context.Context, event contract.OrderCancelled) e
 	return e.append(ctx, event.EventID, contract.TypeOrderCancelled, event.At, event)
 }
 
+// RefundRequested asks for the money of an order's payment to go back.
+func (e *Events) RefundRequested(ctx context.Context, event contract.OrderRefundRequested) error {
+	return e.append(ctx, event.EventID, contract.TypeOrderRefundRequested, event.At, event)
+}
+
 func (e *Events) append(ctx context.Context, eventID, eventType string, at time.Time, event any) error {
 	payload, err := json.Marshal(event)
 	if err != nil {

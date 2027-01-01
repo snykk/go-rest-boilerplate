@@ -127,7 +127,8 @@ func TestServicePaidOrderPastExpiry(t *testing.T) {
 	s.wantAvailable(t, mug, "after the jobs", 5)
 }
 
-// A payment that succeeds after the order was cancelled is recorded on it, and the order stays cancelled.
+// A payment that succeeds after the customer cancelled the order is recorded on it and refunded, and the order stays
+// cancelled.
 func TestServicePaidCancelledOrder(t *testing.T) {
 	s := newShop(t)
 	provider := s.startProvider(t)
@@ -141,8 +142,9 @@ func TestServicePaidCancelledOrder(t *testing.T) {
 	s.settle(t)
 
 	s.wantHistory(t, orderID, "after the payment",
-		"pending", "cancelled customer", "cancelled paid after it was cancelled")
-	s.wantEvents(t, "order_outbox", "after the payment", "order.placed", "order.cancelled")
+		"pending", "cancelled customer", "cancelled paid after it was cancelled", "cancelled payment refunded")
+	s.wantEvents(t, "order_outbox", "after the payment", "order.placed", "order.cancelled", "order.refund_requested")
+	s.wantRefund(t, s.ada.token, orderID, "after the payment", "succeeded", 2250)
 	s.wantHeld(t, orderID, "after the payment", "released", "released")
 	s.wantAvailable(t, mug, "after the payment", 7)
 }

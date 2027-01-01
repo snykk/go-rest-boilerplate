@@ -48,7 +48,7 @@ func newHandler(config Config, deps Deps, featureModules modules) http.Handler {
 		}, probes...),
 		httpserver.Recover(deps.Log),
 		httpserver.SecurityHeaders(config.Platform.Production()),
-		httpserver.CORS(config.Platform.HTTP.CORSAllowedOrigins),
+		corsPolicy(config.Platform.HTTP.CORSAllowedOrigins),
 		httpserver.BodyLimit(config.Platform.HTTP.BodyLimitBytes),
 	)
 }
