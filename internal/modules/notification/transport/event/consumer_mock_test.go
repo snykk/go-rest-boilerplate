@@ -83,6 +83,20 @@ func (mr *MockUseCasesMockRecorder) SendOrderDelivery(ctx, event any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendOrderDelivery", reflect.TypeOf((*MockUseCases)(nil).SendOrderDelivery), ctx, event)
 }
 
+// SendOrderRefund mocks base method.
+func (m *MockUseCases) SendOrderRefund(ctx context.Context, event usecase.OrderRefunded) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendOrderRefund", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SendOrderRefund indicates an expected call of SendOrderRefund.
+func (mr *MockUseCasesMockRecorder) SendOrderRefund(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendOrderRefund", reflect.TypeOf((*MockUseCases)(nil).SendOrderRefund), ctx, event)
+}
+
 // SendOrderShipment mocks base method.
 func (m *MockUseCases) SendOrderShipment(ctx context.Context, event usecase.OrderShipped) error {
 	m.ctrl.T.Helper()

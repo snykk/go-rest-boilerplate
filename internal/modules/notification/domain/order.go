@@ -40,6 +40,14 @@ type DeliveredOrder struct {
 	Products []string
 }
 
+// RefundedOrder is what a customer is told of a paid order whose money went back. Amount is in the minor unit of
+// Currency.
+type RefundedOrder struct {
+	ID       string
+	Amount   int64
+	Currency string
+}
+
 // Reason is why an order was cancelled.
 type Reason int
 

@@ -53,7 +53,7 @@ func TestNewMail(t *testing.T) {
 			for _, name := range []string{
 				"layout.html", "order_confirmation.html", "order_confirmation.txt", "order_cancellation.html",
 				"order_cancellation.txt", "order_shipment.html", "order_shipment.txt", "order_delivery.html",
-				"order_delivery.txt",
+				"order_delivery.txt", "order_refund.html", "order_refund.txt",
 			} {
 				data, err := os.ReadFile("templates/" + name)
 				if err != nil {

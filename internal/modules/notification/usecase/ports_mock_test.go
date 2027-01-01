@@ -161,6 +161,20 @@ func (mr *MockMailMockRecorder) OrderDelivery(ctx, customer, order any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OrderDelivery", reflect.TypeOf((*MockMail)(nil).OrderDelivery), ctx, customer, order)
 }
 
+// OrderRefund mocks base method.
+func (m *MockMail) OrderRefund(ctx context.Context, customer domain.Customer, order domain.RefundedOrder) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OrderRefund", ctx, customer, order)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// OrderRefund indicates an expected call of OrderRefund.
+func (mr *MockMailMockRecorder) OrderRefund(ctx, customer, order any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OrderRefund", reflect.TypeOf((*MockMail)(nil).OrderRefund), ctx, customer, order)
+}
+
 // OrderShipment mocks base method.
 func (m *MockMail) OrderShipment(ctx context.Context, customer domain.Customer, order domain.ShippedOrder) error {
 	m.ctrl.T.Helper()

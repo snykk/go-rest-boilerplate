@@ -39,6 +39,7 @@ type Mail struct {
 	cancellation message
 	shipment     message
 	delivery     message
+	refund       message
 }
 
 var _ usecase.Mail = (*Mail)(nil)
@@ -66,6 +67,8 @@ type content struct {
 	Tracking string
 	// Products are names alone, for an email that tells no amounts.
 	Products []string
+	// Refund is what went back to the customer.
+	Refund string
 }
 
 type line struct {
@@ -98,6 +101,10 @@ func newMail(sender mailer.Sender, service string, files fs.FS) (*Mail, error) {
 	if err != nil {
 		return nil, err
 	}
+	refund, err := parseMessage(files, "order_refund", "Your money is on its way back")
+	if err != nil {
+		return nil, err
+	}
 	return &Mail{
 		sender:       sender,
 		service:      service,
@@ -105,6 +112,7 @@ func newMail(sender mailer.Sender, service string, files fs.FS) (*Mail, error) {
 		cancellation: cancellation,
 		shipment:     shipment,
 		delivery:     delivery,
+		refund:       refund,
 	}, nil
 }
 
@@ -196,6 +204,11 @@ func (m *Mail) OrderShipment(ctx context.Context, customer domain.Customer, orde
 // OrderDelivery sends an email of kind notification.order_delivery: which order was delivered, and what was in it.
 func (m *Mail) OrderDelivery(ctx context.Context, customer domain.Customer, order domain.DeliveredOrder) error {
 	return m.send(ctx, customer, m.delivery, content{OrderID: order.ID, Products: order.Products})
+}
+
+// OrderRefund sends an email of kind notification.order_refund: which order was cancelled, and what went back.
+func (m *Mail) OrderRefund(ctx context.Context, customer domain.Customer, order domain.RefundedOrder) error {
+	return m.send(ctx, customer, m.refund, content{OrderID: order.ID, Refund: amount(order.Amount, order.Currency)})
 }
 
 // send sends outgoing to the customer, written with data, and waits until the mail server took it.

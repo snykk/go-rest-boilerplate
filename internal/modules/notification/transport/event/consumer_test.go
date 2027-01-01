@@ -14,9 +14,9 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
 )
 
-// Handle emails the customer of an order that was paid, shipped or delivered, and that of a cancelled one with the
-// reason in the module's own terms. An event of another type is done with, and a payload that is not JSON of the
-// event's type is an error, as is a use case that fails.
+// Handle emails the customer of an order that was paid, shipped, delivered or refunded, and that of a cancelled one
+// with the reason in the module's own terms. An event of another type is done with, and a payload that is not JSON of
+// the event's type is an error, as is a use case that fails.
 func TestHandlerHandle(t *testing.T) {
 	errMailDown := errors.New("dial tcp: connection refused")
 	const paid = `{"event_id":"event-1","order_id":"order-1","account_id":"account-1",` +
@@ -66,6 +66,15 @@ func TestHandlerHandle(t *testing.T) {
 			ProductIDs: []string{"mug"},
 		}).Return(nil)
 	}
+	refunded := func(useCases *MockUseCases) {
+		useCases.EXPECT().SendOrderRefund(gomock.Any(), usecase.OrderRefunded{
+			ID:        "event-1",
+			OrderID:   "order-1",
+			AccountID: "account-1",
+			Amount:    2250,
+			Currency:  "USD",
+		}).Return(nil)
+	}
 	tCases := []struct {
 		name      string
 		eventType string
@@ -106,6 +115,12 @@ func TestHandlerHandle(t *testing.T) {
 		},
 		{name: "a delivered order", eventType: "order.delivered", payload: paid, mock: delivered},
 		{
+			name:      "a refunded order",
+			eventType: "order.refunded",
+			payload:   `{"order_id":"order-1","account_id":"account-1","amount":2250,"currency":"USD"}`,
+			mock:      refunded,
+		},
+		{
 			name:      "a use case that fails",
 			eventType: "order.paid",
 			payload:   paid,
@@ -117,6 +132,7 @@ func TestHandlerHandle(t *testing.T) {
 		{name: "a cancelled order that is none", eventType: "order.cancelled", payload: `"order-1"`, wantErr: true},
 		{name: "a shipped order that is none", eventType: "order.shipped", payload: `[]`, wantErr: true},
 		{name: "a delivered order that is none", eventType: "order.delivered", payload: `[]`, wantErr: true},
+		{name: "a refunded order that is none", eventType: "order.refunded", payload: `[]`, wantErr: true},
 	}
 
 	for _, tc := range tCases {
