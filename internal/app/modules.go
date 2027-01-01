@@ -9,6 +9,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/payment"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/review"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
@@ -24,6 +25,7 @@ type modules struct {
 	voucher      *voucher.Module
 	order        *order.Module
 	payment      *payment.Module
+	review       *review.Module
 	notification *notification.Module
 }
 
@@ -106,6 +108,14 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Order:     orders.API(),
 		Config:    config.Payment,
 	})
+	reviews := review.New(review.Deps{
+		Pool:    deps.Pool,
+		Log:     deps.Log,
+		Account: accounts.API(),
+		Catalog: products.API(),
+		Order:   orders.API(),
+		Config:  config.Review,
+	})
 	notifications, err := notification.New(notification.Deps{
 		Pool:    deps.Pool,
 		Redis:   deps.Redis,
@@ -131,6 +141,7 @@ func newModules(config Config, deps Deps) (modules, error) {
 		voucher:      vouchers,
 		order:        orders,
 		payment:      payments,
+		review:       reviews,
 		notification: notifications,
 	}, nil
 }

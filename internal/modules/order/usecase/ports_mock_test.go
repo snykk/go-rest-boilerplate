@@ -88,6 +88,21 @@ func (mr *MockOrderRepositoryMockRecorder) Expired(ctx, now, limit any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Expired", reflect.TypeOf((*MockOrderRepository)(nil).Expired), ctx, now, limit)
 }
 
+// HasDelivered mocks base method.
+func (m *MockOrderRepository) HasDelivered(ctx context.Context, accountID, productID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasDelivered", ctx, accountID, productID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasDelivered indicates an expected call of HasDelivered.
+func (mr *MockOrderRepositoryMockRecorder) HasDelivered(ctx, accountID, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasDelivered", reflect.TypeOf((*MockOrderRepository)(nil).HasDelivered), ctx, accountID, productID)
+}
+
 // List mocks base method.
 func (m *MockOrderRepository) List(ctx context.Context, query usecase.OrderQuery) ([]domain.Order, int, error) {
 	m.ctrl.T.Helper()
