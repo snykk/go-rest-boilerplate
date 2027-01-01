@@ -6,6 +6,7 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/account"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/article"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/cart"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/payment"
@@ -45,6 +46,7 @@ type Config struct {
 	Article     article.Config
 	Account     account.Config
 	Catalog     catalog.Config
+	Cart        cart.Config
 	Voucher     voucher.Config
 	Order       order.Config
 	Payment     payment.Config
@@ -65,12 +67,13 @@ func LoadConfig(source config.Source) (Config, error) {
 	articles, articlesErr := article.LoadConfig(source)
 	accounts, accountsErr := account.LoadConfig(source)
 	products, productsErr := catalog.LoadConfig(source)
+	carts, cartsErr := cart.LoadConfig(source)
 	vouchers, vouchersErr := voucher.LoadConfig(source)
 	orders, ordersErr := order.LoadConfig(source)
 	payments, paymentsErr := payment.LoadConfig(source)
 	secretsErr := refuseDevelopmentSecrets(source)
 	err := errors.Join(platformErr, redisErr, outboxErr, streamsErr, leasesErr, limitsErr, idempotencyErr, mailErr,
-		articlesErr, accountsErr, productsErr, vouchersErr, ordersErr, paymentsErr, secretsErr)
+		articlesErr, accountsErr, productsErr, cartsErr, vouchersErr, ordersErr, paymentsErr, secretsErr)
 	if err != nil {
 		return Config{}, err
 	}
@@ -86,6 +89,7 @@ func LoadConfig(source config.Source) (Config, error) {
 		Article:     articles,
 		Account:     accounts,
 		Catalog:     products,
+		Cart:        carts,
 		Voucher:     vouchers,
 		Order:       orders,
 		Payment:     payments,

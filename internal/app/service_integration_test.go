@@ -75,7 +75,9 @@ func TestServiceCron(t *testing.T) {
 		}
 		return names
 	}
-	want := []string{"inventory.release-expired", "order.expire", "payment.reconcile", "voucher.release-expired"}
+	want := []string{
+		"cart.cleanup", "inventory.release-expired", "order.expire", "payment.reconcile", "voucher.release-expired",
+	}
 
 	stop := run(t, f.service.Cron())
 	eventually(t, "a lease for every job", func() bool { return slices.Equal(leases(), want) })
