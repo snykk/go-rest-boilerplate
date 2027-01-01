@@ -31,6 +31,12 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   `GET /v1/orders?state=refund_pending` shows staff what is still owed. **When you upgrade a running store, stop
   its old replicas before you start the new ones**: an old one takes the new event `order.refunded` for one it
   need not handle, and the stock and the voucher of that order would not be given back.
+- **Back in stock**: a customer asks for an email when a product is back in stock,
+  `POST /v1/products/{id}/stock-alert`, or no longer, `DELETE` on the same path. `inventory` now publishes
+  `stock.available` on the new stream `events.inventory` whenever a product goes from no available unit to some:
+  a count, a cancelled, expired or refunded order, or a checkout that failed. The new job
+  `notification.stock-alerts` then sends each customer one email, 100 a minute at most, and tries one that
+  fails again every 5 minutes for 24 hours.
 
 ### Fixed
 
