@@ -1,6 +1,20 @@
 package usecase
 
-import "context"
+import (
+	"context"
+
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order/domain"
+)
+
+// ListInput asks for a page of orders.
+type ListInput struct {
+	// State is that of the orders; empty means any.
+	State domain.State
+	// Limit is the page size: 0 or less means the default, and more than the maximum the maximum.
+	Limit int
+	// Offset is how many orders to skip; less than 0 means 0.
+	Offset int
+}
 
 // OrderPage is one page of orders with the number of all and the page bounds that were used.
 type OrderPage struct {
@@ -10,24 +24,28 @@ type OrderPage struct {
 	Offset int
 }
 
-// ListOrders returns a page of the orders the caller may see, newest first: a customer's own, everyone's for staff. A
-// limit of 0 or less means the default page size, one over its maximum the maximum, and a negative offset 0. It returns
-// the store's error when it fails.
-func (u *OrderUsecase) ListOrders(ctx context.Context, caller Caller, limit, offset int) (OrderPage, error) {
+// ListOrders returns the page of orders the input asks for, newest first, among those the caller may see: a customer's
+// own, everyone's for staff. It returns the store's error when it fails.
+func (u *OrderUsecase) ListOrders(ctx context.Context, caller Caller, input ListInput) (OrderPage, error) {
+	limit := input.Limit
 	if limit <= 0 {
 		limit = u.deps.PageSize.Default
 	}
-	limit, offset = min(limit, u.deps.PageSize.Max), max(offset, 0)
-	accountID := caller.AccountID
+	query := OrderQuery{
+		AccountID: caller.AccountID,
+		State:     input.State,
+		Limit:     min(limit, u.deps.PageSize.Max),
+		Offset:    max(input.Offset, 0),
+	}
 	if caller.Staff {
-		accountID = ""
+		query.AccountID = ""
 	}
 
-	orders, total, err := u.deps.Orders.List(ctx, accountID, limit, offset)
+	orders, total, err := u.deps.Orders.List(ctx, query)
 	if err != nil {
 		return OrderPage{}, err
 	}
-	page := OrderPage{Items: make([]OrderView, len(orders)), Total: total, Limit: limit, Offset: offset}
+	page := OrderPage{Items: make([]OrderView, len(orders)), Total: total, Limit: query.Limit, Offset: query.Offset}
 	for i := range orders {
 		page.Items[i] = viewOf(&orders[i])
 	}

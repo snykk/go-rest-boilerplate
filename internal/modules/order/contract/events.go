@@ -12,6 +12,8 @@ const (
 	TypeOrderPaid            = "order.paid"
 	TypeOrderCancelled       = "order.cancelled"
 	TypeOrderRefundRequested = "order.refund_requested"
+	TypeOrderShipped         = "order.shipped"
+	TypeOrderDelivered       = "order.delivered"
 )
 
 // The reasons an order is cancelled for.
@@ -84,4 +86,23 @@ type OrderRefundRequested struct {
 	Currency  string    `json:"currency"`
 	// Reason is one of the RefundReason constants.
 	Reason string `json:"reason"`
+}
+
+// OrderShipped announces that a paid order left the store.
+type OrderShipped struct {
+	EventID   string    `json:"event_id"`
+	OrderID   string    `json:"order_id"`
+	AccountID string    `json:"account_id"`
+	At        time.Time `json:"at"`
+	// Tracking is how the shipment is followed.
+	Tracking string `json:"tracking"`
+}
+
+// OrderDelivered announces that a shipped order reached its customer.
+type OrderDelivered struct {
+	EventID   string    `json:"event_id"`
+	OrderID   string    `json:"order_id"`
+	AccountID string    `json:"account_id"`
+	At        time.Time `json:"at"`
+	Lines     []Line    `json:"lines"`
 }

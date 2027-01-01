@@ -25,6 +25,10 @@ type UseCases interface {
 	SendOrderConfirmation(ctx context.Context, event usecase.OrderPaid) error
 	// SendOrderCancellation emails the customer of an order that was cancelled.
 	SendOrderCancellation(ctx context.Context, event usecase.OrderCancelled) error
+	// SendOrderShipment emails the customer of an order on its way to them.
+	SendOrderShipment(ctx context.Context, event usecase.OrderShipped) error
+	// SendOrderDelivery emails the customer of an order that reached them.
+	SendOrderDelivery(ctx context.Context, event usecase.OrderDelivered) error
 }
 
 // Handler handles the events about orders over the module's use cases. It is safe for concurrent use when they are.
@@ -46,15 +50,19 @@ func NewConsumer(
 		tracerProvider, meterProvider)
 }
 
-// Handle emails the customer of a paid and of a cancelled order. It returns nil for an event of any other type, which
-// does not concern the module, and an error for a payload that is not its type's and for a use case that fails, so the
-// event is delivered again.
+// Handle emails the customer of an order that was paid, cancelled, shipped or delivered. It returns nil for an event of
+// any other type, which does not concern the module, and an error for a payload that is not its type's and for a use
+// case that fails, so the event is delivered again.
 func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
 	switch record.Event.Type {
 	case contract.TypeOrderPaid:
 		return h.orderPaid(ctx, record.Event)
 	case contract.TypeOrderCancelled:
 		return h.orderCancelled(ctx, record.Event)
+	case contract.TypeOrderShipped:
+		return h.orderShipped(ctx, record.Event)
+	case contract.TypeOrderDelivered:
+		return h.orderDelivered(ctx, record.Event)
 	default:
 		return nil
 	}

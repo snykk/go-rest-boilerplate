@@ -6,9 +6,6 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/domain"
 )
 
-// unnamed is what an email calls a product whose name the store no longer tells, since it stopped selling it.
-const unnamed = "A product no longer sold"
-
 // OrderPaid is the event that a customer paid an order. Amounts are in the minor unit of Currency.
 type OrderPaid struct {
 	// ID identifies the event: once its email was sent, it sends no other.
@@ -54,18 +51,14 @@ func (u *NotificationUsecase) named(ctx context.Context, ordered []OrderedLine) 
 	for i, line := range ordered {
 		productIDs[i] = line.ProductID
 	}
-	names, err := u.deps.Products.Names(ctx, productIDs)
+	names, err := u.names(ctx, productIDs)
 	if err != nil {
 		return nil, err
 	}
 
 	lines := make([]domain.Line, len(ordered))
 	for i, line := range ordered {
-		name, sold := names[line.ProductID]
-		if !sold {
-			name = unnamed
-		}
-		lines[i] = domain.Line{Product: name, Quantity: line.Quantity, UnitPrice: line.UnitPrice}
+		lines[i] = domain.Line{Product: names[i], Quantity: line.Quantity, UnitPrice: line.UnitPrice}
 	}
 	return lines, nil
 }

@@ -17,6 +17,7 @@ var fields = []struct {
 	{err: domain.ErrAddressNotFound, field: "address_id"},
 	{err: domain.ErrVoucherNotFound, field: "voucher_code"},
 	{err: domain.ErrVoucherNotApplicable, field: "voucher_code"},
+	{err: domain.ErrInvalidTracking, field: "tracking"},
 }
 
 // conflicts are the problem codes of the domain errors that answer 409.

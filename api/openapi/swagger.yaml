@@ -432,6 +432,8 @@ definitions:
         enum:
         - pending
         - paid
+        - shipped
+        - delivered
         - cancelled
         example: pending
         type: string
@@ -441,6 +443,11 @@ definitions:
       total:
         example: 2250
         type: integer
+      tracking:
+        description: Tracking is how the shipment is followed; absent until the order
+          is shipped.
+        example: JNE 0123456789
+        type: string
       voucher_code:
         example: WELCOME10
         type: string
@@ -471,8 +478,9 @@ definitions:
       at:
         type: string
       note:
-        description: Note says why, such as expired, customer or staff for a cancelled
-          order, or why a payment failed; it may be empty.
+        description: |-
+          Note says why, such as expired, customer or staff for a cancelled order, or why a payment failed; it may be
+          empty.
         example: expired
         type: string
       state:
@@ -480,6 +488,8 @@ definitions:
         enum:
         - pending
         - paid
+        - shipped
+        - delivered
         - cancelled
         example: cancelled
         type: string
@@ -749,6 +759,16 @@ definitions:
         type: integer
     required:
     - on_hand
+    type: object
+  ShipOrderRequest:
+    properties:
+      tracking:
+        description: 'Tracking is how the customer follows the shipment, from 1 to
+          100 characters: a carrier and its number, or a link.'
+        example: JNE 0123456789
+        type: string
+    required:
+    - tracking
     type: object
   Stock:
     properties:
@@ -2107,6 +2127,16 @@ paths:
     get:
       description: The caller's orders, newest first; staff get everyone's.
       parameters:
+      - description: Only the orders in this state
+        enum:
+        - pending
+        - paid
+        - shipped
+        - delivered
+        - cancelled
+        in: query
+        name: state
+        type: string
       - description: Page size; 0 or none means the server's default (20 unless configured),
           and a value above the server's maximum (100 unless configured) means the
           maximum
@@ -2201,6 +2231,44 @@ paths:
       summary: Cancel an order
       tags:
       - order
+  /orders/{id}/deliver:
+    post:
+      description: Records that a shipped order reached its customer, who is emailed
+        shortly after.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: invalid_transition
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Deliver an order
+      tags:
+      - order
   /orders/{id}/payment:
     get:
       parameters:
@@ -2291,6 +2359,64 @@ paths:
       summary: Pay an order
       tags:
       - payment
+  /orders/{id}/ship:
+    post:
+      consumes:
+      - application/json
+      description: Records that a paid order left the store. Its customer is emailed
+        the tracking shortly after.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The shipment
+        in: body
+        name: shipment
+        required: true
+        schema:
+          $ref: '#/definitions/ShipOrderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: invalid_transition
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Ship an order
+      tags:
+      - order
   /payments/webhook:
     post:
       consumes:

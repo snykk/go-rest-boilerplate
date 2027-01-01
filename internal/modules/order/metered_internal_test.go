@@ -18,6 +18,7 @@ import (
 // store is a shop with one product in the cart of its one account. It keeps its last order.
 type store struct {
 	usecase.OrderRepository
+	usecase.Events
 	usecase.Vouchers
 	order *domain.Order
 }

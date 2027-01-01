@@ -99,7 +99,7 @@ func newFixture(t *testing.T) *fixture {
 		router.Group("/staff", signedIn("staff")),
 		router.Group("/open"),
 	} {
-		handler.Routes(group, group, group)
+		handler.Routes(group, group, group, group)
 	}
 	f.handler = router.Handler()
 	return f
