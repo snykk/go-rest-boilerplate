@@ -37,7 +37,7 @@ func TestReleaseExpired(t *testing.T) {
 			name: "one that fails does not stop the next",
 			mock: func(f *fixture) {
 				f.reservations.EXPECT().Expired(gomock.Any(), baseTime, 500).Return([]string{"order-0", orderID}, nil)
-				f.reservations.EXPECT().Update(gomock.Any(), "order-0", gomock.Any()).Return(errStoreDown)
+				f.reservations.EXPECT().Update(gomock.Any(), "order-0", gomock.Any()).Return(nil, errStoreDown)
 				f.expectUpdate(reservationIn(domain.StateHeld))
 			},
 			want:    1,

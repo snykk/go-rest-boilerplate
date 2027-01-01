@@ -51,13 +51,15 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Config: config.Catalog,
 	})
 	stock := inventory.New(inventory.Deps{
-		Pool:    deps.Pool,
-		Redis:   deps.Redis,
-		Streams: config.Stream,
-		Log:     deps.Log,
-		Tracers: deps.Telemetry.TracerProvider,
-		Meters:  deps.Telemetry.MeterProvider,
-		Catalog: products.API(),
+		Pool:      deps.Pool,
+		Redis:     deps.Redis,
+		Streams:   config.Stream,
+		Log:       deps.Log,
+		Tracers:   deps.Telemetry.TracerProvider,
+		Meters:    deps.Telemetry.MeterProvider,
+		Publisher: publisher,
+		Outbox:    config.Outbox,
+		Catalog:   products.API(),
 	})
 	carts := cart.New(cart.Deps{
 		Pool:    deps.Pool,

@@ -27,8 +27,10 @@ func NewUnitOfWork(querier database.Querier) *UnitOfWork {
 func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repositories) error) error {
 	return database.InTransaction(ctx, u.db, "inventory unit of work", func(transaction pgx.Tx) error {
 		return work(usecase.Repositories{
+			Stock:        NewStockRepo(transaction),
 			Reservations: NewReservationRepo(transaction),
 			Inbox:        NewInbox(transaction),
+			Events:       NewEvents(transaction),
 		})
 	})
 }
