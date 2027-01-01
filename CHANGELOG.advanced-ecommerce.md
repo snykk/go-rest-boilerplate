@@ -33,6 +33,8 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   delivery it is `failed` and announced as `payment.refund_failed`, and `make replay-dead` makes it once the
   provider is back. For this, `internal/platform/stream` can call a hook before an event becomes a dead letter.
   A late payment that an earlier release recorded is not refunded by the upgrade.
+- **Cart cleanup**: the job `cart.cleanup` removes every hour the carts nobody changed for `CART_TTL` (30 days),
+  a thousand at most each time, and never one that its customer is changing.
 
 ## [advanced-ecommerce/v0.6.1] - 2026-12-29
 
