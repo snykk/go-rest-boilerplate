@@ -1,0 +1,5 @@
+Hello {{.Name}},
+
+{{.Product}} is back in stock.
+
+You asked us to tell you. This is the only email about it: to hear the next time it comes back, ask again.

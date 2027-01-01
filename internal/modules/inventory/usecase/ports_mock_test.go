@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 	time "time"
 
+	contract "github.com/snykk/go-rest-boilerplate/internal/modules/inventory/contract"
 	domain "github.com/snykk/go-rest-boilerplate/internal/modules/inventory/domain"
 	usecase "github.com/snykk/go-rest-boilerplate/internal/modules/inventory/usecase"
 	gomock "go.uber.org/mock/gomock"
@@ -59,10 +60,10 @@ func (mr *MockStockRepositoryMockRecorder) ByProduct(ctx, productID any) *gomock
 }
 
 // SetOnHand mocks base method.
-func (m *MockStockRepository) SetOnHand(ctx context.Context, productID string, onHand int) (domain.Stock, error) {
+func (m *MockStockRepository) SetOnHand(ctx context.Context, productID string, onHand int) (domain.StockUpdate, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SetOnHand", ctx, productID, onHand)
-	ret0, _ := ret[0].(domain.Stock)
+	ret0, _ := ret[0].(domain.StockUpdate)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -166,11 +167,12 @@ func (mr *MockReservationRepositoryMockRecorder) Expired(ctx, now, limit any) *g
 }
 
 // Update mocks base method.
-func (m *MockReservationRepository) Update(ctx context.Context, orderID string, change func(*domain.Reservation) error) error {
+func (m *MockReservationRepository) Update(ctx context.Context, orderID string, change func(*domain.Reservation) error) ([]domain.StockUpdate, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Update", ctx, orderID, change)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret0, _ := ret[0].([]domain.StockUpdate)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Update indicates an expected call of Update.
@@ -216,6 +218,44 @@ func (m *MockInbox) Seen(ctx context.Context, eventID string) (bool, error) {
 func (mr *MockInboxMockRecorder) Seen(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Seen", reflect.TypeOf((*MockInbox)(nil).Seen), ctx, eventID)
+}
+
+// MockEvents is a mock of Events interface.
+type MockEvents struct {
+	ctrl     *gomock.Controller
+	recorder *MockEventsMockRecorder
+	isgomock struct{}
+}
+
+// MockEventsMockRecorder is the mock recorder for MockEvents.
+type MockEventsMockRecorder struct {
+	mock *MockEvents
+}
+
+// NewMockEvents creates a new mock instance.
+func NewMockEvents(ctrl *gomock.Controller) *MockEvents {
+	mock := &MockEvents{ctrl: ctrl}
+	mock.recorder = &MockEventsMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockEvents) EXPECT() *MockEventsMockRecorder {
+	return m.recorder
+}
+
+// StockAvailable mocks base method.
+func (m *MockEvents) StockAvailable(ctx context.Context, event contract.StockAvailable) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StockAvailable", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// StockAvailable indicates an expected call of StockAvailable.
+func (mr *MockEventsMockRecorder) StockAvailable(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StockAvailable", reflect.TypeOf((*MockEvents)(nil).StockAvailable), ctx, event)
 }
 
 // MockUnitOfWork is a mock of UnitOfWork interface.
@@ -292,4 +332,42 @@ func (m *MockClock) Now() time.Time {
 func (mr *MockClockMockRecorder) Now() *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Now", reflect.TypeOf((*MockClock)(nil).Now))
+}
+
+// MockIDGenerator is a mock of IDGenerator interface.
+type MockIDGenerator struct {
+	ctrl     *gomock.Controller
+	recorder *MockIDGeneratorMockRecorder
+	isgomock struct{}
+}
+
+// MockIDGeneratorMockRecorder is the mock recorder for MockIDGenerator.
+type MockIDGeneratorMockRecorder struct {
+	mock *MockIDGenerator
+}
+
+// NewMockIDGenerator creates a new mock instance.
+func NewMockIDGenerator(ctrl *gomock.Controller) *MockIDGenerator {
+	mock := &MockIDGenerator{ctrl: ctrl}
+	mock.recorder = &MockIDGeneratorMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockIDGenerator) EXPECT() *MockIDGeneratorMockRecorder {
+	return m.recorder
+}
+
+// NewID mocks base method.
+func (m *MockIDGenerator) NewID() string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "NewID")
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// NewID indicates an expected call of NewID.
+func (mr *MockIDGeneratorMockRecorder) NewID() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "NewID", reflect.TypeOf((*MockIDGenerator)(nil).NewID))
 }

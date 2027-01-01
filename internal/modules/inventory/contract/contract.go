@@ -1,4 +1,5 @@
-// Package contract is what the inventory module shares with other modules.
+// Package contract is what the inventory module shares with other modules: the items of a reservation, its refusal, and
+// the events the module publishes.
 package contract
 
 import "strings"

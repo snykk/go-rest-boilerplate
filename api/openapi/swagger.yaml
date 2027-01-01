@@ -2967,6 +2967,69 @@ paths:
       summary: Set the stock of a product
       tags:
       - inventory
+  /products/{id}/stock-alert:
+    delete:
+      description: Removes what the caller asked for with POST. It succeeds as well
+        when there is nothing to remove.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: 'not_found: the ID is not a UUID'
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Stop waiting for a product
+      tags:
+      - notification
+    post:
+      description: Emails the caller, once, the next time the product becomes available
+        after it was sold out. Asking again while waiting changes nothing.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Ask for an email when a product is back in stock
+      tags:
+      - notification
   /reports/sales:
     get:
       description: What the store sold and gave back on each day of a period and in

@@ -28,6 +28,46 @@ func TestStockAvailable(t *testing.T) {
 	}
 }
 
+// BecameAvailable is true only for a change from no available unit to some, whatever is on hand or reserved.
+func TestStockUpdateBecameAvailable(t *testing.T) {
+	tCases := []struct {
+		name   string
+		before domain.Stock
+		after  domain.Stock
+		want   bool
+	}{
+		{name: "the first unit", after: domain.Stock{OnHand: 1}, want: true},
+		{name: "one more unit", before: domain.Stock{OnHand: 1}, after: domain.Stock{OnHand: 2}},
+		{name: "the last unit gone", before: domain.Stock{OnHand: 1}, after: domain.Stock{}},
+		{
+			name:   "a reserved unit given back",
+			before: domain.Stock{OnHand: 2, Reserved: 2},
+			after:  domain.Stock{OnHand: 2, Reserved: 1},
+			want:   true,
+		},
+		{
+			name:   "an oversold product that is still short",
+			before: domain.Stock{OnHand: 1, Reserved: 3},
+			after:  domain.Stock{OnHand: 1, Reserved: 1},
+		},
+		{
+			name:   "an oversold product with a unit left over",
+			before: domain.Stock{OnHand: 1, Reserved: 3},
+			after:  domain.Stock{OnHand: 1},
+			want:   true,
+		},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			update := domain.StockUpdate{Before: tc.before, After: tc.after}
+			if got := update.BecameAvailable(); got != tc.want {
+				t.Errorf("BecameAvailable of %+v = %t, want %t", update, got, tc.want)
+			}
+		})
+	}
+}
+
 // CheckOnHand takes a count from 0 to 1,000,000.
 func TestCheckOnHand(t *testing.T) {
 	tCases := []struct {

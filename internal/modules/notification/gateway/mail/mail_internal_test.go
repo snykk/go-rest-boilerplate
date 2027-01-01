@@ -9,7 +9,7 @@ import (
 )
 
 // newMail refuses a set of templates in which one is missing, does not parse, names a value an email does not have, or
-// leaves the order out.
+// leaves out the order or the product it is about.
 func TestNewMail(t *testing.T) {
 	replace := func(path, text string) func(files fstest.MapFS) {
 		return func(files fstest.MapFS) { files[path] = &fstest.MapFile{Data: []byte(text)} }
@@ -45,6 +45,11 @@ func TestNewMail(t *testing.T) {
 			change:  replace("templates/order_confirmation.txt", "Thank you."),
 			wantErr: true,
 		},
+		{
+			name:    "a template that leaves out the product",
+			change:  replace("templates/back_in_stock.txt", "{{.OrderID}} is back."),
+			wantErr: true,
+		},
 	}
 
 	for _, tc := range tCases {
@@ -53,7 +58,7 @@ func TestNewMail(t *testing.T) {
 			for _, name := range []string{
 				"layout.html", "order_confirmation.html", "order_confirmation.txt", "order_cancellation.html",
 				"order_cancellation.txt", "order_shipment.html", "order_shipment.txt", "order_delivery.html",
-				"order_delivery.txt", "order_refund.html", "order_refund.txt",
+				"order_delivery.txt", "order_refund.html", "order_refund.txt", "back_in_stock.html", "back_in_stock.txt",
 			} {
 				data, err := os.ReadFile("templates/" + name)
 				if err != nil {

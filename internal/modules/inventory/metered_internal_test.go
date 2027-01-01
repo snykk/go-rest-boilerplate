@@ -22,8 +22,10 @@ func (shortStock) Create(context.Context, *domain.Reservation) error {
 	return &contract.OutOfStockError{ProductIDs: []string{"product-1"}}
 }
 
-func (shortStock) Update(_ context.Context, _ string, change func(*domain.Reservation) error) error {
-	return change(domain.RestoreReservation(domain.ReservationStored{State: domain.StateReleased}))
+func (shortStock) Update(
+	_ context.Context, _ string, change func(*domain.Reservation) error,
+) ([]domain.StockUpdate, error) {
+	return nil, change(domain.RestoreReservation(domain.ReservationStored{State: domain.StateReleased}))
 }
 
 // Do runs work on the store with an inbox that has seen nothing.

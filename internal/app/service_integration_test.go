@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/snykk/go-rest-boilerplate/internal/platform/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/lifecycle"
 )
 
@@ -46,18 +47,24 @@ func eventually(t *testing.T, want string, holds func() bool) {
 	}
 }
 
-// runJob runs the scheduled job name once.
-func (f *fixture) runJob(t *testing.T, name string) {
+// job returns the scheduled job name.
+func (f *fixture) job(t *testing.T, name string) cron.Job {
 	t.Helper()
 	for _, job := range f.service.Jobs() {
 		if job.Name == name {
-			if err := job.Run(t.Context()); err != nil {
-				t.Fatalf("%s = %v, want nil", name, err)
-			}
-			return
+			return job
 		}
 	}
 	t.Fatalf("no job is named %s", name)
+	return cron.Job{}
+}
+
+// runJob runs the scheduled job name once.
+func (f *fixture) runJob(t *testing.T, name string) {
+	t.Helper()
+	if err := f.job(t, name).Run(t.Context()); err != nil {
+		t.Fatalf("%s = %v, want nil", name, err)
+	}
 }
 
 // Cron takes the lease of every module's job, and gives them up when it stops, so another replica takes them at once.
@@ -76,7 +83,8 @@ func TestServiceCron(t *testing.T) {
 		return names
 	}
 	want := []string{
-		"cart.cleanup", "inventory.release-expired", "order.expire", "payment.reconcile", "voucher.release-expired",
+		"cart.cleanup", "inventory.release-expired", "notification.stock-alerts", "order.expire", "payment.reconcile",
+		"voucher.release-expired",
 	}
 
 	stop := run(t, f.service.Cron())

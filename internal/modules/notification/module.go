@@ -1,5 +1,6 @@
-// Package notification is the notification module: the emails that tell customers what happened to their orders. Its
-// layers are wired together here; the rest of the application sees only Module.
+// Package notification is the notification module: the emails that tell customers what happened to their orders, and
+// that a product they wait for is available again. Its layers are wired together here; the rest of the application sees
+// only Module.
 package notification
 
 import (
@@ -14,8 +15,13 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/gateway/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/gateway/mail"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/gateway/postgres"
+	notificationcron "github.com/snykk/go-rest-boilerplate/internal/modules/notification/transport/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/transport/event"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/transport/rest"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/usecase"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/clock"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/cron"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/lifecycle"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/mailer"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
@@ -24,7 +30,7 @@ import (
 // Deps are what the notification module takes from the application.
 type Deps struct {
 	Pool *pgxpool.Pool
-	// Redis carries the events of the order module, which the module reads as Streams says.
+	// Redis carries the events of the order and inventory modules, which the module reads as Streams says.
 	Redis   *goredis.Client
 	Streams stream.Config
 	Log     *slog.Logger
@@ -38,9 +44,13 @@ type Deps struct {
 	Catalog catalog.API
 }
 
-// Module sends the emails. It has no endpoints.
+// Module sends the emails, in reaction to events and in a scheduled job, and serves the endpoints of stock alerts.
 type Module struct {
-	consumer *stream.Consumer
+	rest          *rest.Handler
+	notifications *usecase.NotificationUsecase
+	orders        *stream.Consumer
+	stock         *stream.Consumer
+	log           *slog.Logger
 }
 
 // New builds the notification module over deps. It returns an error when an email template is broken.
@@ -54,14 +64,32 @@ func New(deps Deps) (*Module, error) {
 		Products:  catalog.NewProducts(deps.Catalog),
 		Mail:      mails,
 		Inbox:     postgres.NewInbox(deps.Pool),
+		Alerts:    postgres.NewAlertRepo(deps.Pool),
+		Clock:     clock.Real{},
 		Log:       deps.Log,
 	})
 	return &Module{
-		consumer: event.NewConsumer(deps.Redis, notifications, deps.Streams, deps.Log, deps.Tracers, deps.Meters),
+		rest:          rest.NewHandler(notifications, deps.Log),
+		notifications: notifications,
+		orders:        event.NewConsumer(deps.Redis, notifications, deps.Streams, deps.Log, deps.Tracers, deps.Meters),
+		stock:         event.NewStockConsumer(deps.Redis, notifications, deps.Streams, deps.Log, deps.Tracers, deps.Meters),
+		log:           deps.Log,
 	}, nil
 }
 
-// Consumer returns the component that emails customers about what happens to their orders, until its context ends.
-func (m *Module) Consumer() lifecycle.Component {
-	return m.consumer
+// Jobs returns the module's scheduled jobs, for the application's cron runner.
+func (m *Module) Jobs() []cron.Job {
+	return []cron.Job{notificationcron.SendStockAlerts(m.notifications, m.log)}
+}
+
+// Consumers returns the components that handle events until their context ends: one emails customers about what happens
+// to their orders, the other makes the alerts of a product that became available due.
+func (m *Module) Consumers() []lifecycle.Component {
+	return []lifecycle.Component{m.orders, m.stock}
+}
+
+// RegisterRoutes adds the endpoints of stock alerts relative to the prefix of customer, which must let only signed-in
+// customers through.
+func (m *Module) RegisterRoutes(customer *httpserver.Router) {
+	m.rest.Routes(customer)
 }
