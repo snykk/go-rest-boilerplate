@@ -177,6 +177,46 @@ func TestOrderRepoUpdateFulfilled(t *testing.T) {
 	}
 }
 
+// HasDelivered finds a product in the account's own orders, from their delivery on.
+func TestOrderRepoHasDelivered(t *testing.T) {
+	repo := postgres.NewOrderRepo(newPool(t))
+	accountID := id.New()
+	orderID := addOrder(t, repo, accountID, baseTime)
+	order, err := repo.ByID(t.Context(), orderID)
+	if err != nil {
+		t.Fatalf("ByID = %v, want nil", err)
+	}
+	productID := order.Stored().Lines[1].ProductID
+	has := func(accountID, productID string) bool {
+		t.Helper()
+		delivered, err := repo.HasDelivered(t.Context(), accountID, productID)
+		if err != nil {
+			t.Fatalf("HasDelivered = %v, want nil", err)
+		}
+		return delivered
+	}
+
+	for _, step := range []struct {
+		name   string
+		change func(order *domain.Order) error
+		want   bool
+	}{
+		{name: "paid", change: payAt(baseTime)},
+		{name: "shipped", change: func(order *domain.Order) error { return order.Ship("JNE 0042", baseTime) }},
+		{name: "delivered", change: func(order *domain.Order) error { return order.Deliver(baseTime) }, want: true},
+	} {
+		if _, err := repo.Update(t.Context(), orderID, step.change); err != nil {
+			t.Fatalf("Update = %v, want nil", err)
+		}
+		if got := has(accountID, productID); got != step.want {
+			t.Errorf("a %s order: HasDelivered = %t, want %t", step.name, got, step.want)
+		}
+	}
+	if has(id.New(), productID) || has(accountID, id.New()) {
+		t.Error("HasDelivered = true for another account or another product, want false")
+	}
+}
+
 // Of concurrent updates of one order, the row lock lets one cancel it and shows the others that it is cancelled.
 func TestOrderRepoUpdateConcurrently(t *testing.T) {
 	repo := postgres.NewOrderRepo(newPool(t))

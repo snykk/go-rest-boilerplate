@@ -111,7 +111,8 @@ func TestMailOrderShipment(t *testing.T) {
 	wantContains(t, "HTML", got.HTML, "Hello Ada &lt;3", "Your order order-1 is on its way", "JNE &lt;0042&gt;", service)
 }
 
-// OrderDelivery sends one email whose text and HTML both name the products that were delivered.
+// OrderDelivery sends one email whose text and HTML both name the products that were delivered, and say that they can
+// be reviewed.
 func TestMailOrderDelivery(t *testing.T) {
 	var sender mailer.Recorder
 	order := domain.DeliveredOrder{ID: "order-1", Products: []string{"Mug & saucer", "Bowl"}}
@@ -121,9 +122,10 @@ func TestMailOrderDelivery(t *testing.T) {
 	}
 
 	got := oneMessage(t, sender.Messages(), "notification.order_delivery")
-	wantContains(t, "text", got.Text, "Hello Ada <3", "Your order order-1 was delivered", "- Mug & saucer\n- Bowl\n")
+	wantContains(t, "text", got.Text, "Hello Ada <3", "Your order order-1 was delivered", "- Mug & saucer\n- Bowl\n",
+		"You can now review what you received.")
 	wantContains(t, "HTML", got.HTML, "Hello Ada &lt;3", "Your order order-1 was delivered",
-		"<li>Mug &amp; saucer</li>", "<li>Bowl</li>", service)
+		"<li>Mug &amp; saucer</li>", "<li>Bowl</li>", "You can now review what you received.", service)
 }
 
 // OrderRefund sends one email whose text and HTML both say which order was cancelled and what went back.

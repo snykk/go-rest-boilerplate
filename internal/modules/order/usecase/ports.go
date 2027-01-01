@@ -24,6 +24,8 @@ type OrderRepository interface {
 	Update(ctx context.Context, id string, change func(order *domain.Order) error) (*domain.Order, error)
 	// Expired returns the IDs of at most limit pending orders whose time has run out at now, oldest first.
 	Expired(ctx context.Context, now time.Time, limit int) ([]string, error)
+	// HasDelivered reports whether an order of the account with the product was delivered.
+	HasDelivered(ctx context.Context, accountID, productID string) (bool, error)
 }
 
 // OrderQuery asks for a page of orders: Limit at most, from Offset.
