@@ -61,8 +61,8 @@ func TestCache(t *testing.T) {
 		{
 			name:  "a set value is missed once its TTL has passed",
 			value: productFixture(),
-			ttl:   50 * time.Millisecond,
-			wait:  150 * time.Millisecond,
+			ttl:   time.Second,
+			wait:  1100 * time.Millisecond,
 		},
 		{
 			name:    "a deleted value is missed",
