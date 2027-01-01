@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/domain"
 )
 
 // unnamed is what an email calls a product whose name the store no longer tells, since it stopped selling it.
 const unnamed = "A product no longer sold"
+
+// recordTimeout bounds recording that an email was sent.
+const recordTimeout = 5 * time.Second
 
 // Deps are what the notification use cases need.
 type Deps struct {
@@ -32,8 +36,9 @@ func NewNotificationUsecase(deps Deps) *NotificationUsecase {
 }
 
 // once calls send for the customer of the account, unless it was done for the event before, and records the event after
-// send succeeded. When the process dies between the two, the event comes again and so does its email. An account that
-// does not exist is logged at WARN and done with, since no email can reach it.
+// send succeeded, also when ctx has ended by then. When the process dies or the inbox fails between the two, the event
+// comes again and so does its email. An account that does not exist is logged at WARN and done with, since no email can
+// reach it.
 func (u *NotificationUsecase) once(
 	ctx context.Context, eventID, accountID string, send func(customer domain.Customer) error,
 ) error {
@@ -53,7 +58,16 @@ func (u *NotificationUsecase) once(
 	if err := send(customer); err != nil {
 		return err
 	}
+
+	ctx, cancel := recording(ctx)
+	defer cancel()
 	return u.deps.Inbox.Record(ctx, eventID)
+}
+
+// recording returns a context for recording that an email was sent: it keeps ctx's values but not its end, and ends
+// after recordTimeout.
+func recording(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 }
 
 // names returns what an email calls each of the products, in their order.
