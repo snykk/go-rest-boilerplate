@@ -22,6 +22,7 @@ type OrderView struct {
 	Total       int64
 	Address     domain.Address
 	PaymentID   string
+	Tracking    string
 	PlacedAt    time.Time
 	ExpiresAt   time.Time
 	History     []domain.HistoryEntry
@@ -93,6 +94,7 @@ func viewOf(order *domain.Order) OrderView {
 		Total:       stored.Total,
 		Address:     stored.Address,
 		PaymentID:   stored.PaymentID,
+		Tracking:    stored.Tracking,
 		PlacedAt:    stored.PlacedAt,
 		ExpiresAt:   stored.ExpiresAt,
 		History:     stored.History,
@@ -199,4 +201,27 @@ func (u *OrderUsecase) cancel(
 		return nil, false, err
 	}
 	return order, cancelled, nil
+}
+
+// transition applies change to the order and then announces the changed order, both or neither.
+func (u *OrderUsecase) transition(
+	ctx context.Context, orderID string, change func(order *domain.Order, now time.Time) error,
+	announce func(events Events, order domain.OrderStored, now time.Time) error,
+) (OrderView, error) {
+	now := u.deps.Clock.Now()
+	var changed *domain.Order
+	err := u.deps.Unit.Do(ctx, func(repositories Repositories) error {
+		var err error
+		changed, err = repositories.Orders.Update(ctx, orderID, func(order *domain.Order) error {
+			return change(order, now)
+		})
+		if err != nil {
+			return err
+		}
+		return announce(repositories.Events, changed.Stored(), now)
+	})
+	if err != nil {
+		return OrderView{}, err
+	}
+	return viewOf(changed), nil
 }

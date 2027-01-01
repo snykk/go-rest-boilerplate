@@ -7,7 +7,7 @@ import (
 )
 
 const orderColumns = `id, account_id, state, currency, subtotal, voucher_code, discount, total, recipient, phone,
-	street, city, postal_code, delivery_note, payment_id, placed_at, expires_at`
+	street, city, postal_code, delivery_note, payment_id, tracking, placed_at, expires_at`
 
 type orderRow struct {
 	ID           string    `db:"id"`
@@ -25,6 +25,7 @@ type orderRow struct {
 	PostalCode   string    `db:"postal_code"`
 	DeliveryNote string    `db:"delivery_note"`
 	PaymentID    string    `db:"payment_id"`
+	Tracking     string    `db:"tracking"`
 	PlacedAt     time.Time `db:"placed_at"`
 	ExpiresAt    time.Time `db:"expires_at"`
 }
@@ -49,6 +50,7 @@ func (r orderRow) toDomain(lines []domain.Line, history []domain.HistoryEntry) *
 			Note:       r.DeliveryNote,
 		},
 		PaymentID: r.PaymentID,
+		Tracking:  r.Tracking,
 		PlacedAt:  r.PlacedAt.UTC(),
 		ExpiresAt: r.ExpiresAt.UTC(),
 		History:   history,
