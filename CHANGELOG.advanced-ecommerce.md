@@ -20,6 +20,12 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Added
+
+- **Shipping and delivery**: staff ship a paid order with a tracking, `POST /v1/orders/{id}/ship`, and record
+  its delivery, `POST /v1/orders/{id}/deliver`. Its customer is emailed each time, and the order shows its
+  `tracking`. `GET /v1/orders` takes a `state`, so `?state=paid` is what staff have to ship.
+
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 
 The third release of the advanced example, still on master v0.6.1, takes care of the payments that go wrong. One
