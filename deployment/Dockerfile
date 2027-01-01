@@ -23,6 +23,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     flags="-s -w -X ${pkg}.version=${VERSION} -X ${pkg}.commit=${COMMIT}" && \
     go build -trimpath -ldflags="${flags}" -o /out/server ./cmd/server && \
     go build -trimpath -ldflags="${flags}" -o /out/migrate ./cmd/migrate && \
+    go build -trimpath -ldflags="${flags}" -o /out/streams ./cmd/streams && \
     go build -trimpath -ldflags="${flags}" -o /out/fakepay ./cmd/fakepay && \
     go build -trimpath -ldflags="${flags}" -o /out/seed ./cmd/seed
 
@@ -46,11 +47,11 @@ USER nonroot:nonroot
 ENTRYPOINT ["/app/seed"]
 
 # Runtime stage, the default target: distroless static, no shell, runs as nonroot. The migrations are embedded in
-# /app/migrate.
+# /app/migrate. /app/streams is the operator's tool for the event streams, for `docker exec` beside the server.
 FROM gcr.io/distroless/static-debian12:nonroot
 
 WORKDIR /app
-COPY --from=builder /out/server /out/migrate /app/
+COPY --from=builder /out/server /out/migrate /out/streams /app/
 
 USER nonroot:nonroot
 EXPOSE 8080
