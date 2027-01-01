@@ -23,6 +23,13 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Added
+
+- **CORS headers of an API's own**: `httpserver.CORS` takes the options `WithAllowedHeaders` and
+  `WithExposedHeaders`, which add to the headers a browser on another origin may send and read, such as
+  `Idempotency-Key` and `Retry-After`. Without them the policy is what it was, and no option takes a header
+  away or allows credentials. `docs/extending.md` shows the call.
+
 ## [v0.6.1] - 2026-12-29
 
 The ninth release closes a vulnerability in `golang.org/x/net` and makes the next one harder to miss: the
