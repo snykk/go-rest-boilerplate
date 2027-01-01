@@ -34,7 +34,7 @@ func NewService(config Config, deps Deps) (*Service, error) {
 	}
 
 	jobs := slices.Concat(featureModules.inventory.Jobs(), featureModules.cart.Jobs(), featureModules.voucher.Jobs(),
-		featureModules.order.Jobs(), featureModules.payment.Jobs())
+		featureModules.order.Jobs(), featureModules.payment.Jobs(), featureModules.notification.Jobs())
 	return &Service{
 		handler: newHandler(config, deps, featureModules),
 		modules: featureModules,
@@ -56,11 +56,14 @@ func (s *Service) Relays() lifecycle.ComponentFunc {
 }
 
 // Consumers returns the component that applies the events on the streams to the modules that react to them, until its
-// context ends: what becomes of a payment to its order, and what happens to an order to its stock, its voucher, the
-// cart it came from, its payment and the inbox of its customer.
+// context ends: what becomes of a payment to its order, what happens to an order to its stock, its voucher, the cart it
+// came from, its payment and the inbox of its customer, and the stock that is available again to the customers who wait
+// for it.
 func (s *Service) Consumers() lifecycle.ComponentFunc {
-	return s.together(s.modules.order.Consumer(), s.modules.payment.Consumer(), s.modules.inventory.Consumer(),
-		s.modules.voucher.Consumer(), s.modules.cart.Consumer(), s.modules.notification.Consumer())
+	return s.together(append([]lifecycle.Component{
+		s.modules.order.Consumer(), s.modules.payment.Consumer(), s.modules.inventory.Consumer(),
+		s.modules.voucher.Consumer(), s.modules.cart.Consumer(),
+	}, s.modules.notification.Consumers()...)...)
 }
 
 // Jobs returns the modules' scheduled jobs, which Cron runs.

@@ -21,6 +21,8 @@ type Deps struct {
 	Products  Products
 	Mail      Mail
 	Inbox     Inbox
+	Alerts    AlertRepository
+	Clock     Clock
 	Log       *slog.Logger
 }
 

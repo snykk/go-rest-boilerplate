@@ -1,4 +1,5 @@
-// Package event emails customers about what happens to their orders.
+// Package event emails customers about what happens to their orders, and hands the stock that is available again to
+// those who wait for it.
 package event
 
 import (
@@ -16,7 +17,7 @@ import (
 
 //go:generate go tool mockgen -source=consumer.go -destination=consumer_mock_test.go -package=event_test
 
-// group is the consumer group the module's replicas share, so each event is handled by one of them.
+// group is the consumer group the module's replicas share on each stream, so each event is handled by one of them.
 const group = "notification"
 
 // UseCases is what the handlers need from the notification use cases. An event whose email was sent sends no other.

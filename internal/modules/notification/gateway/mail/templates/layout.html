@@ -19,7 +19,7 @@
           </td>
         </tr>
         <tr>
-          <td style="padding:16px 32px;border-top:1px solid #e4e4e7;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#71717a;">You received this email because of an order you placed with {{.Service}}.</td>
+          <td style="padding:16px 32px;border-top:1px solid #e4e4e7;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#71717a;">You received this email because {{block "why" .}}of an order you placed with {{.Service}}{{end}}.</td>
         </tr>
       </table>
     </td>
