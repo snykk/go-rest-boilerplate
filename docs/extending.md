@@ -84,9 +84,9 @@ record shows where the transaction failed, and the error `work` returns comes ba
   transaction of its own, or in a savepoint when its repository runs on a transaction.
 
 The [standard example](../README.md#examples) does this in its `identity` module: the
-[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/modules/identity/gateway/postgres/unit_of_work.go)
+[unit of work](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/modules/identity/gateway/postgres/unit_of_work.go)
 builds the module's four repositories on one transaction, and
-[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/modules/identity/usecase/login.go)
+[signing in](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/modules/identity/usecase/login.go)
 clears the user's failed sign-ins and stores the new session in one unit of work.
 
 ## Module settings
@@ -143,10 +143,10 @@ A module with both public and protected endpoints takes one group of each in its
   answers 500 and is logged.
 
 In the [standard example](../README.md#examples), the
-[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/modules/identity/module.go)
+[module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/modules/identity/module.go)
 of the `identity` module creates the issuer and the verifier from the module's settings when `app.open`
 builds the modules, and hands the verifier out as its `Authenticator`.
-[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/app/routes.go)
+[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/app/routes.go)
 then mounts it with `auth.Authenticate` on a signed-in group, inside which `auth.Require` makes a group for
 editors.
 
@@ -206,15 +206,15 @@ func (a *App) OutboxRelay() lifecycle.ComponentFunc {
   deployments, each starting only its components. Until then, one deployment is simpler.
 
 The [advanced example](../README.md#examples) runs the first three kinds: the
-[relay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/outbox/relay.go)
+[relay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/outbox/relay.go)
 of its outbox, a
-[consumer of a Redis stream](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/stream/consumer.go)
+[consumer of a Redis stream](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/stream/consumer.go)
 that gives an event up to a dead letter stream when it keeps failing, and
-[jobs](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/cron/cron.go)
+[jobs](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/cron/cron.go)
 that each run on the replica holding their
-[lease](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/lease/lease.go),
+[lease](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/lease/lease.go),
 such as the one that
-[cancels the orders nobody paid](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/modules/order/transport/cron/expire_orders.go).
+[cancels the orders nobody paid](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/order/transport/cron/expire_orders.go).
 
 ## Email
 
@@ -271,9 +271,9 @@ ended, is dropped and logged. Mail that must not be lost goes through the outbox
 `Sender` succeeds.
 
 The [standard example](../README.md#examples) wires the mailer:
-[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/app/app.go)
+[internal/app/app.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/app/app.go)
 builds the queue and returns it as the `MailQueue` component that `cmd/server` runs, and
-[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.6.0/internal/modules/identity/gateway/mail)
+[gateway/mail](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.6.1/internal/modules/identity/gateway/mail)
 in the `identity` module writes its messages from templates and queues them.
 
 ## Events and the outbox
@@ -311,19 +311,19 @@ on it. `article` shows the publishing side: it announces `ArticleDeleted` after 
   have handled.
 
 The [standard example](../README.md#examples) adds the subscribing side on the in-process bus: a
-[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/modules/comment/transport/event/article_deleted.go)
+[handler of `ArticleDeleted`](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/modules/comment/transport/event/article_deleted.go)
 in the `comment` module removes the deleted article's comments.
 
 The [advanced example](../README.md#examples) adds the outbox. Its `order` module
-[writes its events](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/modules/order/gateway/postgres/events.go)
-in the [unit of work](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/modules/order/gateway/postgres/unit_of_work.go)
+[writes its events](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/order/gateway/postgres/events.go)
+in the [unit of work](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/order/gateway/postgres/unit_of_work.go)
 of the change they announce, a relay publishes them to Redis Streams, and
-[the `inventory` module's consumer](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/modules/inventory/transport/event/consumer.go)
+[the `inventory` module's consumer](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/inventory/transport/event/consumer.go)
 applies them to the stock. An
-[inbox](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/inbox/inbox.go)
-skips an event that was applied before. Redis Streams and the outbox are that example's choices, made for what they
-teach: a monolith whose events stay in one Postgres is often served by less, as
-[its README](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#examples-advanced-ecommerce)
+[inbox](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/inbox/inbox.go)
+skips an event that was applied before. Redis Streams, the outbox and the inbox are that example's choices,
+made for what they teach: a monolith whose events stay in one Postgres is often served by less, as
+[its README](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/README.md#examples-advanced-ecommerce)
 explains.
 
 ## Cross-cutting concerns at the use-case boundary
@@ -390,9 +390,9 @@ and closes like the database pool. Measure first: Postgres answers a
 lookup by primary key in well under a millisecond.
 
 In the [advanced example](../README.md#examples), the `catalog` module's
-[gateway/cache](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/modules/catalog/gateway/cache/product_repo.go)
+[gateway/cache](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/catalog/gateway/cache/product_repo.go)
 caches the reads of products this way, over the platform package
-[cache](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/cache/cache.go),
+[cache](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/cache/cache.go),
 where a failure of Redis counts as a miss.
 
 ## External APIs
@@ -407,9 +407,9 @@ where a failure of Redis counts as a miss.
 - Tests: the use case against a mock of the port, the gateway against an `httptest.Server`.
 
 The [advanced example](../README.md#examples) calls a payment provider this way:
-[gateway/fakepay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/modules/payment/gateway/fakepay/provider.go)
+[gateway/fakepay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/payment/gateway/fakepay/provider.go)
 in the `payment` module, over the platform package
-[httpclient](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/httpclient/client.go),
+[httpclient](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/httpclient/client.go),
 which adds the deadline, the retries, the spans and the log record of each call.
 
 ## Logs of a request
@@ -461,9 +461,9 @@ What a module adds:
   operator could forget a `LOG_REDACT_KEYS` entry, and the API is not renamed around the log. The record's
   own `code`, the problem's code, is not request data and stays readable. In the
   [standard example](../README.md#examples), the `identity` module's
-  [module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/modules/identity/module.go)
+  [module.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/modules/identity/module.go)
   declares its `code`, and
-  [internal/app/handler.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/internal/app/handler.go)
+  [internal/app/handler.go](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/internal/app/handler.go)
   adds it.
 - **The origin of an error.** A gateway wraps the infrastructure errors it meets, such as a failed query,
   with `errstack.Wrap(err, "<operation>")`, as `article`'s Postgres gateway does in `translate`. The message
@@ -535,10 +535,10 @@ What a project adds when it needs it:
   and 422 when the key comes back with a different request.
 
 The [advanced example](../README.md#examples) has both as platform packages on Redis,
-[ratelimit](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/ratelimit/ratelimit.go) and
-[idempotency](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/idempotency/idempotency.go),
+[ratelimit](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/ratelimit/ratelimit.go) and
+[idempotency](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/idempotency/idempotency.go),
 which its
-[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/app/routes.go)
+[internal/app/routes.go](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/app/routes.go)
 puts on the route groups: limits per client address and per customer, and keys on the checkout and the
 payment. While Redis is down, requests pass the limits, but one that needs a key is answered 503.
 

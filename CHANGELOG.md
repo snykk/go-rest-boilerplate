@@ -23,6 +23,14 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Changed
+
+- **The examples hub shows both lines as they are now**: the README's Examples section lists the modules
+  `report` and `review` of `examples/advanced-ecommerce`, and what follows a payment there: delivery,
+  cancelling and refunds. The links of the README and the guides lead to `standard-blog/v0.6.1` and
+  `advanced-ecommerce/v0.6.3`. `docs/extending.md` also counts the inbox among that example's choices, beside
+  Redis Streams and the outbox.
+
 ## [v0.6.1] - 2026-12-29
 
 The ninth release closes a vulnerability in `golang.org/x/net` and makes the next one harder to miss: the
