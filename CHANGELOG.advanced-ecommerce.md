@@ -36,6 +36,12 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
 - **Cart cleanup**: the job `cart.cleanup` removes every hour the carts nobody changed for `CART_TTL` (30 days),
   a thousand at most each time, and never one that its customer is changing.
 
+### Fixed
+
+- **Checkout from a browser on another origin**: a page on an origin of `HTTP_CORS_ALLOWED_ORIGINS` can now send
+  `Idempotency-Key`, without which a checkout and a payment are refused, and read `Retry-After` and
+  `Idempotency-Replayed`.
+
 ## [advanced-ecommerce/v0.6.1] - 2026-12-29
 
 The second release of the advanced example builds it on master v0.6.1: the weekly security scan now covers the
