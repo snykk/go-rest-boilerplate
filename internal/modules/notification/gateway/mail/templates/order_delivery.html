@@ -1,0 +1,8 @@
+{{define "content"}}
+<p style="margin:0 0 16px;">Hello {{.Name}},</p>
+<p style="margin:0 0 16px;">Your order {{.OrderID}} was delivered:</p>
+<ul style="margin:0 0 16px;padding-left:20px;">
+{{range .Products}}  <li>{{.}}</li>
+{{end}}</ul>
+<p style="margin:0;">Thank you for shopping with us.</p>
+{{end}}

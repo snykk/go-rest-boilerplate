@@ -3,6 +3,7 @@
 package app_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/snykk/go-rest-boilerplate/internal/fakepay"
@@ -29,8 +30,8 @@ func (s *shop) wantOrdersIn(t *testing.T, state, step string, want float64) {
 	}
 }
 
-// Staff find a paid order by its state, ship it with a tracking and then deliver it, once each. A customer can do
-// neither.
+// Staff find a paid order by its state, ship it with a tracking and then deliver it, once each, and its customer gets
+// one email of each step, however often the event comes. A customer can do neither.
 func TestServiceFulfillsOrder(t *testing.T) {
 	s := newShop(t)
 	provider := s.startProvider(t)
@@ -49,6 +50,14 @@ func TestServiceFulfillsOrder(t *testing.T) {
 	wantProblem(t, s.do("POST", target+"/ship", shipment, s.staff), 409, "invalid_transition", "ship again")
 	s.wantOrdersIn(t, "paid", "after the shipment", 0)
 	s.wantOrdersIn(t, "shipped", "after the shipment", 1)
+	s.settle(t)
+	s.publishAgain(t)
+	s.settle(t)
+	s.wantMailed(t, "ada@example.com", "notification.order_shipment", "after the shipment came again", 1)
+	email := s.mailed(t, "ada@example.com", "notification.order_shipment")
+	if !strings.Contains(email, orderID) || !strings.Contains(email, "JNE 0042") {
+		t.Errorf("email = %s, want the order and its tracking", email)
+	}
 
 	wantProblem(t, s.do("POST", target+"/deliver", "", s.ada.token), 403, "forbidden", "deliver as the customer")
 	wantStatus(t, s.do("POST", target+"/deliver", "", s.staff), 200, "deliver")
@@ -57,4 +66,10 @@ func TestServiceFulfillsOrder(t *testing.T) {
 	s.wantHistory(t, orderID, "after the delivery", "pending", "paid", "shipped", "delivered")
 	s.wantEvents(t, "order_outbox", "after the delivery",
 		"order.placed", "order.paid", "order.shipped", "order.delivered")
+	s.publishAgain(t)
+	s.settle(t)
+	s.wantMailed(t, "ada@example.com", "notification.order_delivery", "after the delivery came again", 1)
+	if email := s.mailed(t, "ada@example.com", "notification.order_delivery"); !strings.Contains(email, "- Mug") {
+		t.Errorf("email = %s, want the product", email)
+	}
 }

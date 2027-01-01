@@ -147,6 +147,34 @@ func (mr *MockMailMockRecorder) OrderConfirmation(ctx, customer, order any) *gom
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OrderConfirmation", reflect.TypeOf((*MockMail)(nil).OrderConfirmation), ctx, customer, order)
 }
 
+// OrderDelivery mocks base method.
+func (m *MockMail) OrderDelivery(ctx context.Context, customer domain.Customer, order domain.DeliveredOrder) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OrderDelivery", ctx, customer, order)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// OrderDelivery indicates an expected call of OrderDelivery.
+func (mr *MockMailMockRecorder) OrderDelivery(ctx, customer, order any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OrderDelivery", reflect.TypeOf((*MockMail)(nil).OrderDelivery), ctx, customer, order)
+}
+
+// OrderShipment mocks base method.
+func (m *MockMail) OrderShipment(ctx context.Context, customer domain.Customer, order domain.ShippedOrder) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "OrderShipment", ctx, customer, order)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// OrderShipment indicates an expected call of OrderShipment.
+func (mr *MockMailMockRecorder) OrderShipment(ctx, customer, order any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "OrderShipment", reflect.TypeOf((*MockMail)(nil).OrderShipment), ctx, customer, order)
+}
+
 // MockInbox is a mock of Inbox interface.
 type MockInbox struct {
 	ctrl     *gomock.Controller
