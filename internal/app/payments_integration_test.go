@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,7 +22,10 @@ import (
 // provider is the fake payment provider beside a shop. It sends its webhooks to the shop's handler and keeps them.
 type provider struct {
 	shop *shop
+	url  string
 	sent chan webhook
+	// refundsDown makes every request for a refund fail with 503.
+	refundsDown atomic.Bool
 }
 
 // webhook is a webhook as the provider sent it.
@@ -48,13 +52,20 @@ func (s *shop) startProvider(t *testing.T) *provider {
 	s.service = newService(t, s.config, s.deps)
 	s.handler = s.service.Handler()
 
-	p := &provider{shop: s, sent: make(chan webhook, 10)}
+	p := &provider{shop: s, url: url, sent: make(chan webhook, 10)}
 	fake := fakepay.New(fakepay.Config{
 		PublicURL:     url,
 		APIKey:        platformconfig.NewSecret(providerKey),
 		WebhookSecret: platformconfig.NewSecret(webhookSecret),
 	}, p, slog.New(slog.DiscardHandler))
-	server.Config.Handler = fake.Handler()
+	api := fake.Handler()
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/refunds" && p.refundsDown.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		api.ServeHTTP(w, r)
+	})
 	server.Start()
 	t.Cleanup(server.Close)
 	run(t, fake)

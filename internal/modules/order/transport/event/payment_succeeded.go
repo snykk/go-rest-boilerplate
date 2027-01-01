@@ -20,6 +20,7 @@ func (h *Handler) paymentSucceeded(ctx context.Context, event outbox.Event) erro
 		ID:        event.ID,
 		OrderID:   payment.OrderID,
 		PaymentID: payment.PaymentID,
+		Amount:    payment.Amount,
 	})
 	return err
 }

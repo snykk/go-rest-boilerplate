@@ -256,6 +256,25 @@ func TestOrderRecordPaymentFailure(t *testing.T) {
 	}
 }
 
+// A refund is recorded on a cancelled order alone.
+func TestOrderRecordRefund(t *testing.T) {
+	refundedAt := baseTime.Add(time.Hour)
+	for _, state := range []domain.State{domain.StatePending, domain.StatePaid, domain.StateCancelled} {
+		order := orderIn(state)
+		want := order.Stored()
+		if state == domain.StateCancelled {
+			entry := domain.HistoryEntry{State: domain.StateCancelled, Note: "payment refunded", At: refundedAt}
+			want.History = append(want.History, entry)
+		}
+
+		got := order.RecordRefund(refundedAt)
+
+		if got != (state == domain.StateCancelled) || !reflect.DeepEqual(order.Stored(), want) {
+			t.Errorf("%s order: RecordRefund = %t, %+v, want %+v", state, got, order.Stored(), want)
+		}
+	}
+}
+
 // Stored hands out a copy: changing it leaves the order as it was.
 func TestOrderStoredIsACopy(t *testing.T) {
 	order, err := domain.NewOrder(draftFixture(), baseTime)

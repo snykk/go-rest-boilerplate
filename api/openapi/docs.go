@@ -3404,6 +3404,14 @@ const docTemplate = `{
                     "type": "string",
                     "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50"
                 },
+                "refund": {
+                    "description": "Refund is the payment's money going back; absent unless it is to.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Refund"
+                        }
+                    ]
+                },
                 "state": {
                     "description": "State is processing while the payment waits for the buyer.",
                     "type": "string",
@@ -3568,6 +3576,31 @@ const docTemplate = `{
                 "refresh_token": {
                     "type": "string",
                     "example": "Zx8kQm4pR2v9sT1uW3yA5bC7dE0fG6hJ8kL2mN4pQ6r"
+                }
+            }
+        },
+        "Refund": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "type": "integer",
+                    "example": 2250
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string",
+                    "example": "0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c70"
+                },
+                "state": {
+                    "description": "State is failed when the refund was given up, until staff have it tried again.",
+                    "type": "string",
+                    "enum": [
+                        "pending",
+                        "succeeded",
+                        "failed"
+                    ]
                 }
             }
         },

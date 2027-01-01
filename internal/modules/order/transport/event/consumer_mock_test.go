@@ -70,3 +70,17 @@ func (mr *MockUseCasesMockRecorder) RecordPaymentFailure(ctx, event, reason any)
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordPaymentFailure", reflect.TypeOf((*MockUseCases)(nil).RecordPaymentFailure), ctx, event, reason)
 }
+
+// RecordRefund mocks base method.
+func (m *MockUseCases) RecordRefund(ctx context.Context, event usecase.PaymentEvent) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RecordRefund", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RecordRefund indicates an expected call of RecordRefund.
+func (mr *MockUseCasesMockRecorder) RecordRefund(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordRefund", reflect.TypeOf((*MockUseCases)(nil).RecordRefund), ctx, event)
+}

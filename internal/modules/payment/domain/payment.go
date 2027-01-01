@@ -106,6 +106,23 @@ func (p *Payment) Fail(reason string) error {
 	return p.settle(StateFailed, reason)
 }
 
+// Refund returns a pending refund with the given ID of amount of the payment, asked for at now for reason. It returns
+// ErrNotRefundable unless the payment succeeded and amount is neither negative nor more than it.
+func (p *Payment) Refund(id string, amount int64, reason string, now time.Time) (*Refund, error) {
+	if p.stored.State != StateSucceeded || amount < 0 || amount > p.stored.Amount {
+		return nil, ErrNotRefundable
+	}
+	return &Refund{stored: RefundStored{
+		ID:        id,
+		PaymentID: p.stored.ID,
+		Amount:    amount,
+		Currency:  p.stored.Currency,
+		Reason:    reason,
+		State:     RefundPending,
+		CreatedAt: now,
+	}}, nil
+}
+
 func (p *Payment) settle(state State, failureReason string) error {
 	if p.stored.State != StateProcessing {
 		return ErrInvalidTransition

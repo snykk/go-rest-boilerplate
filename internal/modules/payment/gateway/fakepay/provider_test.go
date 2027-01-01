@@ -188,14 +188,69 @@ func TestProviderIntent(t *testing.T) {
 				got, err = provider.Intent(t.Context(), "pi_1")
 			})
 
+			wantAny := errors.Is(tc.wantErr, errOther)
 			known := errors.Is(err, domain.ErrIntentNotFound) || errors.Is(err, domain.ErrProviderUnavailable)
-			if errors.Is(tc.wantErr, errOther) && (err == nil || known) || !errors.Is(tc.wantErr, errOther) && !errors.Is(err, tc.wantErr) {
+			if wantAny && (err == nil || known) || !wantAny && !errors.Is(err, tc.wantErr) {
 				t.Errorf("Intent = %v, want %v", err, tc.wantErr)
 			}
 			if got != tc.want {
 				t.Errorf("Intent = %+v, want %+v", got, tc.want)
 			}
 			want := call{method: "GET", path: "/v1/payment_intents/pi_1", authorization: "Bearer api-key"}
+			for _, got := range calls {
+				if got != want {
+					t.Errorf("call = %+v, want %+v", got, want)
+				}
+			}
+		})
+	}
+}
+
+// Refund asks for the money of an intent back under the refund's ID as the idempotency key, and tells a refund the
+// provider refuses from one it cannot make now and from one it has not made yet.
+func TestProviderRefund(t *testing.T) {
+	refunds := func(status int, body string) []http.HandlerFunc { return []http.HandlerFunc{answer(status, body)} }
+	errOther := errors.New("any other error")
+	tCases := []struct {
+		name    string
+		answers []http.HandlerFunc
+		wantErr error
+	}{
+		{name: "a refund", answers: refunds(201, `{"id":"re_1","status":"succeeded"}`)},
+		{name: "an intent that was not paid", answers: refunds(409, "{}"), wantErr: domain.ErrRefundRefused},
+		{name: "more than was paid", answers: refunds(422, "{}"), wantErr: domain.ErrRefundRefused},
+		{name: "a provider that is down", answers: refunds(503, ""), wantErr: domain.ErrProviderUnavailable},
+		{name: "a refund not made yet", answers: refunds(201, `{"id":"re_1","status":"pending"}`), wantErr: errOther},
+		{name: "an answer without a refund", answers: refunds(201, `{"status":"succeeded"}`), wantErr: errOther},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got string
+			var err error
+			calls := ask(t, tc.answers, func(provider *fakepay.Provider) {
+				got, err = provider.Refund(t.Context(), usecase.RefundRequest{
+					RefundID: "refund-1",
+					IntentID: "pi_1",
+					Amount:   2250,
+				})
+			})
+
+			wantAny := errors.Is(tc.wantErr, errOther)
+			known := errors.Is(err, domain.ErrRefundRefused) || errors.Is(err, domain.ErrProviderUnavailable)
+			if wantAny && (err == nil || known) || !wantAny && !errors.Is(err, tc.wantErr) {
+				t.Errorf("Refund = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr == nil && got != "re_1" {
+				t.Errorf("Refund = %q, want re_1", got)
+			}
+			want := call{
+				method:        "POST",
+				path:          "/v1/refunds",
+				authorization: "Bearer api-key",
+				key:           "refund-1",
+				body:          `{"intent_id":"pi_1","amount":2250}`,
+			}
 			for _, got := range calls {
 				if got != want {
 					t.Errorf("call = %+v, want %+v", got, want)

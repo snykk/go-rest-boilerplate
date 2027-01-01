@@ -59,6 +59,7 @@ func (u *directUnit) Do(_ context.Context, work func(repositories usecase.Reposi
 // fixture is the payment use cases over mocks, at baseTime. They log into logs, at every level.
 type fixture struct {
 	payments *MockPaymentRepository
+	refunds  *MockRefundRepository
 	webhooks *MockWebhookEvents
 	events   *MockEvents
 	orders   *MockOrders
@@ -73,6 +74,7 @@ func newFixture(t *testing.T) *fixture {
 	controller := gomock.NewController(t)
 	f := &fixture{
 		payments: NewMockPaymentRepository(controller),
+		refunds:  NewMockRefundRepository(controller),
 		webhooks: NewMockWebhookEvents(controller),
 		events:   NewMockEvents(controller),
 		orders:   NewMockOrders(controller),
@@ -81,11 +83,13 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.unit = &directUnit{repositories: usecase.Repositories{
 		Payments:      f.payments,
+		Refunds:       f.refunds,
 		WebhookEvents: f.webhooks,
 		Events:        f.events,
 	}}
 	f.useCase = usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Payments:       f.payments,
+		Refunds:        f.refunds,
 		Unit:           f.unit,
 		Orders:         f.orders,
 		Provider:       f.provider,
