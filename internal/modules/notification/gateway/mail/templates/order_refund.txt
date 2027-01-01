@@ -1,0 +1,4 @@
+Hello {{.Name}},
+
+Your order {{.OrderID}} was cancelled, and we sent {{.Refund}} back to you.
+It can take your bank a few days to show it.

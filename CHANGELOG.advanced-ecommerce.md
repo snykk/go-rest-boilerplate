@@ -20,6 +20,23 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Added
+
+- **Shipping and delivery**: staff ship a paid order with a tracking, `POST /v1/orders/{id}/ship`, and record
+  its delivery, `POST /v1/orders/{id}/deliver`. Its customer is emailed each time, and the order shows its
+  `tracking`. `GET /v1/orders` takes a `state`, so `?state=paid` is what staff have to ship.
+- **Cancelling a paid order**: `POST /v1/orders/{id}/cancel` also cancels an order that is paid and not shipped
+  yet. It is `refund_pending` until its money went back, and then `refunded`: its stock is on sale again, its
+  voucher can be used again, and its customer is emailed. While the provider makes no refunds,
+  `GET /v1/orders?state=refund_pending` shows staff what is still owed. **When you upgrade a running store, stop
+  its old replicas before you start the new ones**: an old one takes the new event `order.refunded` for one it
+  need not handle, and the stock and the voucher of that order would not be given back.
+- **Sales report**: `GET /v1/reports/sales?from=&to=` shows staff the orders, the revenue, the refunds and the net
+  of each day in UTC, and their totals, for 30 days up to today unless they ask for others. The new module
+  `report` keeps it from the events `order.paid` and `order.refunded`. In a store that is upgraded it starts
+  with the sales that `events.order` still holds, about the last `STREAM_MAX_LEN` events; there is no import of
+  older ones.
+
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 
 The third release of the advanced example, still on master v0.6.1, takes care of the payments that go wrong. One

@@ -37,6 +37,9 @@ type Mail struct {
 	service      string
 	confirmation message
 	cancellation message
+	shipment     message
+	delivery     message
+	refund       message
 }
 
 var _ usecase.Mail = (*Mail)(nil)
@@ -60,7 +63,12 @@ type content struct {
 	Discount string
 	Total    string
 	// Reason is empty for a reason without words.
-	Reason string
+	Reason   string
+	Tracking string
+	// Products are names alone, for an email that tells no amounts.
+	Products []string
+	// Refund is what went back to the customer.
+	Refund string
 }
 
 type line struct {
@@ -85,11 +93,26 @@ func newMail(sender mailer.Sender, service string, files fs.FS) (*Mail, error) {
 	if err != nil {
 		return nil, err
 	}
+	shipment, err := parseMessage(files, "order_shipment", "Your order is on its way")
+	if err != nil {
+		return nil, err
+	}
+	delivery, err := parseMessage(files, "order_delivery", "Your order was delivered")
+	if err != nil {
+		return nil, err
+	}
+	refund, err := parseMessage(files, "order_refund", "Your money is on its way back")
+	if err != nil {
+		return nil, err
+	}
 	return &Mail{
 		sender:       sender,
 		service:      service,
 		confirmation: confirmation,
 		cancellation: cancellation,
+		shipment:     shipment,
+		delivery:     delivery,
+		refund:       refund,
 	}, nil
 }
 
@@ -120,7 +143,13 @@ func parseMessage(files fs.FS, name, subject string) (message, error) {
 // try renders the email with sample content and reports an error unless both parts name the order.
 func (m message) try() error {
 	const orderID = "sample-order-0042"
-	text, html, err := m.render(content{OrderID: orderID, Lines: []line{{}}, Discount: "USD 1.00", Reason: "as you asked"})
+	text, html, err := m.render(content{
+		OrderID:  orderID,
+		Lines:    []line{{}},
+		Discount: "USD 1.00",
+		Reason:   "as you asked",
+		Products: []string{"Mug"},
+	})
 	if err != nil {
 		return err
 	}
@@ -165,6 +194,21 @@ func (m *Mail) OrderConfirmation(ctx context.Context, customer domain.Customer, 
 // OrderCancellation sends an email of kind notification.order_cancellation: which order was cancelled, and why.
 func (m *Mail) OrderCancellation(ctx context.Context, customer domain.Customer, order domain.CancelledOrder) error {
 	return m.send(ctx, customer, m.cancellation, content{OrderID: order.ID, Reason: reasons[order.Reason]})
+}
+
+// OrderShipment sends an email of kind notification.order_shipment: which order is on its way, and how to follow it.
+func (m *Mail) OrderShipment(ctx context.Context, customer domain.Customer, order domain.ShippedOrder) error {
+	return m.send(ctx, customer, m.shipment, content{OrderID: order.ID, Tracking: order.Tracking})
+}
+
+// OrderDelivery sends an email of kind notification.order_delivery: which order was delivered, and what was in it.
+func (m *Mail) OrderDelivery(ctx context.Context, customer domain.Customer, order domain.DeliveredOrder) error {
+	return m.send(ctx, customer, m.delivery, content{OrderID: order.ID, Products: order.Products})
+}
+
+// OrderRefund sends an email of kind notification.order_refund: which order was cancelled, and what went back.
+func (m *Mail) OrderRefund(ctx context.Context, customer domain.Customer, order domain.RefundedOrder) error {
+	return m.send(ctx, customer, m.refund, content{OrderID: order.ID, Refund: amount(order.Amount, order.Currency)})
 }
 
 // send sends outgoing to the customer, written with data, and waits until the mail server took it.

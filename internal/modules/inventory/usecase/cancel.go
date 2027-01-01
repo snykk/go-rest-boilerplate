@@ -9,6 +9,6 @@ import (
 // Cancel gives back the units of a cancelled order, whether or not MarkOrdered has seen the order. One already
 // committed or released stays as it is. It returns domain.ErrReservationNotFound and the store's error when it fails.
 func (u *ReservationUsecase) Cancel(ctx context.Context, event OrderEvent) error {
-	_, _, err := u.react(ctx, event, (*domain.Reservation).Cancel)
+	_, _, err := u.react(ctx, event, always((*domain.Reservation).Cancel))
 	return err
 }

@@ -12,7 +12,7 @@ import (
 )
 
 // Update saves a change of state with what it does to the stock, and nothing when the change is refused or the state
-// stays. A payment after the release takes units nobody held, below 0 when none are left.
+// stays. A payment after the release takes units nobody held, below 0 when none are left, and a refund puts them back.
 func TestReservationRepoUpdate(t *testing.T) {
 	pool := newPool(t)
 	repo := postgres.NewReservationRepo(pool)
@@ -52,6 +52,8 @@ func TestReservationRepoUpdate(t *testing.T) {
 		{name: "cancelled again", change: always((*domain.Reservation).Cancel), wantOnHand: 2},
 		{name: "paid after the release", change: always((*domain.Reservation).Commit)},
 		{name: "paid again", change: always((*domain.Reservation).Commit)},
+		{name: "refunded", change: (*domain.Reservation).Restock, wantOnHand: 2},
+		{name: "refunded again", change: (*domain.Reservation).Restock, wantOnHand: 2},
 	}
 	for _, step := range steps {
 		if err := repo.Update(t.Context(), orderID, step.change); !errors.Is(err, step.wantErr) {

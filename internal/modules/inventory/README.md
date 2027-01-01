@@ -27,7 +27,7 @@ The module has no settings.
 - A reservation holds the items of one order, all or none of them, in one state:
 
   ```
-  held ──the order is placed──► ordered ──it is paid──► committed
+  held ──the order is placed──► ordered ──it is paid──► committed ──it is refunded──► restocked
     │                             │
     │ its time runs out           └──it is cancelled──► released
     ▼
@@ -35,13 +35,15 @@ The module has no settings.
   ```
 
   Units of a `held` or `ordered` reservation count as reserved; those of a `committed` one have left the
-  store.
+  store, and a refund puts them back on hand.
 - `held` means that nobody has seen the order yet. The job `inventory.release-expired` releases it once its
   time runs out, for a checkout that died before it wrote the order. It never touches an `ordered` one, which
   stays while the order can still be paid.
 - Events may arrive late, twice or out of order. A payment also commits a `held` reservation, since it implies
   the order. A state already past an event is left alone, and an event handled before changes nothing: its ID
   is recorded in `inventory_inbox` in the transaction of the change.
+- A refund implies a payment. One that arrives before it fails and is tried again until the reservation is
+  `committed`.
 - A payment for a `released` reservation still takes the units off the stock, below 0 if need be: the
   customer has paid. It is logged at ERROR as `oversold` with the order's ID and counted, so staff can act.
 
@@ -56,6 +58,7 @@ Read from the order module's stream `events.order` in the consumer group `invent
 | `order.placed` | The reservation is `ordered`: kept while the order can be paid |
 | `order.paid` | The reservation is `committed`: its units have left the store |
 | `order.cancelled` | The reservation is `released` |
+| `order.refunded` | The `committed` reservation is `restocked`: its units are on hand again |
 
 ## Tables
 

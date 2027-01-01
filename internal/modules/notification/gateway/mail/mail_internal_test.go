@@ -36,6 +36,11 @@ func TestNewMail(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "a missing template of another email",
+			change:  func(files fstest.MapFS) { delete(files, "templates/order_delivery.txt") },
+			wantErr: true,
+		},
+		{
 			name:    "a template that leaves out the order",
 			change:  replace("templates/order_confirmation.txt", "Thank you."),
 			wantErr: true,
@@ -47,7 +52,8 @@ func TestNewMail(t *testing.T) {
 			files := fstest.MapFS{}
 			for _, name := range []string{
 				"layout.html", "order_confirmation.html", "order_confirmation.txt", "order_cancellation.html",
-				"order_cancellation.txt",
+				"order_cancellation.txt", "order_shipment.html", "order_shipment.txt", "order_delivery.html",
+				"order_delivery.txt", "order_refund.html", "order_refund.txt",
 			} {
 				data, err := os.ReadFile("templates/" + name)
 				if err != nil {

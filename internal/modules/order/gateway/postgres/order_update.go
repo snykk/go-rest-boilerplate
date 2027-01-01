@@ -10,10 +10,10 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/errstack"
 )
 
-// Update applies change to the order with the given ID and saves its state, its payment and its new history while it
-// holds the order's row lock; the rest of an order never changes. It runs in a transaction of its own, or in a
-// savepoint when the repository runs on a transaction. It returns the saved order, domain.ErrOrderNotFound, or change's
-// error with nothing saved.
+// Update applies change to the order with the given ID and saves its state, its payment, its tracking and its new
+// history while it holds the order's row lock; the rest of an order never changes. It runs in a transaction of its own,
+// or in a savepoint when the repository runs on a transaction. It returns the saved order, domain.ErrOrderNotFound, or
+// change's error with nothing saved.
 func (r *OrderRepo) Update(
 	ctx context.Context, id string, change func(order *domain.Order) error,
 ) (*domain.Order, error) {
@@ -31,8 +31,8 @@ func (r *OrderRepo) Update(
 		}
 
 		saved := order.Stored()
-		_, err = transaction.Exec(ctx, `UPDATE orders SET state = $2, payment_id = $3 WHERE id = $1`,
-			id, saved.State, saved.PaymentID)
+		_, err = transaction.Exec(ctx, `UPDATE orders SET state = $2, payment_id = $3, tracking = $4 WHERE id = $1`,
+			id, saved.State, saved.PaymentID, saved.Tracking)
 		if err != nil {
 			return errstack.Wrap(err, "update order")
 		}

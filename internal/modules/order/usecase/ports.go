@@ -17,14 +17,23 @@ type OrderRepository interface {
 	Create(ctx context.Context, order *domain.Order) error
 	// ByID returns the order with the given ID, or domain.ErrOrderNotFound.
 	ByID(ctx context.Context, id string) (*domain.Order, error)
-	// List returns the page of the account's orders, or of every account's when accountID is empty, from offset,
-	// newest first and limit at most, and the number of all.
-	List(ctx context.Context, accountID string, limit, offset int) (orders []domain.Order, total int, err error)
+	// List returns the page of orders the query asks for, newest first, and the number of all it is a page of.
+	List(ctx context.Context, query OrderQuery) (orders []domain.Order, total int, err error)
 	// Update loads the order, applies change to it, saves it and returns it, as one step that concurrent updates of
 	// the same order wait for. It returns domain.ErrOrderNotFound, and change's error without saving anything.
 	Update(ctx context.Context, id string, change func(order *domain.Order) error) (*domain.Order, error)
 	// Expired returns the IDs of at most limit pending orders whose time has run out at now, oldest first.
 	Expired(ctx context.Context, now time.Time, limit int) ([]string, error)
+}
+
+// OrderQuery asks for a page of orders: Limit at most, from Offset.
+type OrderQuery struct {
+	// AccountID is whose orders; empty means everyone's.
+	AccountID string
+	// State is that of the orders; empty means any.
+	State  domain.State
+	Limit  int
+	Offset int
 }
 
 // Events announces what happened to orders to the other modules. An event is published only if the unit of work it is
@@ -38,6 +47,12 @@ type Events interface {
 	Cancelled(ctx context.Context, event contract.OrderCancelled) error
 	// RefundRequested asks for the money of an order's payment to go back.
 	RefundRequested(ctx context.Context, event contract.OrderRefundRequested) error
+	// Refunded announces a cancelled order whose money went back.
+	Refunded(ctx context.Context, event contract.OrderRefunded) error
+	// Shipped announces a shipped order.
+	Shipped(ctx context.Context, event contract.OrderShipped) error
+	// Delivered announces a delivered order.
+	Delivered(ctx context.Context, event contract.OrderDelivered) error
 }
 
 // Inbox remembers the events the module has handled.
