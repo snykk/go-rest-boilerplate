@@ -12,6 +12,7 @@ const (
 	TypeOrderPaid            = "order.paid"
 	TypeOrderCancelled       = "order.cancelled"
 	TypeOrderRefundRequested = "order.refund_requested"
+	TypeOrderRefunded        = "order.refunded"
 	TypeOrderShipped         = "order.shipped"
 	TypeOrderDelivered       = "order.delivered"
 )
@@ -86,6 +87,18 @@ type OrderRefundRequested struct {
 	Currency  string    `json:"currency"`
 	// Reason is one of the RefundReason constants.
 	Reason string `json:"reason"`
+}
+
+// OrderRefunded announces that the money of a paid order went back after the order was cancelled, so what it sold and
+// the voucher it used are given back too. Amount is in the minor unit of Currency.
+type OrderRefunded struct {
+	EventID   string    `json:"event_id"`
+	OrderID   string    `json:"order_id"`
+	AccountID string    `json:"account_id"`
+	PaymentID string    `json:"payment_id"`
+	At        time.Time `json:"at"`
+	Amount    int64     `json:"amount"`
+	Currency  string    `json:"currency"`
 }
 
 // OrderShipped announces that a paid order left the store.

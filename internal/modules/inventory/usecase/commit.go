@@ -11,7 +11,7 @@ import (
 // oversold, and logs it at ERROR, when the reservation had been released, so its units may have been sold to someone
 // else. It returns domain.ErrReservationNotFound and the store's error when it fails.
 func (u *ReservationUsecase) Commit(ctx context.Context, event OrderEvent) (oversold bool, err error) {
-	before, _, err := u.react(ctx, event, (*domain.Reservation).Commit)
+	before, _, err := u.react(ctx, event, always((*domain.Reservation).Commit))
 	if err != nil {
 		return false, err
 	}

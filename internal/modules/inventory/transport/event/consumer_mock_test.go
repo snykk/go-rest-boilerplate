@@ -83,3 +83,17 @@ func (mr *MockUseCasesMockRecorder) MarkOrdered(ctx, event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkOrdered", reflect.TypeOf((*MockUseCases)(nil).MarkOrdered), ctx, event)
 }
+
+// Restock mocks base method.
+func (m *MockUseCases) Restock(ctx context.Context, event usecase.OrderEvent) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Restock", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Restock indicates an expected call of Restock.
+func (mr *MockUseCasesMockRecorder) Restock(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Restock", reflect.TypeOf((*MockUseCases)(nil).Restock), ctx, event)
+}

@@ -63,8 +63,8 @@ func TestNewReservation(t *testing.T) {
 // Each method moves a reservation from the states it applies to and leaves it alone in the others, and each move
 // changes the stock on hand and reserved accordingly.
 func TestReservationTransitions(t *testing.T) {
-	const held, ordered, committed, released = domain.StateHeld, domain.StateOrdered, domain.StateCommitted,
-		domain.StateReleased
+	const held, ordered, committed, released, restocked = domain.StateHeld, domain.StateOrdered, domain.StateCommitted,
+		domain.StateReleased, domain.StateRestocked
 	markOrdered, commit, cancel, release := (*domain.Reservation).MarkOrdered, (*domain.Reservation).Commit,
 		(*domain.Reservation).Cancel, (*domain.Reservation).Release
 	expireAt := func(now time.Time) func(r *domain.Reservation) {
@@ -122,6 +122,8 @@ func TestReservationTransitions(t *testing.T) {
 			from:       ordered,
 			want:       ordered,
 		},
+		{name: "a late payment leaves restocked units", transition: commit, from: restocked, want: restocked},
+		{name: "cancelling leaves restocked units", transition: cancel, from: restocked, want: restocked},
 	}
 
 	for _, tc := range tCases {
@@ -139,6 +141,38 @@ func TestReservationTransitions(t *testing.T) {
 			}
 			if got := domain.StockChangeBetween(tc.from, reservation.State()); got != wantStock {
 				t.Errorf("StockChangeBetween = %+v, want %+v", got, wantStock)
+			}
+		})
+	}
+}
+
+// Restock puts the units of a paid order back in the store, once. One whose payment was not seen yet is refused and
+// stays as it is.
+func TestReservationRestock(t *testing.T) {
+	tCases := []struct {
+		from      domain.ReservationState
+		want      domain.ReservationState
+		wantStock domain.StockChange
+		wantErr   error
+	}{
+		{from: domain.StateCommitted, want: domain.StateRestocked, wantStock: domain.StockChange{OnHand: 1}},
+		{from: domain.StateRestocked, want: domain.StateRestocked},
+		{from: domain.StateHeld, want: domain.StateHeld, wantErr: domain.ErrNotCommitted},
+		{from: domain.StateOrdered, want: domain.StateOrdered, wantErr: domain.ErrNotCommitted},
+		{from: domain.StateReleased, want: domain.StateReleased, wantErr: domain.ErrNotCommitted},
+	}
+
+	for _, tc := range tCases {
+		t.Run(string(tc.from), func(t *testing.T) {
+			reservation := domain.RestoreReservation(domain.ReservationStored{State: tc.from})
+
+			err := reservation.Restock()
+
+			if got := reservation.State(); !errors.Is(err, tc.wantErr) || got != tc.want {
+				t.Errorf("Restock = %v, %s, want %v, %s", err, got, tc.wantErr, tc.want)
+			}
+			if got := domain.StockChangeBetween(tc.from, reservation.State()); got != tc.wantStock {
+				t.Errorf("StockChangeBetween = %+v, want %+v", got, tc.wantStock)
 			}
 		})
 	}

@@ -51,9 +51,10 @@ func NewHoldUsecase(deps HoldDeps) *HoldUsecase {
 }
 
 // react applies change to the hold of event's order once, however often the event comes, and returns the states before
-// and after. For an event handled before, and for an order that holds no voucher, both are "".
+// and after. For an event handled before, and for an order that holds no voucher, both are "". When change returns an
+// error, react returns it and the event counts as not handled, so it may come again.
 func (u *HoldUsecase) react(
-	ctx context.Context, event OrderEvent, change func(hold *domain.Hold),
+	ctx context.Context, event OrderEvent, change func(hold *domain.Hold) error,
 ) (before, after domain.HoldState, err error) {
 	err = u.unit.Do(ctx, func(repositories Repositories) error {
 		seen, err := repositories.Inbox.Seen(ctx, event.ID)
@@ -62,7 +63,9 @@ func (u *HoldUsecase) react(
 		}
 		err = repositories.Holds.Update(ctx, event.OrderID, func(hold *domain.Hold) error {
 			before = hold.State()
-			change(hold)
+			if err := change(hold); err != nil {
+				return err
+			}
 			after = hold.State()
 			return nil
 		})
@@ -80,4 +83,12 @@ func (u *HoldUsecase) react(
 			slog.String("order_id", event.OrderID), slog.String("state", string(after)))
 	}
 	return before, after, nil
+}
+
+// always returns change as one that is never refused.
+func always(change func(hold *domain.Hold)) func(hold *domain.Hold) error {
+	return func(hold *domain.Hold) error {
+		change(hold)
+		return nil
+	}
 }
