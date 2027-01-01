@@ -25,6 +25,12 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
 - **Shipping and delivery**: staff ship a paid order with a tracking, `POST /v1/orders/{id}/ship`, and record
   its delivery, `POST /v1/orders/{id}/deliver`. Its customer is emailed each time, and the order shows its
   `tracking`. `GET /v1/orders` takes a `state`, so `?state=paid` is what staff have to ship.
+- **Cancelling a paid order**: `POST /v1/orders/{id}/cancel` also cancels an order that is paid and not shipped
+  yet. It is `refund_pending` until its money went back, and then `refunded`: its stock is on sale again, its
+  voucher can be used again, and its customer is emailed. While the provider makes no refunds,
+  `GET /v1/orders?state=refund_pending` shows staff what is still owed. **When you upgrade a running store, stop
+  its old replicas before you start the new ones**: an old one takes the new event `order.refunded` for one it
+  need not handle, and the stock and the voucher of that order would not be given back.
 
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 
