@@ -57,10 +57,11 @@ func (s *Service) Relays() lifecycle.ComponentFunc {
 
 // Consumers returns the component that applies the events on the streams to the modules that react to them, until its
 // context ends: what becomes of a payment to its order, and what happens to an order to its stock, its voucher, the
-// cart it came from, its payment and the inbox of its customer.
+// cart it came from, its payment, the sales report and the inbox of its customer.
 func (s *Service) Consumers() lifecycle.ComponentFunc {
 	return s.together(s.modules.order.Consumer(), s.modules.payment.Consumer(), s.modules.inventory.Consumer(),
-		s.modules.voucher.Consumer(), s.modules.cart.Consumer(), s.modules.notification.Consumer())
+		s.modules.voucher.Consumer(), s.modules.cart.Consumer(), s.modules.report.Consumer(),
+		s.modules.notification.Consumer())
 }
 
 // Jobs returns the modules' scheduled jobs, which Cron runs.

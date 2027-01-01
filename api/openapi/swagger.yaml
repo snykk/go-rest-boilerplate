@@ -744,6 +744,71 @@ definitions:
     - password
     - token
     type: object
+  SalesDay:
+    properties:
+      currency:
+        example: USD
+        type: string
+      day:
+        example: "2026-12-28"
+        format: date
+        type: string
+      net:
+        description: Net is the revenue less the refunds; it can be negative.
+        example: 42750
+        type: integer
+      orders:
+        description: Orders is how many orders were paid.
+        example: 12
+        type: integer
+      refunds:
+        example: 2250
+        type: integer
+      revenue:
+        example: 45000
+        type: integer
+    type: object
+  SalesReport:
+    properties:
+      days:
+        description: Days are the days with a sale or a refund, by day and then by
+          currency.
+        items:
+          $ref: '#/definitions/SalesDay'
+        type: array
+      from:
+        description: From and To are the first and the last day of the period.
+        example: "2026-12-01"
+        format: date
+        type: string
+      to:
+        example: "2026-12-30"
+        format: date
+        type: string
+      totals:
+        description: Totals add the days up, by currency.
+        items:
+          $ref: '#/definitions/SalesTotal'
+        type: array
+    type: object
+  SalesTotal:
+    properties:
+      currency:
+        example: USD
+        type: string
+      net:
+        example: 42750
+        type: integer
+      orders:
+        example: 12
+        type: integer
+      refunds:
+        example: 2250
+        type: integer
+      revenue:
+        example: 45000
+        type: integer
+    type: object
   SetCartItemRequest:
     properties:
       quantity:
@@ -2751,6 +2816,49 @@ paths:
       summary: Set the stock of a product
       tags:
       - inventory
+  /reports/sales:
+    get:
+      description: What the store sold and gave back on each day of a period and in
+        total, for staff. A day is one in UTC; one without a sale or a refund is left
+        out. Orders are counted on the day they were paid and refunds on the day the
+        money went back. Amounts are in the minor unit of their currency, and each
+        currency is counted on its own.
+      parameters:
+      - description: First day, such as 2026-12-01; without it the period has 30 days
+        format: date
+        in: query
+        name: from
+        type: string
+      - description: Last day; without it the period ends today. A period has at most
+          366 days
+        format: date
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/SalesReport'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Report the sales
+      tags:
+      - report
   /users/me:
     get:
       produces:
