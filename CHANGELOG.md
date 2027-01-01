@@ -23,12 +23,19 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+## [v0.7.0] - 2027-01-01
+
+The tenth release lets an API add its own headers to the CORS policy: a page on another origin can then send
+an `Idempotency-Key` or read `Retry-After` without a copy of the policy. A project that adds none has nothing
+to change. The examples hub shows both example lines as their newest releases are.
+
 ### Added
 
 - **CORS headers of an API's own**: `httpserver.CORS` takes the options `WithAllowedHeaders` and
   `WithExposedHeaders`, which add to the headers a browser on another origin may send and read, such as
   `Idempotency-Key` and `Retry-After`. Without them the policy is what it was, and no option takes a header
   away or allows credentials. `docs/extending.md` shows the call.
+  ([e86fe49](https://github.com/snykk/go-rest-boilerplate/commit/e86fe49fed8d967929cd52f6ab0d4a6e3e3b9c15))
 
 ### Changed
 
@@ -37,6 +44,7 @@ Changes on `master` that are not in a release yet.
   cancelling and refunds. The links of the README and the guides lead to `standard-blog/v0.6.1` and
   `advanced-ecommerce/v0.6.3`. `docs/extending.md` also counts the inbox among that example's choices, beside
   Redis Streams and the outbox.
+  ([fc1ef94](https://github.com/snykk/go-rest-boilerplate/commit/fc1ef94d76596a8bc2c2a41f0db2cb1abf7a8c65))
 
 ## [v0.6.1] - 2026-12-29
 
@@ -391,6 +399,7 @@ docker-compose, and unit tests on testify mocks, on Go 1.19.
 Its known issues are listed in its
 [GitHub Release](https://github.com/snykk/go-rest-boilerplate/releases/tag/v0.1.0).
 
+[v0.7.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.1...v0.7.0
 [v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...v0.6.1
 [v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.2...v0.5.0
