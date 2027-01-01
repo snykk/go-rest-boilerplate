@@ -25,6 +25,11 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
 - **Shipping and delivery**: staff ship a paid order with a tracking, `POST /v1/orders/{id}/ship`, and record
   its delivery, `POST /v1/orders/{id}/deliver`. Its customer is emailed each time, and the order shows its
   `tracking`. `GET /v1/orders` takes a `state`, so `?state=paid` is what staff have to ship.
+- **Product reviews**: a customer who received a product reviews it once, with a rating of 1 to 5 and a text,
+  `POST /v1/products/{id}/reviews`, and anyone reads the reviews, `GET /v1/products/{id}/reviews`, with the
+  author's name and never the account's ID. The email about a delivery invites to it. The new module `review`
+  asks `order` whether the product was delivered, and is set with `REVIEW_DEFAULT_PAGE_SIZE` and
+  `REVIEW_MAX_PAGE_SIZE`.
 
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 
