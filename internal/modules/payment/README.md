@@ -2,7 +2,7 @@
 
 Takes the money for the store's orders through a payment provider, here the fake one of `cmd/fakepay`: it
 starts a payment, the buyer confirms it at the provider, and the provider's signed webhook says what became of
-it.
+it. When no webhook comes, a job asks the provider.
 
 ## Endpoints
 
@@ -35,15 +35,16 @@ development values of the two secrets that `.env.example` publishes.
 | `PAYMENT_CALL_BACKOFF` | `200ms` | The wait before the first retry; it doubles after each |
 | `PAYMENT_WEBHOOK_SECRET` | required | What the provider signs its webhooks with |
 | `PAYMENT_WEBHOOK_TOLERANCE` | `5m` | How far the time a webhook was signed at may be from now |
+| `PAYMENT_RECONCILE_AFTER` | `2m` | How long the provider has to say what became of a payment before the module asks |
 
 ## Rules
 
 - A payment is in one state:
 
   ```
-  created ──the provider knows it──► processing ──the webhook──► succeeded
+  created ──the provider knows it──► processing ──paid at the provider────► succeeded
                                          │
-                                         └───────the webhook──► failed
+                                         └────────failed at the provider──► failed
   ```
 
 - An order has one payment that has not failed, however many requests come at once; a unique index makes sure
@@ -53,7 +54,7 @@ development values of the two secrets that `.env.example` publishes.
   the call or the server fails in between, the next request takes up the same `created` payment, and the
   provider still has one intent for it.
 - What an order costs, and whether it can still be paid, is asked from `order` at each request.
-- The module trusts a webhook, not the buyer's word: nothing the client sends marks a payment as paid.
+- The module trusts the provider, not the buyer's word: nothing the client sends marks a payment as paid.
 
 ## Webhook
 
@@ -68,6 +69,20 @@ so a webhook that comes twice settles once. One for a payment that is settled al
 for an intent the store does not know is logged at WARN; both answer 200, so the provider stops sending them.
 Any other type is passed over.
 
+## Reconciliation
+
+A webhook may never come. The job `payment.reconcile` (`Jobs()`) asks the provider every minute about the
+payments still `processing` past their `check_at`, 50 at most and the longest due first, and settles those that
+were paid or failed exactly as a webhook would; when both come at once, one of them does.
+
+A payment is first asked about `PAYMENT_RECONCILE_AFTER` after it became `processing`. After each question the
+next one is a quarter of the payment's age away, and `PAYMENT_RECONCILE_AFTER` at least: every two to four
+minutes while its order can be paid, and ever more rarely for one the buyer abandoned, which stays `processing`.
+The next question is put off before the provider is asked, so a payment that fails does not come first again.
+
+A payment the provider does not know, such as after a restart of the fake one, stays `processing` and is logged
+at WARN: a wrong API key would look the same, and a payment failed by mistake would lose the buyer's money.
+
 ## Events
 
 Published on the stream `events.payment`, each written to `payment_outbox` in the transaction of the change it
@@ -81,8 +96,9 @@ announces and carried to Redis by the module's relay (`Relay()`). Delivery is at
 ## Schema
 
 `payments`: `id` (UUIDv7), `order_id`, `account_id`, `amount`, `currency`, `state`, `intent_id` and
-`confirm_url` (empty while `created`), `failure_reason`, `created_at`. The partial unique index
-`payments_order_id_active_key` allows an order one payment that has not failed.
+`confirm_url` (empty while `created`), `failure_reason`, `created_at`, `check_at`. The partial unique index
+`payments_order_id_active_key` allows an order one payment that has not failed; `payments_check_at_idx` serves
+the job.
 
 `payment_webhook_events`: `event_id`, the provider's, and `seen_at`. `payment_outbox`, the events to publish,
 with the layout `internal/platform/outbox` asks for.
@@ -96,7 +112,8 @@ with the layout `internal/platform/outbox` asks for.
 ## Public API
 
 - `contract/`: the events above. Standard library only.
-- `(*Module).Relay()` returns the component that publishes the events; `internal/app` runs it.
+- `(*Module).Relay()` returns the component that publishes the events, and `(*Module).Jobs()` the scheduled job;
+  `internal/app` runs them.
 
 No other module calls this one: they react to its events.
 
@@ -110,9 +127,10 @@ No other module calls this one: they react to its events.
 ## Reading order
 
 1. `domain/`: `payment.go`, then `errors.go`.
-2. `usecase/ports.go`, `payment.go`, then `start_payment.go` and `settle_payment.go`.
+2. `usecase/ports.go`, `payment.go`, then `start_payment.go`, `settle_payment.go` and
+   `reconcile_payments.go`.
 3. `gateway/fakepay/provider.go`, then `gateway/postgres/`: `payment_repo.go`, `payment_open.go`,
    `webhook_events.go` and `unit_of_work.go`.
-4. `transport/rest/`: `signature.go`, `webhook.go`, then the rest; `transport/event/`.
+4. `transport/rest/`: `signature.go`, `webhook.go`, then the rest; `transport/cron/` and `transport/event/`.
 5. `contract/`: what other modules see.
 6. `metered.go`, then `module.go`.

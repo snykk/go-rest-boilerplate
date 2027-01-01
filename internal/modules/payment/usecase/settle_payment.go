@@ -27,16 +27,11 @@ func (u *PaymentUsecase) SettlePayment(ctx context.Context, settlement Settlemen
 		if err != nil || seen {
 			return err
 		}
-		payment, err := repositories.Payments.ByIntent(ctx, settlement.IntentID)
-		if err != nil {
-			return err
-		}
-		payment, err = repositories.Payments.Update(ctx, payment.Stored().ID, settlement.apply)
-		if err != nil {
+		if _, err := u.settle(ctx, repositories, settlement); err != nil {
 			return err
 		}
 		settled = true
-		return u.announce(ctx, repositories.Events, payment.Stored())
+		return nil
 	})
 
 	attrs := []any{slog.String("intent_id", settlement.IntentID), slog.String("provider_event_id", settlement.EventID)}
@@ -51,6 +46,23 @@ func (u *PaymentUsecase) SettlePayment(ctx context.Context, settlement Settlemen
 		return false, err
 	}
 	return settled, nil
+}
+
+// settle settles the processing payment of settlement's intent, announces it, and returns it as it is stored. It
+// returns domain.ErrPaymentNotFound for an intent of no payment and domain.ErrInvalidTransition for a payment settled
+// before.
+func (u *PaymentUsecase) settle(
+	ctx context.Context, repositories Repositories, settlement Settlement,
+) (domain.PaymentStored, error) {
+	payment, err := repositories.Payments.ByIntent(ctx, settlement.IntentID)
+	if err != nil {
+		return domain.PaymentStored{}, err
+	}
+	payment, err = repositories.Payments.Update(ctx, payment.Stored().ID, settlement.apply)
+	if err != nil {
+		return domain.PaymentStored{}, err
+	}
+	return payment.Stored(), u.announce(ctx, repositories.Events, payment.Stored())
 }
 
 func (s Settlement) apply(payment *domain.Payment) error {

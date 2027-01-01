@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -44,9 +45,21 @@ type intentRequest struct {
 	Reference string `json:"reference"`
 }
 
+// The statuses of an intent the provider has settled.
+const (
+	statusSucceeded = "succeeded"
+	statusFailed    = "failed"
+)
+
 type intentAnswer struct {
 	ID         string `json:"id"`
 	ConfirmURL string `json:"confirm_url"`
+}
+
+type outcomeAnswer struct {
+	ID            string `json:"id"`
+	Status        string `json:"status"`
+	FailureReason string `json:"failure_reason"`
 }
 
 // CreateIntent creates the provider's intent for the payment. The payment's ID is the idempotency key, so the call can
@@ -72,6 +85,46 @@ func (p *Provider) CreateIntent(ctx context.Context, request usecase.IntentReque
 	return usecase.Intent(answer), nil
 }
 
+// Intent asks the provider what became of the intent. An intent it does not know is domain.ErrIntentNotFound; the other
+// failures are those of CreateIntent.
+func (p *Provider) Intent(ctx context.Context, intentID string) (usecase.IntentOutcome, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+
+	var answer outcomeAnswer
+	err := p.get(ctx, "/v1/payment_intents/"+url.PathEscape(intentID), &answer)
+	if refused, ok := errors.AsType[*refusalError](err); ok && refused.status == http.StatusNotFound {
+		return usecase.IntentOutcome{}, domain.ErrIntentNotFound
+	}
+	if err != nil {
+		return usecase.IntentOutcome{}, errstack.Wrap(err, "get payment intent")
+	}
+	if answer.ID != intentID {
+		return usecase.IntentOutcome{}, errstack.Wrap(errors.New("the answer is of another intent"), "get payment intent")
+	}
+	return usecase.IntentOutcome{
+		Settled:       answer.Status == statusSucceeded || answer.Status == statusFailed,
+		Paid:          answer.Status == statusSucceeded,
+		FailureReason: answer.FailureReason,
+	}, nil
+}
+
+// refusalError reports a request the provider answered with a status that sending it again does not change.
+type refusalError struct {
+	status int
+}
+
+func (e *refusalError) Error() string { return fmt.Sprintf("the provider answered %d", e.status) }
+
+// get asks for path and decodes the provider's answer into answer.
+func (p *Provider) get(ctx context.Context, path string, answer any) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, p.url+path, nil)
+	if err != nil {
+		return err
+	}
+	return p.do(request, answer)
+}
+
 // post sends body to path under the idempotency key and decodes the provider's answer into answer.
 func (p *Provider) post(ctx context.Context, path, idempotencyKey string, body, answer any) error {
 	encoded, err := json.Marshal(body)
@@ -82,10 +135,15 @@ func (p *Provider) post(ctx context.Context, path, idempotencyKey string, body, 
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Authorization", "Bearer "+p.apiKey.Reveal())
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Idempotency-Key", idempotencyKey)
+	return p.do(request, answer)
+}
 
+// do sends request, which may be sent again, and decodes the provider's answer into answer. A provider that does not
+// answer or cannot now is domain.ErrProviderUnavailable, and any other refusal a *refusalError.
+func (p *Provider) do(request *http.Request, answer any) error {
+	request.Header.Set("Authorization", "Bearer "+p.apiKey.Reveal())
 	response, err := p.client.Do(request, true)
 	if err != nil {
 		return fmt.Errorf("%w: %w", domain.ErrProviderUnavailable, err)
@@ -95,7 +153,7 @@ func (p *Provider) post(ctx context.Context, path, idempotencyKey string, body, 
 		return fmt.Errorf("%w: it answered %d", domain.ErrProviderUnavailable, response.StatusCode)
 	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return fmt.Errorf("the provider answered %d", response.StatusCode)
+		return &refusalError{status: response.StatusCode}
 	}
 
 	received, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))

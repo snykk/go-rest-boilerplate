@@ -45,7 +45,7 @@ func (u *PaymentUsecase) StartPayment(ctx context.Context, accountID, orderID st
 		return PaymentView{}, err
 	}
 	payment, err = u.deps.Payments.Update(ctx, opened.ID, func(payment *domain.Payment) error {
-		return payment.Process(intent.ID, intent.ConfirmURL)
+		return payment.Process(intent.ID, intent.ConfirmURL, u.deps.Clock.Now().Add(u.deps.ReconcileAfter))
 	})
 	if err != nil {
 		return PaymentView{}, err

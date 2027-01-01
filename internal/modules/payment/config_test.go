@@ -29,6 +29,7 @@ func TestLoadConfig(t *testing.T) {
 				Call:             httpclient.Config{Timeout: 5 * time.Second, Retries: 2, Backoff: 200 * time.Millisecond},
 				WebhookSecret:    config.NewSecret("secret"),
 				WebhookTolerance: 5 * time.Minute,
+				ReconcileAfter:   2 * time.Minute,
 			},
 		},
 		{
@@ -41,6 +42,7 @@ func TestLoadConfig(t *testing.T) {
 				"PAYMENT_CALL_BACKOFF":      "1s",
 				"PAYMENT_WEBHOOK_SECRET":    "secret",
 				"PAYMENT_WEBHOOK_TOLERANCE": "1m",
+				"PAYMENT_RECONCILE_AFTER":   "30s",
 			},
 			want: payment.Config{
 				ProviderURL:      "https://pay.example.com",
@@ -48,6 +50,7 @@ func TestLoadConfig(t *testing.T) {
 				Call:             httpclient.Config{Timeout: 3 * time.Second, Backoff: time.Second},
 				WebhookSecret:    config.NewSecret("secret"),
 				WebhookTolerance: time.Minute,
+				ReconcileAfter:   30 * time.Second,
 			},
 		},
 		{
@@ -56,6 +59,7 @@ func TestLoadConfig(t *testing.T) {
 				"PAYMENT_PROVIDER_URL":      "pay",
 				"PAYMENT_CALL_TIMEOUT":      "0s",
 				"PAYMENT_WEBHOOK_TOLERANCE": "soon",
+				"PAYMENT_RECONCILE_AFTER":   "0s",
 			},
 			wantProblems: []string{
 				"PAYMENT_PROVIDER_URL",
@@ -63,6 +67,7 @@ func TestLoadConfig(t *testing.T) {
 				"PAYMENT_CALL_TIMEOUT",
 				"PAYMENT_WEBHOOK_SECRET",
 				"PAYMENT_WEBHOOK_TOLERANCE",
+				"PAYMENT_RECONCILE_AFTER",
 			},
 		},
 	}

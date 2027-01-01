@@ -33,9 +33,9 @@ type call struct {
 	body          string
 }
 
-// createIntent asks a provider that gives the answers in turn, the last one again and again, for the intent of
-// payment-1. It returns the calls the provider got.
-func createIntent(t *testing.T, answers ...http.HandlerFunc) (created usecase.Intent, calls []call, err error) {
+// ask lets use call a provider that gives the answers in turn, the last one again and again, and returns the calls the
+// provider got.
+func ask(t *testing.T, answers []http.HandlerFunc, use func(provider *fakepay.Provider)) (calls []call) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -50,15 +50,9 @@ func createIntent(t *testing.T, answers ...http.HandlerFunc) (created usecase.In
 	}))
 	client := httpclient.New(httpclient.Config{Timeout: timeout, Retries: 2, Backoff: time.Millisecond},
 		slog.New(slog.DiscardHandler), tracenoop.NewTracerProvider(), metricnoop.NewMeterProvider())
-	provider := fakepay.NewProvider(client, server.URL+"/", config.NewSecret("api-key"), timeout)
-
-	created, err = provider.CreateIntent(t.Context(), usecase.IntentRequest{
-		PaymentID: "payment-1",
-		Amount:    2250,
-		Currency:  "USD",
-	})
+	use(fakepay.NewProvider(client, server.URL+"/", config.NewSecret("api-key"), timeout))
 	server.Close()
-	return created, calls, err
+	return calls
 }
 
 func answer(status int, body string) http.HandlerFunc {
@@ -115,7 +109,15 @@ func TestProviderCreateIntent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			start := time.Now()
 
-			got, calls, err := createIntent(t, tc.answers...)
+			var got usecase.Intent
+			var err error
+			calls := ask(t, tc.answers, func(provider *fakepay.Provider) {
+				got, err = provider.CreateIntent(t.Context(), usecase.IntentRequest{
+					PaymentID: "payment-1",
+					Amount:    2250,
+					Currency:  "USD",
+				})
+			})
 
 			if (err != nil) != tc.wantErr || errors.Is(err, domain.ErrProviderUnavailable) != tc.wantUnavailable {
 				t.Fatalf("CreateIntent = %v, want an error: %t, unavailable: %t", err, tc.wantErr, tc.wantUnavailable)
@@ -138,6 +140,63 @@ func TestProviderCreateIntent(t *testing.T) {
 					key:           "payment-1",
 					body:          `{"amount":2250,"currency":"USD","reference":"payment-1"}`,
 				}
+				if got != want {
+					t.Errorf("call = %+v, want %+v", got, want)
+				}
+			}
+		})
+	}
+}
+
+// Intent tells a paid and a failed intent from one that is not settled, and an intent the provider does not know from a
+// provider that cannot answer now and from one that refuses the request.
+func TestProviderIntent(t *testing.T) {
+	intentIn := func(status, reason string) []http.HandlerFunc {
+		return []http.HandlerFunc{answer(200, `{"id":"pi_1","status":"`+status+`","failure_reason":"`+reason+`"}`)}
+	}
+	errOther := errors.New("any other error")
+	tCases := []struct {
+		name    string
+		answers []http.HandlerFunc
+		want    usecase.IntentOutcome
+		wantErr error
+	}{
+		{
+			name:    "a paid intent",
+			answers: intentIn("succeeded", ""),
+			want:    usecase.IntentOutcome{Settled: true, Paid: true},
+		},
+		{
+			name:    "a failed intent",
+			answers: intentIn("failed", "card_declined"),
+			want:    usecase.IntentOutcome{Settled: true, FailureReason: "card_declined"},
+		},
+		{name: "an intent nobody confirmed", answers: intentIn("requires_confirmation", "")},
+		{name: "a status the module does not know", answers: intentIn("processing", "")},
+		{name: "an unknown intent", answers: []http.HandlerFunc{answer(404, "{}")}, wantErr: domain.ErrIntentNotFound},
+		{name: "a provider that is down", answers: []http.HandlerFunc{answer(503, "")}, wantErr: domain.ErrProviderUnavailable},
+		{name: "a refused key", answers: []http.HandlerFunc{answer(401, "{}")}, wantErr: errOther},
+		{name: "an answer that is no JSON", answers: []http.HandlerFunc{answer(200, "ok")}, wantErr: errOther},
+		{name: "an answer of another intent", answers: []http.HandlerFunc{answer(200, "{}")}, wantErr: errOther},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got usecase.IntentOutcome
+			var err error
+			calls := ask(t, tc.answers, func(provider *fakepay.Provider) {
+				got, err = provider.Intent(t.Context(), "pi_1")
+			})
+
+			known := errors.Is(err, domain.ErrIntentNotFound) || errors.Is(err, domain.ErrProviderUnavailable)
+			if errors.Is(tc.wantErr, errOther) && (err == nil || known) || !errors.Is(tc.wantErr, errOther) && !errors.Is(err, tc.wantErr) {
+				t.Errorf("Intent = %v, want %v", err, tc.wantErr)
+			}
+			if got != tc.want {
+				t.Errorf("Intent = %+v, want %+v", got, tc.want)
+			}
+			want := call{method: "GET", path: "/v1/payment_intents/pi_1", authorization: "Bearer api-key"}
+			for _, got := range calls {
 				if got != want {
 					t.Errorf("call = %+v, want %+v", got, want)
 				}

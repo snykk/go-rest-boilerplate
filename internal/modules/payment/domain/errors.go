@@ -8,6 +8,7 @@ var (
 	ErrOrderNotFound       = errors.New("order not found")
 	ErrOrderNotPayable     = errors.New("the order can no longer be paid")
 	ErrPaymentNotFound     = errors.New("the order has no payment")
+	ErrIntentNotFound      = errors.New("the payment provider does not know the payment")
 	ErrInvalidTransition   = errors.New("the payment can no longer change this way")
 	ErrProviderUnavailable = errors.New("the payment provider cannot be reached now; try again")
 )

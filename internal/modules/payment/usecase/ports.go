@@ -21,6 +21,9 @@ type PaymentRepository interface {
 	// ByOrder returns the payments of the order that the account made, or everyone's when accountID is empty, newest
 	// first.
 	ByOrder(ctx context.Context, orderID, accountID string) ([]domain.Payment, error)
+	// Unsettled returns the IDs of at most limit processing payments the provider is to be asked about at now, the
+	// longest due first.
+	Unsettled(ctx context.Context, now time.Time, limit int) ([]string, error)
 	// Update loads the payment, applies change to it, saves it and returns it, as one step that concurrent updates of
 	// the same payment wait for. It returns domain.ErrPaymentNotFound, and change's error without saving anything.
 	Update(ctx context.Context, id string, change func(payment *domain.Payment) error) (*domain.Payment, error)
@@ -82,11 +85,23 @@ type Intent struct {
 	ConfirmURL string
 }
 
+// IntentOutcome is what became of a payment at the provider.
+type IntentOutcome struct {
+	// Settled reports that the payment was paid or failed; it is false while the buyer has not confirmed it.
+	Settled bool
+	Paid    bool
+	// FailureReason is why a settled payment that was not paid failed.
+	FailureReason string
+}
+
 // Provider is the payment provider.
 type Provider interface {
 	// CreateIntent makes the provider ready to take the payment. Again for the same payment, it returns the same
 	// intent. It returns domain.ErrProviderUnavailable when the provider cannot be reached or cannot answer now.
 	CreateIntent(ctx context.Context, request IntentRequest) (Intent, error)
+	// Intent returns what became of the payment with the provider's intent ID. It returns domain.ErrIntentNotFound when
+	// the provider does not know it, and domain.ErrProviderUnavailable as CreateIntent does.
+	Intent(ctx context.Context, intentID string) (IntentOutcome, error)
 }
 
 // Clock provides the current time.
