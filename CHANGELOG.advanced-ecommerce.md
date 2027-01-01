@@ -35,6 +35,10 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   A late payment that an earlier release recorded is not refunded by the upgrade.
 - **Cart cleanup**: the job `cart.cleanup` removes every hour the carts nobody changed for `CART_TTL` (30 days),
   a thousand at most each time, and never one that its customer is changing.
+- **The streams tool in the image**: `/app/streams` runs `replay-dead` beside the server, where Redis is in
+  reach, such as with `docker compose exec api /app/streams replay-dead -stream <stream> -id <id>`.
+- **Failure paths in the README**: three flows to try: a webhook that never comes, a payment that comes after
+  the cancellation, and a provider that is down when the money should go back.
 
 ### Fixed
 
