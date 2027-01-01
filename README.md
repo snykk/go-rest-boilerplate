@@ -381,6 +381,7 @@ back-in-stock emails.
 |---|---|---|
 | [`advanced-ecommerce/v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.0) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | The store from the catalog to a paid order: eight modules, the platform packages for events, scheduled jobs, limits and idempotency under them, a fake payment provider, seed data and a smoke test |
 | [`advanced-ecommerce/v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.1) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | Master's security scans release on the line: a weekly vulnerability scan, and invalid fields named by their path |
+| [`advanced-ecommerce/v0.6.2`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.2) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | The failure paths of a payment: one whose webhook never comes is settled all the same, and one that comes after its order was cancelled is refunded; old carts are removed, and a browser on another origin can check out |
 
 Each release is a tag `advanced-ecommerce/vX.Y.Z` on `examples/advanced-ecommerce`, built on a release of
 `master`; [CHANGELOG.advanced-ecommerce.md](CHANGELOG.advanced-ecommerce.md) records what each one changed.
