@@ -47,6 +47,8 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   a count, a cancelled, expired or refunded order, or a checkout that failed. The new job
   `notification.stock-alerts` then sends each customer one email, 100 a minute at most, and tries one that
   fails again every 5 minutes for 24 hours.
+- **Operations in the README**: how a cancelled paid order gives everything back, and three flows to try: an
+  order shipped, delivered and reviewed, a paid order cancelled, and a product that is back in stock.
 
 ### Fixed
 
