@@ -30,12 +30,25 @@ func newMetered(next *usecase.PaymentUsecase, meterProvider metric.MeterProvider
 // SettlePayment counts the payment it settles.
 func (m *metered) SettlePayment(ctx context.Context, settlement usecase.Settlement) (bool, error) {
 	settled, err := m.PaymentUsecase.SettlePayment(ctx, settlement)
-	if settled {
-		result := domain.StateFailed
-		if settlement.Paid {
-			result = domain.StateSucceeded
-		}
-		m.payments.Add(ctx, 1, metric.WithAttributes(attribute.String("result", string(result))))
+	switch {
+	case settled && settlement.Paid:
+		m.countSettled(ctx, domain.StateSucceeded, 1)
+	case settled:
+		m.countSettled(ctx, domain.StateFailed, 1)
 	}
 	return settled, err
+}
+
+// ReconcilePayments counts the payments it settles.
+func (m *metered) ReconcilePayments(ctx context.Context) (usecase.Reconciled, error) {
+	reconciled, err := m.PaymentUsecase.ReconcilePayments(ctx)
+	m.countSettled(ctx, domain.StateSucceeded, reconciled.Succeeded)
+	m.countSettled(ctx, domain.StateFailed, reconciled.Failed)
+	return reconciled, err
+}
+
+func (m *metered) countSettled(ctx context.Context, result domain.State, count int) {
+	if count > 0 {
+		m.payments.Add(ctx, int64(count), metric.WithAttributes(attribute.String("result", string(result))))
+	}
 }

@@ -12,9 +12,9 @@ import (
 func (r *PaymentRepo) Open(ctx context.Context, payment *domain.Payment) (*domain.Payment, error) {
 	stored := payment.Stored()
 	return queryPayment(ctx, r.db, "open payment",
-		`INSERT INTO payments (`+paymentColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		`INSERT INTO payments (`+paymentColumns+`) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 		 ON CONFLICT (order_id) WHERE state <> 'failed' DO UPDATE SET order_id = payments.order_id
 		 RETURNING `+paymentColumns,
 		stored.ID, stored.OrderID, stored.AccountID, stored.Amount, stored.Currency, stored.State, stored.IntentID,
-		stored.ConfirmURL, stored.FailureReason, stored.CreatedAt)
+		stored.ConfirmURL, stored.FailureReason, stored.CreatedAt, stored.CheckAt)
 }

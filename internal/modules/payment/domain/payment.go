@@ -35,6 +35,8 @@ type PaymentStored struct {
 	// FailureReason is the provider's reason for a payment that failed.
 	FailureReason string
 	CreatedAt     time.Time
+	// CheckAt is when the provider is asked next what became of a processing payment.
+	CheckAt time.Time
 }
 
 // Draft is what a new payment is made of.
@@ -56,6 +58,7 @@ func NewPayment(draft Draft, now time.Time) *Payment {
 		Currency:  draft.Currency,
 		State:     StateCreated,
 		CreatedAt: now,
+		CheckAt:   now,
 	}}
 }
 
@@ -67,9 +70,10 @@ func RestorePayment(stored PaymentStored) *Payment {
 // Stored returns the state to store.
 func (p *Payment) Stored() PaymentStored { return p.stored }
 
-// Process records the provider's intent for a created payment, which the buyer can confirm from now on. Again with the
-// same intent it changes nothing; any other payment is ErrInvalidTransition.
-func (p *Payment) Process(intentID, confirmURL string) error {
+// Process records the provider's intent for a created payment, which the buyer can confirm from now on, and that the
+// provider is asked about it at checkAt unless it says before then what became of it. Again with the same intent it
+// changes nothing; any other payment is ErrInvalidTransition.
+func (p *Payment) Process(intentID, confirmURL string, checkAt time.Time) error {
 	if p.stored.State == StateProcessing && p.stored.IntentID == intentID {
 		return nil
 	}
@@ -77,6 +81,18 @@ func (p *Payment) Process(intentID, confirmURL string) error {
 		return ErrInvalidTransition
 	}
 	p.stored.State, p.stored.IntentID, p.stored.ConfirmURL = StateProcessing, intentID, confirmURL
+	p.stored.CheckAt = checkAt
+	return nil
+}
+
+// Postpone puts the next question about a processing payment, asked about at now, off by a quarter of the payment's
+// age, and by after at least, so one nobody ever confirms is asked about ever more rarely. It returns
+// ErrInvalidTransition for a payment in any other state.
+func (p *Payment) Postpone(now time.Time, after time.Duration) error {
+	if p.stored.State != StateProcessing {
+		return ErrInvalidTransition
+	}
+	p.stored.CheckAt = now.Add(max(after, now.Sub(p.stored.CreatedAt)/4))
 	return nil
 }
 

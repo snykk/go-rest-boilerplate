@@ -65,6 +65,19 @@ func (s *shop) startProvider(t *testing.T) *provider {
 // shop.
 func (p *provider) confirm(t *testing.T, payment *httptest.ResponseRecorder, token string) webhook {
 	t.Helper()
+	p.confirmSilently(t, payment, token)
+	select {
+	case sent := <-p.sent:
+		return sent
+	case <-time.After(10 * time.Second):
+		t.Fatal("after 10s, want a webhook the shop took")
+		return webhook{}
+	}
+}
+
+// confirmSilently confirms the payment at the provider with the token, as the buyer, and waits for no webhook.
+func (p *provider) confirmSilently(t *testing.T, payment *httptest.ResponseRecorder, token string) {
+	t.Helper()
 	confirmURL, _ := field(t, payment, "confirm_url").(string)
 	response, err := http.Post(confirmURL, "application/json", strings.NewReader(`{"token":"`+token+`"}`))
 	if err != nil {
@@ -73,13 +86,6 @@ func (p *provider) confirm(t *testing.T, payment *httptest.ResponseRecorder, tok
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != 200 {
 		t.Fatalf("confirm: status = %d, want 200", response.StatusCode)
-	}
-	select {
-	case sent := <-p.sent:
-		return sent
-	case <-time.After(10 * time.Second):
-		t.Fatal("after 10s, want a webhook the shop took")
-		return webhook{}
 	}
 }
 
