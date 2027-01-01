@@ -41,9 +41,10 @@ func NewReservationUsecase(deps ReservationDeps) *ReservationUsecase {
 }
 
 // react applies change to the reservation of event's order once, however often the event comes, and returns the
-// states before and after. For an event handled before, both are "".
+// states before and after. For an event handled before, both are "". When change returns an error, react returns it
+// and the event counts as not handled, so it may come again.
 func (u *ReservationUsecase) react(
-	ctx context.Context, event OrderEvent, change func(reservation *domain.Reservation),
+	ctx context.Context, event OrderEvent, change func(reservation *domain.Reservation) error,
 ) (before, after domain.ReservationState, err error) {
 	err = u.unit.Do(ctx, func(repositories Repositories) error {
 		seen, err := repositories.Inbox.Seen(ctx, event.ID)
@@ -52,7 +53,9 @@ func (u *ReservationUsecase) react(
 		}
 		return repositories.Reservations.Update(ctx, event.OrderID, func(reservation *domain.Reservation) error {
 			before = reservation.State()
-			change(reservation)
+			if err := change(reservation); err != nil {
+				return err
+			}
 			after = reservation.State()
 			return nil
 		})
@@ -66,4 +69,12 @@ func (u *ReservationUsecase) react(
 			slog.String("order_id", event.OrderID), slog.String("state", string(after)))
 	}
 	return before, after, nil
+}
+
+// always returns change as one that is never refused.
+func always(change func(reservation *domain.Reservation)) func(reservation *domain.Reservation) error {
+	return func(reservation *domain.Reservation) error {
+		change(reservation)
+		return nil
+	}
 }

@@ -8,6 +8,9 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification/domain"
 )
 
+// unnamed is what an email calls a product whose name the store no longer tells, since it stopped selling it.
+const unnamed = "A product no longer sold"
+
 // Deps are what the notification use cases need.
 type Deps struct {
 	Customers Customers
@@ -51,4 +54,22 @@ func (u *NotificationUsecase) once(
 		return err
 	}
 	return u.deps.Inbox.Record(ctx, eventID)
+}
+
+// names returns what an email calls each of the products, in their order.
+func (u *NotificationUsecase) names(ctx context.Context, productIDs []string) ([]string, error) {
+	sold, err := u.deps.Products.Names(ctx, productIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	names := make([]string, len(productIDs))
+	for i, productID := range productIDs {
+		name, ok := sold[productID]
+		if !ok {
+			name = unnamed
+		}
+		names[i] = name
+	}
+	return names, nil
 }

@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/contract"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/usecase"
 )
 
@@ -61,10 +62,11 @@ func (m *metered) MarkPaid(
 	return order, paid, err
 }
 
-// CancelOrder counts the order it cancels, for a customer or for staff.
+// CancelOrder counts the pending order it cancels, for a customer or for staff. A paid one is not counted: it was not
+// cancelled before it was paid.
 func (m *metered) CancelOrder(ctx context.Context, caller usecase.Caller, orderID string) (usecase.OrderView, error) {
 	order, err := m.OrderUsecase.CancelOrder(ctx, caller, orderID)
-	if err == nil {
+	if err == nil && order.State == domain.StateCancelled {
 		m.countCancelled(ctx, 1, order.History[len(order.History)-1].Note)
 	}
 	return order, err

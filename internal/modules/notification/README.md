@@ -10,6 +10,9 @@ Each is plain text with an HTML version, written from the templates in `gateway/
 | Kind | Sent when | Says |
 |---|---|---|
 | `notification.order_confirmation` | An order is paid | The products by name with what they cost, the subtotal, the discount, if any, and the total |
+| `notification.order_shipment` | Staff ship a paid order | How to follow the shipment: its tracking |
+| `notification.order_delivery` | A shipped order is delivered | The products by name |
+| `notification.order_refund` | A paid order was cancelled and its money went back | How much went back |
 | `notification.order_cancellation` | An order is cancelled before it is paid | Which order it was, and why: it was not paid in time, the customer asked for it, or staff did it |
 
 ## Rules
@@ -37,6 +40,9 @@ Read from the order module's stream `events.order` in the consumer group `notifi
 |---|---|
 | `order.paid` | The customer gets the confirmation |
 | `order.cancelled` | The customer gets the cancellation |
+| `order.shipped` | The customer gets the tracking |
+| `order.delivered` | The customer gets the list of what was delivered |
+| `order.refunded` | The customer hears how much went back |
 
 ## Schema
 

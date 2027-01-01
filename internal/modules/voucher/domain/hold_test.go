@@ -42,8 +42,8 @@ func TestVoucherHold(t *testing.T) {
 // Each method moves a hold from the states it applies to and leaves it alone in the others, and each move changes the
 // uses of the voucher accordingly.
 func TestHoldTransitions(t *testing.T) {
-	const held, ordered, redeemed, released = domain.StateHeld, domain.StateOrdered, domain.StateRedeemed,
-		domain.StateReleased
+	const held, ordered, redeemed, released, returned = domain.StateHeld, domain.StateOrdered, domain.StateRedeemed,
+		domain.StateReleased, domain.StateReturned
 	markOrdered, redeem, cancel, release := (*domain.Hold).MarkOrdered, (*domain.Hold).Redeem, (*domain.Hold).Cancel,
 		(*domain.Hold).Release
 	expireAt := func(now time.Time) func(h *domain.Hold) {
@@ -90,6 +90,8 @@ func TestHoldTransitions(t *testing.T) {
 		{name: "expiry frees a held use", transition: expireAt(baseTime), from: held, want: released, wantUse: freed},
 		{name: "expiry leaves a use in its time", transition: expireAt(baseTime.Add(-1)), from: held, want: held},
 		{name: "expiry leaves an ordered use", transition: expireAt(baseTime.Add(1)), from: ordered, want: ordered},
+		{name: "a late payment leaves a returned use", transition: redeem, from: returned, want: returned},
+		{name: "cancelling leaves a returned use", transition: cancel, from: returned, want: returned},
 	}
 
 	for _, tc := range tCases {
@@ -100,6 +102,37 @@ func TestHoldTransitions(t *testing.T) {
 
 			if got := hold.State(); got != tc.want {
 				t.Errorf("State = %s, want %s", got, tc.want)
+			}
+			if got := domain.UseChangeBetween(tc.from, hold.State()); got != tc.wantUse {
+				t.Errorf("UseChangeBetween = %+v, want %+v", got, tc.wantUse)
+			}
+		})
+	}
+}
+
+// Return gives the use of a paid order back, once. One whose payment was not seen yet is refused and stays as it is.
+func TestHoldReturn(t *testing.T) {
+	tCases := []struct {
+		from    domain.HoldState
+		want    domain.HoldState
+		wantUse domain.Use
+		wantErr error
+	}{
+		{from: domain.StateRedeemed, want: domain.StateReturned, wantUse: domain.Use{Redeemed: -1}},
+		{from: domain.StateReturned, want: domain.StateReturned},
+		{from: domain.StateHeld, want: domain.StateHeld, wantErr: domain.ErrNotRedeemed},
+		{from: domain.StateOrdered, want: domain.StateOrdered, wantErr: domain.ErrNotRedeemed},
+		{from: domain.StateReleased, want: domain.StateReleased, wantErr: domain.ErrNotRedeemed},
+	}
+
+	for _, tc := range tCases {
+		t.Run(string(tc.from), func(t *testing.T) {
+			hold := domain.RestoreHold(domain.HoldStored{State: tc.from})
+
+			err := hold.Return()
+
+			if got := hold.State(); !errors.Is(err, tc.wantErr) || got != tc.want {
+				t.Errorf("Return = %v, %s, want %v, %s", err, got, tc.wantErr, tc.want)
 			}
 			if got := domain.UseChangeBetween(tc.from, hold.State()); got != tc.wantUse {
 				t.Errorf("UseChangeBetween = %+v, want %+v", got, tc.wantUse)

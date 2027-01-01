@@ -55,19 +55,37 @@ func TestHoldRepoUpdate(t *testing.T) {
 	}
 }
 
-// A released use goes back to the quota and to the account, which can hold the voucher again.
+// A released use, and one returned after a refund, go back to the quota and to the account, which can hold the voucher
+// again.
 func TestHoldRepoUpdateFreesTheQuota(t *testing.T) {
-	pool := newPool(t)
-	repo := postgres.NewHoldRepo(pool)
-	addVoucher(t, pool, "ONCE", 1, 1, baseTime)
-	accountID := id.New()
-	first := requestOf(accountID)
-	hold(t, repo, "ONCE", first)
-
-	if err := repo.Update(t.Context(), first.OrderID, always((*domain.Hold).Release)); err != nil {
-		t.Fatalf("Update = %v, want nil", err)
+	tCases := []struct {
+		name    string
+		changes []func(hold *domain.Hold) error
+	}{
+		{name: "released", changes: []func(hold *domain.Hold) error{always((*domain.Hold).Release)}},
+		{
+			name:    "returned",
+			changes: []func(hold *domain.Hold) error{always((*domain.Hold).Redeem), (*domain.Hold).Return},
+		},
 	}
 
-	hold(t, repo, "ONCE", requestOf(accountID))
-	wantUse(t, pool, "ONCE", 1, 0)
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := newPool(t)
+			repo := postgres.NewHoldRepo(pool)
+			addVoucher(t, pool, "ONCE", 1, 1, baseTime)
+			accountID := id.New()
+			first := requestOf(accountID)
+			hold(t, repo, "ONCE", first)
+
+			for _, change := range tc.changes {
+				if err := repo.Update(t.Context(), first.OrderID, change); err != nil {
+					t.Fatalf("Update = %v, want nil", err)
+				}
+			}
+
+			hold(t, repo, "ONCE", requestOf(accountID))
+			wantUse(t, pool, "ONCE", 1, 0)
+		})
+	}
 }

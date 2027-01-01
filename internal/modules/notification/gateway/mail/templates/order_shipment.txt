@@ -1,0 +1,5 @@
+Hello {{.Name}},
+
+Your order {{.OrderID}} is on its way. You can follow it with:
+
+{{.Tracking}}

@@ -19,4 +19,5 @@ var (
 	ErrExhausted          = errors.New("the voucher has no use left")
 	ErrAccountLimit       = errors.New("the account has used the voucher as often as it may")
 	ErrHoldNotFound       = errors.New("no voucher is held for this order")
+	ErrNotRedeemed        = errors.New("the order's voucher has not been redeemed")
 )

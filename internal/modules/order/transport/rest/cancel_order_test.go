@@ -10,7 +10,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/usecase"
 )
 
-// POST /orders/{id}/cancel returns the cancelled order, or 409 for one that is no longer pending.
+// POST /orders/{id}/cancel returns the cancelled order, or 409 for one that was shipped.
 func TestHandlerCancelOrder(t *testing.T) {
 	returns := func(caller usecase.Caller, view usecase.OrderView, err error) func(f *fixture) {
 		return func(f *fixture) {
@@ -31,7 +31,7 @@ func TestHandlerCancelOrder(t *testing.T) {
 			want:   outcome{status: http.StatusOK, body: orderJSON},
 		},
 		{
-			name:   "an order that is no longer pending",
+			name:   "a shipped order",
 			target: "/v1/orders/" + orderID + "/cancel",
 			mock:   returns(customer, usecase.OrderView{}, domain.ErrInvalidTransition),
 			want:   outcome{status: http.StatusConflict, code: "invalid_transition"},

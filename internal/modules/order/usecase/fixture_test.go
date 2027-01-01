@@ -141,8 +141,12 @@ func addressFixture() domain.Address {
 	return domain.Address{Recipient: "Ada Lovelace", Street: "12 St James's Square", City: "London"}
 }
 
-// orderIn is the account's order of cartItems in state, expiring at expiresAt.
+// orderIn is the account's order of cartItems in state, expiring at expiresAt. One past its payment has payment-1.
 func orderIn(state domain.State, expiresAt time.Time) *domain.Order {
+	paymentID := "payment-1"
+	if state == domain.StatePending || state == domain.StateCancelled {
+		paymentID = ""
+	}
 	return domain.RestoreOrder(domain.OrderStored{
 		ID:        orderID,
 		AccountID: accountID,
@@ -152,6 +156,7 @@ func orderIn(state domain.State, expiresAt time.Time) *domain.Order {
 		Subtotal:  5000,
 		Total:     5000,
 		Address:   addressFixture(),
+		PaymentID: paymentID,
 		PlacedAt:  expiresAt.Add(-window),
 		ExpiresAt: expiresAt,
 		History:   []domain.HistoryEntry{{State: domain.StatePending, At: expiresAt.Add(-window)}},
