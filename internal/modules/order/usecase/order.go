@@ -173,36 +173,6 @@ func (u *OrderUsecase) priceCart(ctx context.Context, accountID string) (pricedC
 	return cart, nil
 }
 
-// cancel applies change to the order and announces that it was cancelled for reason, both or neither. When change
-// returns false, nothing changed and nothing is announced.
-func (u *OrderUsecase) cancel(
-	ctx context.Context, orderID, reason string, change func(order *domain.Order, now time.Time) (bool, error),
-) (order *domain.Order, cancelled bool, err error) {
-	now := u.deps.Clock.Now()
-	err = u.deps.Unit.Do(ctx, func(repositories Repositories) error {
-		var err error
-		order, err = repositories.Orders.Update(ctx, orderID, func(order *domain.Order) error {
-			var err error
-			cancelled, err = change(order, now)
-			return err
-		})
-		if err != nil || !cancelled {
-			return err
-		}
-		return repositories.Events.Cancelled(ctx, contract.OrderCancelled{
-			EventID:   u.deps.IDs.NewID(),
-			OrderID:   orderID,
-			AccountID: order.Stored().AccountID,
-			At:        now,
-			Reason:    reason,
-		})
-	})
-	if err != nil {
-		return nil, false, err
-	}
-	return order, cancelled, nil
-}
-
 // transition applies change to the order and then announces the changed order, both or neither.
 func (u *OrderUsecase) transition(
 	ctx context.Context, orderID string, change func(order *domain.Order, now time.Time) error,

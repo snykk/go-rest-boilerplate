@@ -213,6 +213,20 @@ func (mr *MockEventsMockRecorder) RefundRequested(ctx, event any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefundRequested", reflect.TypeOf((*MockEvents)(nil).RefundRequested), ctx, event)
 }
 
+// Refunded mocks base method.
+func (m *MockEvents) Refunded(ctx context.Context, event contract.OrderRefunded) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Refunded", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Refunded indicates an expected call of Refunded.
+func (mr *MockEventsMockRecorder) Refunded(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Refunded", reflect.TypeOf((*MockEvents)(nil).Refunded), ctx, event)
+}
+
 // Shipped mocks base method.
 func (m *MockEvents) Shipped(ctx context.Context, event contract.OrderShipped) error {
 	m.ctrl.T.Helper()

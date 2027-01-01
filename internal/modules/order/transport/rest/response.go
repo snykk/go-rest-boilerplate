@@ -12,7 +12,7 @@ import (
 type orderResponse struct {
 	ID        string          `json:"id" example:"0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50"`
 	AccountID string          `json:"account_id" example:"0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c44"`
-	State     domain.State    `json:"state" swaggertype:"string" enums:"pending,paid,shipped,delivered,cancelled" example:"pending"`
+	State     domain.State    `json:"state" swaggertype:"string" enums:"pending,paid,shipped,delivered,cancelled,refund_pending,refunded" example:"pending"`
 	Lines     []lineResponse  `json:"lines"`
 	Currency  string          `json:"currency" example:"USD"`
 	Subtotal  int64           `json:"subtotal" example:"2500"`
@@ -53,7 +53,7 @@ type addressResponse struct {
 // historyResponse is something that happened to an order.
 type historyResponse struct {
 	// State is the one it left the order in.
-	State domain.State `json:"state" swaggertype:"string" enums:"pending,paid,shipped,delivered,cancelled" example:"cancelled"`
+	State domain.State `json:"state" swaggertype:"string" enums:"pending,paid,shipped,delivered,cancelled,refund_pending,refunded" example:"cancelled"`
 	// Note says why, such as expired, customer or staff for a cancelled order, or why a payment failed; it may be
 	// empty.
 	Note string    `json:"note" example:"expired"`

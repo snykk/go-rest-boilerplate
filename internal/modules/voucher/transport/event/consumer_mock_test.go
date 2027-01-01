@@ -83,3 +83,17 @@ func (mr *MockUseCasesMockRecorder) Redeem(ctx, event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Redeem", reflect.TypeOf((*MockUseCases)(nil).Redeem), ctx, event)
 }
+
+// Return mocks base method.
+func (m *MockUseCases) Return(ctx context.Context, event usecase.OrderEvent) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Return", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Return indicates an expected call of Return.
+func (mr *MockUseCasesMockRecorder) Return(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Return", reflect.TypeOf((*MockUseCases)(nil).Return), ctx, event)
+}

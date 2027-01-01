@@ -1758,7 +1758,9 @@ const docTemplate = `{
                             "paid",
                             "shipped",
                             "delivered",
-                            "cancelled"
+                            "cancelled",
+                            "refund_pending",
+                            "refunded"
                         ],
                         "type": "string",
                         "description": "Only the orders in this state",
@@ -1854,7 +1856,7 @@ const docTemplate = `{
         },
         "/orders/{id}/cancel": {
             "post": {
-                "description": "Cancels an order that is still pending. Its stock and its voucher are given back shortly after.",
+                "description": "Cancels an order that was not shipped. A pending one is cancelled at once. A paid one is refund_pending until its money went back, and then refunded. Its stock and its voucher are given back shortly after it is cancelled or refunded.",
                 "produces": [
                     "application/json"
                 ],
@@ -3409,7 +3411,9 @@ const docTemplate = `{
                         "paid",
                         "shipped",
                         "delivered",
-                        "cancelled"
+                        "cancelled",
+                        "refund_pending",
+                        "refunded"
                     ],
                     "example": "pending"
                 },
@@ -3480,7 +3484,9 @@ const docTemplate = `{
                         "paid",
                         "shipped",
                         "delivered",
-                        "cancelled"
+                        "cancelled",
+                        "refund_pending",
+                        "refunded"
                     ],
                     "example": "cancelled"
                 }

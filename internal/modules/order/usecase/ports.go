@@ -47,6 +47,8 @@ type Events interface {
 	Cancelled(ctx context.Context, event contract.OrderCancelled) error
 	// RefundRequested asks for the money of an order's payment to go back.
 	RefundRequested(ctx context.Context, event contract.OrderRefundRequested) error
+	// Refunded announces a cancelled order whose money went back.
+	Refunded(ctx context.Context, event contract.OrderRefunded) error
 	// Shipped announces a shipped order.
 	Shipped(ctx context.Context, event contract.OrderShipped) error
 	// Delivered announces a delivered order.

@@ -435,6 +435,8 @@ definitions:
         - shipped
         - delivered
         - cancelled
+        - refund_pending
+        - refunded
         example: pending
         type: string
       subtotal:
@@ -491,6 +493,8 @@ definitions:
         - shipped
         - delivered
         - cancelled
+        - refund_pending
+        - refunded
         example: cancelled
         type: string
     type: object
@@ -2134,6 +2138,8 @@ paths:
         - shipped
         - delivered
         - cancelled
+        - refund_pending
+        - refunded
         in: query
         name: state
         type: string
@@ -2199,8 +2205,10 @@ paths:
       - order
   /orders/{id}/cancel:
     post:
-      description: Cancels an order that is still pending. Its stock and its voucher
-        are given back shortly after.
+      description: Cancels an order that was not shipped. A pending one is cancelled
+        at once. A paid one is refund_pending until its money went back, and then
+        refunded. Its stock and its voucher are given back shortly after it is cancelled
+        or refunded.
       parameters:
       - description: Order ID (UUID)
         in: path

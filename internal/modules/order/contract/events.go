@@ -12,6 +12,7 @@ const (
 	TypeOrderPaid            = "order.paid"
 	TypeOrderCancelled       = "order.cancelled"
 	TypeOrderRefundRequested = "order.refund_requested"
+	TypeOrderRefunded        = "order.refunded"
 	TypeOrderShipped         = "order.shipped"
 	TypeOrderDelivered       = "order.delivered"
 )
@@ -25,8 +26,14 @@ const (
 	ReasonStaff    = "staff"
 )
 
-// RefundReasonOrderCancelled is why the money of a payment goes back that came after its order was cancelled.
-const RefundReasonOrderCancelled = "order_cancelled"
+// The reasons the money of a payment goes back for.
+const (
+	// RefundReasonOrderCancelled is that of a payment that came after its order was cancelled.
+	RefundReasonOrderCancelled = "order_cancelled"
+	// RefundReasonCustomer is that of a paid order its customer cancelled, and RefundReasonStaff that of one staff did.
+	RefundReasonCustomer = "customer"
+	RefundReasonStaff    = "staff"
+)
 
 // OrderPlaced announces an order that awaits its payment. Its stock is reserved and its voucher held. Amounts are in
 // the minor unit of Currency.
@@ -86,6 +93,18 @@ type OrderRefundRequested struct {
 	Currency  string    `json:"currency"`
 	// Reason is one of the RefundReason constants.
 	Reason string `json:"reason"`
+}
+
+// OrderRefunded announces that the money of a paid order went back after the order was cancelled, so what it sold and
+// the voucher it used are given back too. Amount is in the minor unit of Currency.
+type OrderRefunded struct {
+	EventID   string    `json:"event_id"`
+	OrderID   string    `json:"order_id"`
+	AccountID string    `json:"account_id"`
+	PaymentID string    `json:"payment_id"`
+	At        time.Time `json:"at"`
+	Amount    int64     `json:"amount"`
+	Currency  string    `json:"currency"`
 }
 
 // OrderShipped announces that a paid order left the store.

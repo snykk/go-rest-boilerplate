@@ -6,13 +6,14 @@ import "time"
 type HoldState string
 
 // The states of a hold. A held one may still lose its order, because the checkout that made it died; an ordered one
-// belongs to an order that can still be paid. Redeemed and released are final, except that a payment redeems a released
-// one.
+// belongs to an order that can still be paid. A redeemed one is used up, until its order is refunded. Released and
+// returned are final, except that a payment redeems a released one.
 const (
 	StateHeld     HoldState = "held"
 	StateOrdered  HoldState = "ordered"
 	StateRedeemed HoldState = "redeemed"
 	StateReleased HoldState = "released"
+	StateReturned HoldState = "returned"
 )
 
 // Hold is one use of a voucher that an order holds, with the discount it gives. Its state changes only through its
@@ -86,12 +87,25 @@ func (h *Hold) MarkOrdered() {
 }
 
 // Redeem records that the order was paid. It also redeems a held use, since a payment implies the order, and a released
-// one, which may have been given to another order. A redeemed one stays as it is.
+// one, which may have been given to another order. A redeemed and a returned one stay as they are.
 func (h *Hold) Redeem() {
-	h.stored.State = StateRedeemed
+	if h.stored.State != StateReturned {
+		h.stored.State = StateRedeemed
+	}
 }
 
-// Cancel gives the use back because the order was cancelled. A redeemed or released one stays as it is.
+// Return gives a redeemed use back because the paid order was refunded. A returned one stays as it is. It returns
+// ErrNotRedeemed in any other state, where the payment that the refund implies was not seen yet.
+func (h *Hold) Return() error {
+	if h.stored.State != StateRedeemed && h.stored.State != StateReturned {
+		return ErrNotRedeemed
+	}
+	h.stored.State = StateReturned
+	return nil
+}
+
+// Cancel gives the use back because the order was cancelled. One whose order was paid stays as it is, and so does a
+// released one.
 func (h *Hold) Cancel() {
 	if h.stored.State == StateHeld || h.stored.State == StateOrdered {
 		h.stored.State = StateReleased

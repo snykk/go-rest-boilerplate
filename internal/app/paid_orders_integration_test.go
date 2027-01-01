@@ -82,8 +82,6 @@ func TestServicePaidOrder(t *testing.T) {
 	s.publishAgain(t)
 	s.settle(t)
 	s.wantMailed(t, "ada@example.com", "notification.order_confirmation", "after the event came again", 1)
-	cancel := s.do("POST", "/v1/orders/"+orderID+"/cancel", "", s.ada.token)
-	wantProblem(t, cancel, 409, "invalid_transition", "cancel a paid order")
 }
 
 // A declined payment leaves the order pending, with the reason in its history, and the next payment pays it.

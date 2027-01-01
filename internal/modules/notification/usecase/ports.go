@@ -31,6 +31,8 @@ type Mail interface {
 	OrderShipment(ctx context.Context, customer domain.Customer, order domain.ShippedOrder) error
 	// OrderDelivery tells the customer that their order was delivered.
 	OrderDelivery(ctx context.Context, customer domain.Customer, order domain.DeliveredOrder) error
+	// OrderRefund tells the customer that the money of their cancelled order went back.
+	OrderRefund(ctx context.Context, customer domain.Customer, order domain.RefundedOrder) error
 }
 
 // Inbox remembers the events whose emails were sent.

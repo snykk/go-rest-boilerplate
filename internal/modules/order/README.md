@@ -1,7 +1,7 @@
 # Module: order
 
 The orders of the store: what a customer's cart costs now, the checkout that turns it into an order, and what
-becomes of the order until it is delivered or cancelled.
+becomes of the order until it is delivered, cancelled or refunded.
 
 ## Endpoints
 
@@ -16,14 +16,15 @@ two checkout groups need the `customer` role and count together against `RATE_LI
 | checkout | POST | `/checkout` | 201, the pending order | the errors of the preview, and 400 `idempotency_key_required` or `invalid_idempotency_key`, 409 `out_of_stock` or `idempotency_key_in_use`, 422 `idempotency_key_reused`, 503 `unavailable` |
 | orders | GET | `/orders` | 200, a page of the caller's orders, newest first | 400 `invalid_query` |
 | orders | GET | `/orders/{id}` | 200, the order | 404 `not_found` |
-| orders | POST | `/orders/{id}/cancel` | 200, the cancelled order | 404 `not_found`, 409 `invalid_transition` |
+| orders | POST | `/orders/{id}/cancel` | 200, the order, `cancelled` or `refund_pending` | 404 `not_found`, 409 `invalid_transition` |
 | staff | POST | `/orders/{id}/ship` | 200, the shipped order | 400 `malformed_json`, 404 `not_found`, 409 `invalid_transition`, 413 `body_too_large`, 422 `validation_failed` |
 | staff | POST | `/orders/{id}/deliver` | 200, the delivered order | 404 `not_found`, 409 `invalid_transition` |
 
 Every endpoint also answers 401 `unauthenticated` and 429 `rate_limited`, and those on `staff`, `preview` and
 `checkout` 403 `forbidden`. `GET /orders` takes `state`, `limit` and `offset`: `?state=paid` is what staff
-have to ship. Staff read, list and cancel everyone's orders through the same endpoints; to a customer, another
-customer's order is `not_found`. An `{id}` that is not a UUID answers 404 without reaching the database.
+have to ship, and `?state=refund_pending` what still owes a customer money. Staff read, list and cancel
+everyone's orders through the same endpoints; to a customer, another customer's order is `not_found`. An
+`{id}` that is not a UUID answers 404 without reaching the database.
 
 ## Settings
 
@@ -54,6 +55,8 @@ Read by `config.go`; the application reports an invalid value at start-up.
 
   ```
   pending ──a payment succeeds──► paid ──staff──► shipped ──staff──► delivered
+     │                              │
+     │                              └──customer or staff──► refund_pending ──the money went back──► refunded
      │
      └──customer, staff, or its time runs out──► cancelled
   ```
@@ -64,6 +67,13 @@ Read by `config.go`; the application reports an invalid value at start-up.
 - A payment that succeeds after the order was cancelled does not bring it back. It is recorded on the order,
   as `payment_id` and in the `history`, and in the same transaction `order.refund_requested` asks `payment` to
   give the money back. Once it did, the `history` says `payment refunded`.
+- A paid order can be cancelled until it is shipped. It is then `refund_pending`, and in the same transaction
+  `order.refund_requested` asks `payment` for the order's `total` back. Once the money went back the order is
+  `refunded` and `order.refunded` says so, which gives its stock and its voucher back. Until then both stay
+  used, and no `order.cancelled` is published: that one is for orders nobody paid.
+- An order stays `refund_pending` for as long as the provider makes no refund. Its payment says why, at
+  `GET /v1/orders/{id}/payment`. Staff replay the dead letter as the card of `payment` says; the order is
+  `refunded` once the provider made it.
 - Staff ship a paid order with a `tracking` of 1 to 100 characters, such as a carrier and its number or a
   link, and record when it was delivered. The module asks no carrier, and a tracking is not changed
   afterwards.
@@ -82,7 +92,8 @@ announces and carried to Redis by the module's relay (`Relay()`). Delivery is at
 | `order.placed` | A checkout succeeded | `OrderPlaced`: the lines, the amounts and the voucher's code |
 | `order.paid` | A payment made a pending order paid | `OrderPaid`: the lines, the amounts and the payment's ID |
 | `order.cancelled` | A pending order was cancelled | `OrderCancelled`: the `reason`, `expired`, `customer` or `staff` |
-| `order.refund_requested` | A payment succeeded after the order was cancelled | `OrderRefundRequested`: the payment, its amount and the `reason`, `order_cancelled` |
+| `order.refund_requested` | A paid order was cancelled, or a payment succeeded after the order was | `OrderRefundRequested`: the payment, the amount and the `reason`, `customer` or `staff`, or `order_cancelled` for the late payment |
+| `order.refunded` | The money of a paid order that was cancelled went back; never for a late payment | `OrderRefunded`: the payment and the amount |
 | `order.shipped` | Staff shipped a paid order | `OrderShipped`: the tracking |
 | `order.delivered` | A shipped order reached its customer | `OrderDelivered`: the lines |
 
@@ -94,7 +105,7 @@ to the dead letter stream `events.payment.dead`.
 |---|---|
 | `payment.succeeded` | The order is `paid`, or, once cancelled, its refund is requested |
 | `payment.failed` | The failure and its reason are in the order's `history` |
-| `payment.refund_succeeded` | The refund is in the cancelled order's `history` |
+| `payment.refund_succeeded` | An order that is `refund_pending` is `refunded`; on a cancelled one the refund is in its `history` |
 
 ## Schema
 

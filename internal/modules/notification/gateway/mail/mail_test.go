@@ -126,6 +126,20 @@ func TestMailOrderDelivery(t *testing.T) {
 		"<li>Mug &amp; saucer</li>", "<li>Bowl</li>", service)
 }
 
+// OrderRefund sends one email whose text and HTML both say which order was cancelled and what went back.
+func TestMailOrderRefund(t *testing.T) {
+	var sender mailer.Recorder
+	order := domain.RefundedOrder{ID: "order-1", Amount: 2250, Currency: "USD"}
+
+	if err := newMail(t, &sender).OrderRefund(t.Context(), ada, order); err != nil {
+		t.Fatalf("OrderRefund = %v, want nil", err)
+	}
+
+	got := oneMessage(t, sender.Messages(), "notification.order_refund")
+	wantContains(t, "text", got.Text, "Hello Ada <3", "Your order order-1 was cancelled", "USD 22.50 back to you")
+	wantContains(t, "HTML", got.HTML, "Hello Ada &lt;3", "Your order order-1 was cancelled", "USD 22.50", service)
+}
+
 // refusing is a mail server that takes nothing.
 type refusing struct{ err error }
 
