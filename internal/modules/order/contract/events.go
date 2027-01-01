@@ -26,8 +26,14 @@ const (
 	ReasonStaff    = "staff"
 )
 
-// RefundReasonOrderCancelled is why the money of a payment goes back that came after its order was cancelled.
-const RefundReasonOrderCancelled = "order_cancelled"
+// The reasons the money of a payment goes back for.
+const (
+	// RefundReasonOrderCancelled is that of a payment that came after its order was cancelled.
+	RefundReasonOrderCancelled = "order_cancelled"
+	// RefundReasonCustomer is that of a paid order its customer cancelled, and RefundReasonStaff that of one staff did.
+	RefundReasonCustomer = "customer"
+	RefundReasonStaff    = "staff"
+)
 
 // OrderPlaced announces an order that awaits its payment. Its stock is reserved and its voucher held. Amounts are in
 // the minor unit of Currency.

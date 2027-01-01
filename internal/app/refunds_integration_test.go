@@ -96,13 +96,31 @@ func TestServiceRefundsLatePayment(t *testing.T) {
 	s.wantAvailable(t, mug, "after the payment", 7)
 }
 
-// A refund the provider cannot make for as long as it is tried is given up and announced, and its event is a dead letter.
-// Replayed once the provider is back, it is made after all.
-func TestServiceRefundsAfterProviderOutage(t *testing.T) {
-	s := newShop(t)
+// giveUpSoon makes an event a dead letter after two deliveries, a few seconds apart.
+func (s *shop) giveUpSoon() {
 	s.config.Stream.MaxDeliveries = 2
 	s.config.Stream.ClaimIdle, s.config.Stream.HandlerTimeout = 2*time.Second, 1500*time.Millisecond
 	s.config.Payment.Call.Backoff = time.Millisecond
+}
+
+// replayDead puts the one dead letter of the orders' stream, which must be of eventType, back on it.
+func (s *shop) replayDead(t *testing.T, eventType string) {
+	t.Helper()
+	dead, err := s.deps.Redis.XRange(t.Context(), stream.DeadLetter(contract.Stream), "-", "+").Result()
+	if err != nil || len(dead) != 1 || dead[0].Values["type"] != eventType {
+		t.Fatalf("dead letters = %v, %v, want one %s", dead, err, eventType)
+	}
+	replayed := &goredis.XAddArgs{Stream: contract.Stream, Values: stream.OriginalFields(dead[0])}
+	if err := s.deps.Redis.XAdd(t.Context(), replayed).Err(); err != nil {
+		t.Fatalf("XADD = %v, want nil", err)
+	}
+}
+
+// A refund the provider cannot make for as long as it is tried is given up and announced, and its event is a dead
+// letter. Replayed once the provider is back, it is made after all.
+func TestServiceRefundsAfterProviderOutage(t *testing.T) {
+	s := newShop(t)
+	s.giveUpSoon()
 	provider := s.startProvider(t)
 	provider.refundsDown.Store(true)
 	s.startWorkers(t)
@@ -122,16 +140,9 @@ func TestServiceRefundsAfterProviderOutage(t *testing.T) {
 	if err != nil || reason != "provider_unavailable" {
 		t.Errorf("reason = %q, %v, want provider_unavailable", reason, err)
 	}
-	dead, err := s.deps.Redis.XRange(t.Context(), stream.DeadLetter(contract.Stream), "-", "+").Result()
-	if err != nil || len(dead) != 1 || dead[0].Values["type"] != contract.TypeOrderRefundRequested {
-		t.Fatalf("dead letters = %v, %v, want the request for the refund", dead, err)
-	}
 
 	provider.refundsDown.Store(false)
-	replayed := &goredis.XAddArgs{Stream: contract.Stream, Values: stream.OriginalFields(dead[0])}
-	if err := s.deps.Redis.XAdd(t.Context(), replayed).Err(); err != nil {
-		t.Fatalf("XADD = %v, want nil", err)
-	}
+	s.replayDead(t, contract.TypeOrderRefundRequested)
 	s.settle(t)
 
 	s.wantRefund(t, s.staff, orderID, "with the provider back", "succeeded", 2250)

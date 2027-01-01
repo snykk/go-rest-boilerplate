@@ -112,51 +112,38 @@ func TestNewOrderRules(t *testing.T) {
 	}
 }
 
-// Only a pending order can be cancelled; its history then says when and why.
+// states are those of an order.
+var states = []domain.State{
+	domain.StatePending,
+	domain.StatePaid,
+	domain.StateShipped,
+	domain.StateDelivered,
+	domain.StateCancelled,
+	domain.StateRefundPending,
+	domain.StateRefunded,
+}
+
+// A pending order is cancelled, and a paid one awaits its refund; its history then says when and why. In any other
+// state an order cannot be cancelled, and stays as it was.
 func TestOrderCancel(t *testing.T) {
 	cancelledAt := baseTime.Add(time.Minute)
-	tCases := []struct {
-		name        string
-		state       domain.State
-		want        error
-		wantState   domain.State
-		wantHistory int
-	}{
-		{name: "a pending order", state: domain.StatePending, wantState: domain.StateCancelled, wantHistory: 2},
-		{
-			name:        "a paid order",
-			state:       domain.StatePaid,
-			want:        domain.ErrInvalidTransition,
-			wantState:   domain.StatePaid,
-			wantHistory: 1,
-		},
-		{
-			name:        "a cancelled order",
-			state:       domain.StateCancelled,
-			want:        domain.ErrInvalidTransition,
-			wantState:   domain.StateCancelled,
-			wantHistory: 1,
-		},
+	becomes := map[domain.State]domain.State{
+		domain.StatePending: domain.StateCancelled,
+		domain.StatePaid:    domain.StateRefundPending,
 	}
+	for _, state := range states {
+		order, wantErr := orderIn(state), domain.ErrInvalidTransition
+		want := order.Stored()
+		if next, ok := becomes[state]; ok {
+			want.State, wantErr = next, nil
+			want.History = append(want.History, domain.HistoryEntry{State: next, Note: "customer", At: cancelledAt})
+		}
 
-	for _, tc := range tCases {
-		t.Run(tc.name, func(t *testing.T) {
-			order := orderIn(tc.state)
+		err := order.Cancel("customer", cancelledAt)
 
-			err := order.Cancel("customer", cancelledAt)
-
-			if !errors.Is(err, tc.want) {
-				t.Fatalf("Cancel = %v, want %v", err, tc.want)
-			}
-			stored := order.Stored()
-			if stored.State != tc.wantState || len(stored.History) != tc.wantHistory {
-				t.Fatalf("order = %+v, want %s with %d history entries", stored, tc.wantState, tc.wantHistory)
-			}
-			entry := domain.HistoryEntry{State: domain.StateCancelled, Note: "customer", At: cancelledAt}
-			if tc.want == nil && stored.History[1] != entry {
-				t.Errorf("history = %+v, want %+v last", stored.History, entry)
-			}
-		})
+		if !errors.Is(err, wantErr) || !reflect.DeepEqual(order.Stored(), want) {
+			t.Errorf("%s order: Cancel = %v, %+v, want %v, %+v", state, err, order.Stored(), wantErr, want)
+		}
 	}
 }
 
@@ -226,6 +213,8 @@ func TestOrderPay(t *testing.T) {
 		{name: "a paid order", state: domain.StatePaid, wantState: domain.StatePaid},
 		{name: "a shipped order", state: domain.StateShipped, wantState: domain.StateShipped},
 		{name: "a delivered order", state: domain.StateDelivered, wantState: domain.StateDelivered},
+		{name: "one awaiting its refund", state: domain.StateRefundPending, wantState: domain.StateRefundPending},
+		{name: "a refunded order", state: domain.StateRefunded, wantState: domain.StateRefunded},
 	}
 
 	for _, tc := range tCases {
@@ -266,6 +255,13 @@ func TestOrderShip(t *testing.T) {
 		{name: "a shipped order", state: domain.StateShipped, tracking: "JNE", want: domain.ErrInvalidTransition},
 		{name: "a delivered order", state: domain.StateDelivered, tracking: "JNE", want: domain.ErrInvalidTransition},
 		{name: "a cancelled order", state: domain.StateCancelled, tracking: "JNE", want: domain.ErrInvalidTransition},
+		{
+			name:     "one awaiting its refund",
+			state:    domain.StateRefundPending,
+			tracking: "JNE",
+			want:     domain.ErrInvalidTransition,
+		},
+		{name: "a refunded order", state: domain.StateRefunded, tracking: "JNE", want: domain.ErrInvalidTransition},
 	}
 
 	for _, tc := range tCases {
@@ -289,9 +285,7 @@ func TestOrderShip(t *testing.T) {
 // Only a shipped order can be delivered. A refused delivery leaves the order as it was.
 func TestOrderDeliver(t *testing.T) {
 	deliveredAt := baseTime.Add(2 * time.Hour)
-	for _, state := range []domain.State{
-		domain.StatePending, domain.StatePaid, domain.StateShipped, domain.StateDelivered, domain.StateCancelled,
-	} {
+	for _, state := range states {
 		order, wantErr := orderIn(state), domain.ErrInvalidTransition
 		want := order.Stored()
 		if state == domain.StateShipped {
@@ -309,17 +303,14 @@ func TestOrderDeliver(t *testing.T) {
 
 // Valid knows the states of an order and nothing else.
 func TestStateValid(t *testing.T) {
-	for state, want := range map[domain.State]bool{
-		domain.StatePending:   true,
-		domain.StatePaid:      true,
-		domain.StateShipped:   true,
-		domain.StateDelivered: true,
-		domain.StateCancelled: true,
-		"lost":                false,
-		"":                    false,
-	} {
-		if got := state.Valid(); got != want {
-			t.Errorf("%q: Valid = %t, want %t", state, got, want)
+	for _, state := range states {
+		if !state.Valid() {
+			t.Errorf("%q: Valid = false, want true", state)
+		}
+	}
+	for _, state := range []domain.State{"lost", ""} {
+		if state.Valid() {
+			t.Errorf("%q: Valid = true, want false", state)
 		}
 	}
 }
@@ -337,20 +328,24 @@ func TestOrderRecordPaymentFailure(t *testing.T) {
 	}
 }
 
-// A refund is recorded on a cancelled order alone.
+// A refund makes an order that awaits it refunded, and is noted on a cancelled one. An order in any other state stays
+// as it was.
 func TestOrderRecordRefund(t *testing.T) {
 	refundedAt := baseTime.Add(time.Hour)
-	for _, state := range []domain.State{domain.StatePending, domain.StatePaid, domain.StateCancelled} {
+	recorded := map[domain.State]domain.HistoryEntry{
+		domain.StateRefundPending: {State: domain.StateRefunded, At: refundedAt},
+		domain.StateCancelled:     {State: domain.StateCancelled, Note: "payment refunded", At: refundedAt},
+	}
+	for _, state := range states {
 		order := orderIn(state)
 		want := order.Stored()
-		if state == domain.StateCancelled {
-			entry := domain.HistoryEntry{State: domain.StateCancelled, Note: "payment refunded", At: refundedAt}
-			want.History = append(want.History, entry)
+		if entry, ok := recorded[state]; ok {
+			want.State, want.History = entry.State, append(want.History, entry)
 		}
 
 		got := order.RecordRefund(refundedAt)
 
-		if got != (state == domain.StateCancelled) || !reflect.DeepEqual(order.Stored(), want) {
+		if got != (state == domain.StateRefundPending) || !reflect.DeepEqual(order.Stored(), want) {
 			t.Errorf("%s order: RecordRefund = %t, %+v, want %+v", state, got, order.Stored(), want)
 		}
 	}

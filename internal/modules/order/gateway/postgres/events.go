@@ -49,6 +49,11 @@ func (e *Events) RefundRequested(ctx context.Context, event contract.OrderRefund
 	return e.append(ctx, event.EventID, contract.TypeOrderRefundRequested, event.At, event)
 }
 
+// Refunded announces a cancelled order whose money went back.
+func (e *Events) Refunded(ctx context.Context, event contract.OrderRefunded) error {
+	return e.append(ctx, event.EventID, contract.TypeOrderRefunded, event.At, event)
+}
+
 // Shipped announces a shipped order.
 func (e *Events) Shipped(ctx context.Context, event contract.OrderShipped) error {
 	return e.append(ctx, event.EventID, contract.TypeOrderShipped, event.At, event)

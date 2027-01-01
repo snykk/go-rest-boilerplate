@@ -11,20 +11,22 @@ import (
 // State is where an order stands.
 type State string
 
-// The states of an order. A pending one awaits its payment until it expires, and a paid one its shipment; a delivered
-// and a cancelled one are final.
+// The states of an order. A pending one awaits its payment until it expires, a paid one its shipment, and one whose
+// refund is pending the money that goes back to its customer. A delivered, a cancelled and a refunded one are final.
 const (
-	StatePending   State = "pending"
-	StatePaid      State = "paid"
-	StateShipped   State = "shipped"
-	StateDelivered State = "delivered"
-	StateCancelled State = "cancelled"
+	StatePending       State = "pending"
+	StatePaid          State = "paid"
+	StateShipped       State = "shipped"
+	StateDelivered     State = "delivered"
+	StateCancelled     State = "cancelled"
+	StateRefundPending State = "refund_pending"
+	StateRefunded      State = "refunded"
 )
 
 // Valid reports whether s is one of the states of an order.
 func (s State) Valid() bool {
 	switch s {
-	case StatePending, StatePaid, StateShipped, StateDelivered, StateCancelled:
+	case StatePending, StatePaid, StateShipped, StateDelivered, StateCancelled, StateRefundPending, StateRefunded:
 		return true
 	default:
 		return false
@@ -166,13 +168,20 @@ func (o *Order) PayableAt(now time.Time) bool {
 	return o.stored.State == StatePending && now.Before(o.stored.ExpiresAt)
 }
 
-// Cancel cancels a pending order at now for reason. It returns ErrInvalidTransition in any other state.
+// Cancel cancels at now, for reason, an order that has not left the store. A pending one becomes cancelled. A paid one
+// awaits its refund, and keeps what it bought until the money went back. In any other state it returns
+// ErrInvalidTransition.
 func (o *Order) Cancel(reason string, now time.Time) error {
-	if o.stored.State != StatePending {
+	switch o.stored.State {
+	case StatePending:
+		o.moveTo(StateCancelled, reason, now)
+		return nil
+	case StatePaid:
+		o.moveTo(StateRefundPending, reason, now)
+		return nil
+	default:
 		return ErrInvalidTransition
 	}
-	o.moveTo(StateCancelled, reason, now)
-	return nil
 }
 
 // Expire cancels a pending order whose time has run out at now, for reason, and reports whether it did.
@@ -232,14 +241,20 @@ func (o *Order) RecordPaymentFailure(reason string, now time.Time) {
 	o.moveTo(o.stored.State, "payment failed: "+reason, now)
 }
 
-// RecordRefund records at now that the money of a cancelled order's payment went back, and reports whether it did. An
-// order in any other state does not change.
+// RecordRefund records at now that the money of the order's payment went back, and reports whether it made the order
+// refunded. One that awaits its refund becomes refunded. A cancelled one, paid too late, stays cancelled and records
+// it. An order in any other state does not change.
 func (o *Order) RecordRefund(now time.Time) bool {
-	if o.stored.State != StateCancelled {
+	switch o.stored.State {
+	case StateRefundPending:
+		o.moveTo(StateRefunded, "", now)
+		return true
+	case StateCancelled:
+		o.moveTo(StateCancelled, noteRefunded, now)
+		return false
+	default:
 		return false
 	}
-	o.moveTo(StateCancelled, noteRefunded, now)
-	return true
 }
 
 func (o *Order) moveTo(state State, note string, now time.Time) {

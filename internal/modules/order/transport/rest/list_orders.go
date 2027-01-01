@@ -17,7 +17,7 @@ import (
 //	@Tags			order
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			state	query		string	false	"Only the orders in this state"	Enums(pending, paid, shipped, delivered, cancelled)
+//	@Param			state	query		string	false	"Only the orders in this state"	Enums(pending, paid, shipped, delivered, cancelled, refund_pending, refunded)
 //	@Param			limit	query		int	false	"Page size; 0 or none means the server's default (20 unless configured), and a value above the server's maximum (100 unless configured) means the maximum"	minimum(0)
 //	@Param			offset	query		int	false	"Orders to skip"	minimum(0)
 //	@Success		200		{object}	orderListResponse

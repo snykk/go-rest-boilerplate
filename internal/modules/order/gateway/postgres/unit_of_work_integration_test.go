@@ -113,10 +113,19 @@ func TestEvents(t *testing.T) {
 		Currency:  "USD",
 		Reason:    "order_cancelled",
 	}
+	refunded := contract.OrderRefunded{
+		EventID:   id.New(),
+		OrderID:   orderID,
+		PaymentID: id.New(),
+		At:        baseTime,
+		Amount:    2500,
+		Currency:  "USD",
+	}
 	err := pgx.BeginFunc(t.Context(), pool, func(transaction pgx.Tx) error {
 		events := postgres.NewEvents(transaction)
 		return errors.Join(events.Placed(t.Context(), placed), events.Paid(t.Context(), paid),
-			events.Cancelled(t.Context(), cancelled), events.RefundRequested(t.Context(), refund))
+			events.Cancelled(t.Context(), cancelled), events.RefundRequested(t.Context(), refund),
+			events.Refunded(t.Context(), refunded))
 	})
 	if err != nil {
 		t.Fatalf("append = %v, want nil", err)
@@ -137,6 +146,7 @@ func TestEvents(t *testing.T) {
 			event:     &refund,
 			stored:    &contract.OrderRefundRequested{},
 		},
+		{id: refunded.EventID, eventType: "order.refunded", event: &refunded, stored: &contract.OrderRefunded{}},
 	} {
 		var eventType string
 		var payload []byte

@@ -77,7 +77,7 @@ func (now) Now() time.Time { return time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC
 func (now) NewID() string { return "order-1" }
 
 // Each order placed is counted, each one paid with what it cost, and each one cancelled with its reason. A cancel that
-// is refused is not, nor is a second payment.
+// is refused is not, nor is a second payment or the cancel of a paid order.
 func TestMetered(t *testing.T) {
 	reader := sdkmetric.NewManualReader()
 	shop := &store{}
@@ -119,6 +119,9 @@ func TestMetered(t *testing.T) {
 		if _, _, err := orders.MarkPaid(t.Context(), usecase.PaymentEvent{OrderID: "order-1"}); err != nil {
 			t.Fatalf("MarkPaid = %v, want nil", err)
 		}
+	}
+	if order, err := orders.CancelOrder(t.Context(), customer, "order-1"); order.State != domain.StateRefundPending {
+		t.Fatalf("CancelOrder = %s, %v, want it %s", order.State, err, domain.StateRefundPending)
 	}
 
 	got := collect(t, reader)
