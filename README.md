@@ -474,6 +474,8 @@ counts as unset.
 | `PAYMENT_WEBHOOK_SECRET` | required | What the provider signs its webhooks with; the development value of `.env.example` is refused in production |
 | `PAYMENT_WEBHOOK_TOLERANCE` | `5m` | How far the time a webhook was signed at may be from now |
 | `PAYMENT_RECONCILE_AFTER` | `2m` | How long the provider has to say what became of a payment before it is asked |
+| `REVIEW_DEFAULT_PAGE_SIZE` | `20` | Reviews in a list that asks for no `limit` |
+| `REVIEW_MAX_PAGE_SIZE` | `100` | The most reviews a list returns; not below `REVIEW_DEFAULT_PAGE_SIZE` |
 | `FAKEPAY_ADDR` | `:8090` | `cmd/fakepay` only, as the six below: where it listens |
 | `FAKEPAY_PUBLIC_URL` | `http://localhost:8090` | Where a buyer reaches it |
 | `FAKEPAY_API_KEY` | required | The payment module's `PAYMENT_PROVIDER_API_KEY` |

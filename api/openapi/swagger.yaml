@@ -301,6 +301,22 @@ definitions:
     - price
     - sku
     type: object
+  CreateReviewRequest:
+    properties:
+      body:
+        description: Body is 1 to 2000 characters.
+        example: Keeps the tea warm.
+        type: string
+      rating:
+        description: Rating is 1 to 5.
+        example: 5
+        maximum: 5
+        minimum: 1
+        type: integer
+    required:
+    - body
+    - rating
+    type: object
   CreateVoucherRequest:
     properties:
       code:
@@ -743,6 +759,44 @@ definitions:
     required:
     - password
     - token
+    type: object
+  Review:
+    properties:
+      author:
+        description: Author is the name of the customer when they wrote the review.
+        example: Ada Lovelace
+        type: string
+      body:
+        example: Keeps the tea warm.
+        type: string
+      created_at:
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60
+        type: string
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      rating:
+        example: 5
+        type: integer
+    type: object
+  ReviewList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/Review'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        description: Total is the number of the product's reviews.
+        example: 1
+        type: integer
     type: object
   SalesDay:
     properties:
@@ -2741,6 +2795,103 @@ paths:
       summary: Replace a product
       tags:
       - catalog
+  /products/{id}/reviews:
+    get:
+      description: What customers who received the product say about it, newest first.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Reviews to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ReviewList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: List the reviews of a product
+      tags:
+      - review
+    post:
+      consumes:
+      - application/json
+      description: Stores the caller's review of a product, once. The caller must
+        have an order with the product that was delivered. The review shows the name
+        of their account.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The review
+        in: body
+        name: review
+        required: true
+        schema:
+          $ref: '#/definitions/CreateReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Review'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: review_not_allowed, or forbidden without the customer role
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: review_exists
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Review a product
+      tags:
+      - review
   /products/{id}/stock:
     get:
       parameters:

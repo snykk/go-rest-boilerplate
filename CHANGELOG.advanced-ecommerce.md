@@ -36,6 +36,11 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   `report` keeps it from the events `order.paid` and `order.refunded`. In a store that is upgraded it starts
   with the sales that `events.order` still holds, about the last `STREAM_MAX_LEN` events; there is no import of
   older ones.
+- **Product reviews**: a customer who received a product reviews it once, with a rating of 1 to 5 and a text,
+  `POST /v1/products/{id}/reviews`, and anyone reads the reviews, `GET /v1/products/{id}/reviews`, with the
+  author's name and never the account's ID. The email about a delivery invites to it. The new module `review`
+  asks `order` whether the product was delivered, and is set with `REVIEW_DEFAULT_PAGE_SIZE` and
+  `REVIEW_MAX_PAGE_SIZE`.
 
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 

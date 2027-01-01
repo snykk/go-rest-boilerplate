@@ -138,7 +138,8 @@ moment one wins.
 - `contract/`: the events above, `Payable` (total, currency), `ErrNotFound` and `ErrNotPayable`. Standard
   library only.
 - `api.go`: `(*Module).API()` returns `API`, whose `Payable(ctx, accountID, orderID)` returns what an order
-  costs while it is pending and its time is not over.
+  costs while it is pending and its time is not over, and whose `HasDelivered(ctx, accountID, productID)` says
+  whether the account has a delivered order with the product.
 - `(*Module).Jobs()` returns the scheduled job, `(*Module).Relay()` the component that publishes the events
   and `(*Module).Consumer()` the one that handles those about payments; `internal/app` runs them.
 
