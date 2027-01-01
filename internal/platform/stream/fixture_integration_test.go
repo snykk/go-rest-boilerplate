@@ -200,10 +200,11 @@ func newFixture(t *testing.T) *fixture {
 }
 
 // consumer returns a consumer of the stream name in group, with cfg, whose handler records each call as made by
-// the consumer numbered index, then behaves as behave.
-func (f *fixture) consumer(group string, index int, cfg stream.Config, behave behaviour) *stream.Consumer {
+// the consumer numbered index, then behaves as behave, changed by options.
+func (f *fixture) consumer(group string, index int, cfg stream.Config, behave behaviour,
+	options ...stream.Option) *stream.Consumer {
 	return stream.NewConsumer(f.client, name, group, f.handler(group, index, behave), cfg,
-		slog.New(slog.NewJSONHandler(f.logs, nil)), f.traces, f.meters)
+		slog.New(slog.NewJSONHandler(f.logs, nil)), f.traces, f.meters, options...)
 }
 
 func (f *fixture) handler(group string, index int, behave behaviour) stream.Handler {
