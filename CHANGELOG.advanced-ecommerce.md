@@ -20,6 +20,12 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Fixed
+
+- **Emails about orders that came more than once**: an email is recorded as sent also when the mail server took
+  so long that the time of its event, `STREAM_HANDLER_TIMEOUT`, is over. Before, the event was handled again and
+  its customer got the same email up to five times.
+
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 
 The third release of the advanced example, still on master v0.6.1, takes care of the payments that go wrong. One
