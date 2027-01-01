@@ -45,7 +45,12 @@ type intentRequest struct {
 	Reference string `json:"reference"`
 }
 
-// The statuses of an intent the provider has settled.
+type refundRequest struct {
+	IntentID string `json:"intent_id"`
+	Amount   int64  `json:"amount"`
+}
+
+// The statuses of an intent the provider has settled; a refund it made has the first as well.
 const (
 	statusSucceeded = "succeeded"
 	statusFailed    = "failed"
@@ -60,6 +65,11 @@ type outcomeAnswer struct {
 	ID            string `json:"id"`
 	Status        string `json:"status"`
 	FailureReason string `json:"failure_reason"`
+}
+
+type refundAnswer struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
 }
 
 // CreateIntent creates the provider's intent for the payment. The payment's ID is the idempotency key, so the call can
@@ -107,6 +117,30 @@ func (p *Provider) Intent(ctx context.Context, intentID string) (usecase.IntentO
 		Paid:          answer.Status == statusSucceeded,
 		FailureReason: answer.FailureReason,
 	}, nil
+}
+
+// Refund gives money of the intent back. The refund's ID is the idempotency key, so the call can be sent again, by the
+// client or for an event delivered again, and still gives it back once. A refund the provider refuses is
+// domain.ErrRefundRefused, and one it has not made yet an error of its own; the other failures are those of CreateIntent.
+func (p *Provider) Refund(ctx context.Context, request usecase.RefundRequest) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+
+	var answer refundAnswer
+	err := p.post(ctx, "/v1/refunds", request.RefundID, refundRequest{
+		IntentID: request.IntentID,
+		Amount:   request.Amount,
+	}, &answer)
+	if refused, ok := errors.AsType[*refusalError](err); ok {
+		err = fmt.Errorf("%w: %w", domain.ErrRefundRefused, refused)
+	}
+	if err != nil {
+		return "", errstack.Wrap(err, "refund payment intent")
+	}
+	if answer.ID == "" || answer.Status != statusSucceeded {
+		return "", errstack.Wrap(fmt.Errorf("the refund is %q", answer.Status), "refund payment intent")
+	}
+	return answer.ID, nil
 }
 
 // refusalError reports a request the provider answered with a status that sending it again does not change.

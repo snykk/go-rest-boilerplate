@@ -21,6 +21,7 @@ import (
 // provider is the fake payment provider beside a shop. It sends its webhooks to the shop's handler and keeps them.
 type provider struct {
 	shop *shop
+	url  string
 	sent chan webhook
 }
 
@@ -48,7 +49,7 @@ func (s *shop) startProvider(t *testing.T) *provider {
 	s.service = newService(t, s.config, s.deps)
 	s.handler = s.service.Handler()
 
-	p := &provider{shop: s, sent: make(chan webhook, 10)}
+	p := &provider{shop: s, url: url, sent: make(chan webhook, 10)}
 	fake := fakepay.New(fakepay.Config{
 		PublicURL:     url,
 		APIKey:        platformconfig.NewSecret(providerKey),

@@ -549,6 +549,11 @@ definitions:
       order_id:
         example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c50
         type: string
+      refund:
+        allOf:
+        - $ref: '#/definitions/Refund'
+        description: Refund is the payment's money going back; absent unless it is
+          to.
       state:
         description: State is processing while the payment waits for the buyer.
         enum:
@@ -665,6 +670,25 @@ definitions:
         type: string
     required:
     - refresh_token
+    type: object
+  Refund:
+    properties:
+      amount:
+        example: 2250
+        type: integer
+      created_at:
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c70
+        type: string
+      state:
+        description: State is failed when the refund was given up, until staff have
+          it tried again.
+        enum:
+        - pending
+        - succeeded
+        - failed
+        type: string
     type: object
   RegisterRequest:
     properties:
