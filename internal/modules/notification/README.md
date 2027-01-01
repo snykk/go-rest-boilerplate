@@ -17,9 +17,10 @@ Each is plain text with an HTML version, written from the templates in `gateway/
 
 ## Rules
 
-- An event is recorded in the inbox only after the mail server took its email. When the process dies between
-  the two, the event is delivered again and the customer gets the email twice. That is accepted here: an email
-  that comes twice does less harm than one that never comes.
+- An event is recorded in the inbox only after the mail server took its email. Recording has 5 seconds of its
+  own, so an email that used up the time of its event is recorded as well. When the process dies or the
+  database fails between the two, the event is delivered again and the customer gets the email twice. That is
+  accepted here: an email that comes twice does less harm than one that never comes.
 - An email that cannot be sent fails its event, which is tried again, so it is not lost while the mail server
   is down for a moment. The account module's codes go through the mailer's queue instead, where a request does
   not wait for them and a failure is only logged.
