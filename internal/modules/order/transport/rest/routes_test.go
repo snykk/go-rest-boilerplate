@@ -22,8 +22,8 @@ func TestHandlerRoutes(t *testing.T) {
 	}
 	router := httpserver.NewRouter()
 	handler := rest.NewHandler(NewMockUseCases(gomock.NewController(t)), slog.New(slog.NewTextHandler(io.Discard, nil)))
-	handler.Routes(router.Group("/v1", named("orders")), router.Group("/v1", named("preview")),
-		router.Group("/v1", named("checkout")))
+	handler.Routes(router.Group("/v1", named("orders")), router.Group("/v1", named("staff")),
+		router.Group("/v1", named("preview")), router.Group("/v1", named("checkout")))
 	served := router.Handler()
 
 	for _, route := range []struct {
@@ -34,6 +34,8 @@ func TestHandlerRoutes(t *testing.T) {
 		{method: http.MethodGet, target: "/v1/orders", want: "orders"},
 		{method: http.MethodGet, target: "/v1/orders/" + orderID, want: "orders"},
 		{method: http.MethodPost, target: "/v1/orders/" + orderID + "/cancel", want: "orders"},
+		{method: http.MethodPost, target: "/v1/orders/" + orderID + "/ship", want: "staff"},
+		{method: http.MethodPost, target: "/v1/orders/" + orderID + "/deliver", want: "staff"},
 		{method: http.MethodPost, target: "/v1/checkout/preview", want: "preview"},
 		{method: http.MethodPost, target: "/v1/checkout", want: "checkout"},
 	} {

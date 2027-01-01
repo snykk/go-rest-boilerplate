@@ -49,6 +49,16 @@ func (e *Events) RefundRequested(ctx context.Context, event contract.OrderRefund
 	return e.append(ctx, event.EventID, contract.TypeOrderRefundRequested, event.At, event)
 }
 
+// Shipped announces a shipped order.
+func (e *Events) Shipped(ctx context.Context, event contract.OrderShipped) error {
+	return e.append(ctx, event.EventID, contract.TypeOrderShipped, event.At, event)
+}
+
+// Delivered announces a delivered order.
+func (e *Events) Delivered(ctx context.Context, event contract.OrderDelivered) error {
+	return e.append(ctx, event.EventID, contract.TypeOrderDelivered, event.At, event)
+}
+
 func (e *Events) append(ctx context.Context, eventID, eventType string, at time.Time, event any) error {
 	payload, err := json.Marshal(event)
 	if err != nil {

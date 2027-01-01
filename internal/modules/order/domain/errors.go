@@ -10,7 +10,8 @@ import (
 var (
 	ErrOrderNotFound        = errors.New("order not found")
 	ErrInvalidOrder         = errors.New("an order needs lines of 1 unit or more and a discount within its subtotal")
-	ErrInvalidTransition    = errors.New("the order can no longer change this way")
+	ErrInvalidTransition    = errors.New("an order in this state cannot change this way")
+	ErrInvalidTracking      = errors.New("the tracking must have 1 to 100 characters")
 	ErrCartEmpty            = errors.New("the cart is empty")
 	ErrAddressNotFound      = errors.New("no address of the account has this ID")
 	ErrVoucherNotFound      = errors.New("no voucher has this code")
