@@ -48,6 +48,8 @@ func (s *store) Seen(context.Context, string) (bool, error) { return false, nil 
 
 func (s *store) Cancelled(context.Context, contract.OrderCancelled) error { return nil }
 
+func (s *store) RefundRequested(context.Context, contract.OrderRefundRequested) error { return nil }
+
 func (s *store) Items(context.Context, string) ([]usecase.Item, error) {
 	return []usecase.Item{{ProductID: "mug", Quantity: 1}}, nil
 }

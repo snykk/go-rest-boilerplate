@@ -36,6 +36,8 @@ type Events interface {
 	Paid(ctx context.Context, event contract.OrderPaid) error
 	// Cancelled announces a cancelled order.
 	Cancelled(ctx context.Context, event contract.OrderCancelled) error
+	// RefundRequested asks for the money of an order's payment to go back.
+	RefundRequested(ctx context.Context, event contract.OrderRefundRequested) error
 }
 
 // Inbox remembers the events the module has handled.

@@ -24,6 +24,8 @@ type UseCases interface {
 	MarkPaid(ctx context.Context, event usecase.PaymentEvent) (order usecase.OrderView, paid bool, err error)
 	// RecordPaymentFailure records on the order that a payment of it failed.
 	RecordPaymentFailure(ctx context.Context, event usecase.PaymentEvent, reason string) error
+	// RecordRefund records on the order that the money of its payment went back.
+	RecordRefund(ctx context.Context, event usecase.PaymentEvent) error
 }
 
 // Handler handles the events about payments over the module's use cases. It is safe for concurrent use when they are.
@@ -45,15 +47,17 @@ func NewConsumer(
 		tracerProvider, meterProvider)
 }
 
-// Handle marks the order of a payment that succeeded as paid and records on it one that failed. It returns nil for an
-// event of any other type, which does not concern the module, and an error for a payload that is not its type's and for
-// a use case that fails, so the event is delivered again.
+// Handle marks the order of a payment that succeeded as paid, and records on it one that failed and one whose money went
+// back. It returns nil for an event of any other type, which does not concern the module, and an error for a payload
+// that is not its type's and for a use case that fails, so the event is delivered again.
 func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
 	switch record.Event.Type {
 	case contract.TypePaymentSucceeded:
 		return h.paymentSucceeded(ctx, record.Event)
 	case contract.TypePaymentFailed:
 		return h.paymentFailed(ctx, record.Event)
+	case contract.TypeRefundSucceeded:
+		return h.refundSucceeded(ctx, record.Event)
 	default:
 		return nil
 	}

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,6 +24,8 @@ type provider struct {
 	shop *shop
 	url  string
 	sent chan webhook
+	// refundsDown makes every request for a refund fail with 503.
+	refundsDown atomic.Bool
 }
 
 // webhook is a webhook as the provider sent it.
@@ -55,7 +58,14 @@ func (s *shop) startProvider(t *testing.T) *provider {
 		APIKey:        platformconfig.NewSecret(providerKey),
 		WebhookSecret: platformconfig.NewSecret(webhookSecret),
 	}, p, slog.New(slog.DiscardHandler))
-	server.Config.Handler = fake.Handler()
+	api := fake.Handler()
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/refunds" && p.refundsDown.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		api.ServeHTTP(w, r)
+	})
 	server.Start()
 	t.Cleanup(server.Close)
 	run(t, fake)
