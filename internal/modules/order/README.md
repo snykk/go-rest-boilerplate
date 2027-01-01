@@ -60,8 +60,8 @@ Read by `config.go`; the application reports an invalid value at start-up.
   the order still holds its stock. One that fails is noted in the `history` with its reason, and the order can
   be paid again.
 - A payment that succeeds after the order was cancelled does not bring it back. It is recorded on the order,
-  as `payment_id` and in the `history`, and logged at WARN as `cancelled order was paid`: staff give the money
-  back.
+  as `payment_id` and in the `history`, and in the same transaction `order.refund_requested` asks `payment` to
+  give the money back. Once it did, the `history` says `payment refunded`.
 - An event about a payment is applied once, however often it is delivered.
 - `expires_at` is the payment window after the order was placed. The job `order.expire` cancels the orders
   past it every minute, 500 at most each time.
@@ -77,6 +77,7 @@ announces and carried to Redis by the module's relay (`Relay()`). Delivery is at
 | `order.placed` | A checkout succeeded | `OrderPlaced`: the lines, the amounts and the voucher's code |
 | `order.paid` | A payment made a pending order paid | `OrderPaid`: the lines, the amounts and the payment's ID |
 | `order.cancelled` | A pending order was cancelled | `OrderCancelled`: the `reason`, `expired`, `customer` or `staff` |
+| `order.refund_requested` | A payment succeeded after the order was cancelled | `OrderRefundRequested`: the payment, its amount and the `reason`, `order_cancelled` |
 
 Read from the payment module's stream `events.payment` in the consumer group `order` (`Consumer()`). An event
 of another type is passed over; one that fails is tried again, and after `STREAM_MAX_DELIVERIES` times moved
@@ -84,8 +85,9 @@ to the dead letter stream `events.payment.dead`.
 
 | Type | Effect |
 |---|---|
-| `payment.succeeded` | The order is `paid` |
+| `payment.succeeded` | The order is `paid`, or, once cancelled, its refund is requested |
 | `payment.failed` | The failure and its reason are in the order's `history` |
+| `payment.refund_succeeded` | The refund is in the cancelled order's `history` |
 
 ## Schema
 
@@ -129,8 +131,8 @@ only the events: `payment` asks `order` what an order costs, never the other way
 ## Reading order
 
 1. `domain/`: `order.go`, then `errors.go`.
-2. `usecase/ports.go`, `order.go`, then `checkout.go`, `mark_paid.go`, `cancel_order.go` and
-   `expire_orders.go`.
+2. `usecase/ports.go`, `order.go`, then `checkout.go`, `mark_paid.go`, `record_refund.go`,
+   `cancel_order.go` and `expire_orders.go`.
 3. `gateway/voucher/vouchers.go`, for one of the five modules it asks, and `gateway/postgres/`:
    `order_repo.go`, `order_update.go`, `events.go` and `unit_of_work.go`.
 4. `transport/rest/`, `transport/cron/` and `transport/event/`.

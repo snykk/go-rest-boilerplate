@@ -44,6 +44,21 @@ func (m *MockPaymentRepository) EXPECT() *MockPaymentRepositoryMockRecorder {
 	return m.recorder
 }
 
+// ByID mocks base method.
+func (m *MockPaymentRepository) ByID(ctx context.Context, id string) (*domain.Payment, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ByID", ctx, id)
+	ret0, _ := ret[0].(*domain.Payment)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ByID indicates an expected call of ByID.
+func (mr *MockPaymentRepositoryMockRecorder) ByID(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByID", reflect.TypeOf((*MockPaymentRepository)(nil).ByID), ctx, id)
+}
+
 // ByIntent mocks base method.
 func (m *MockPaymentRepository) ByIntent(ctx context.Context, intentID string) (*domain.Payment, error) {
 	m.ctrl.T.Helper()
@@ -89,6 +104,21 @@ func (mr *MockPaymentRepositoryMockRecorder) Open(ctx, payment any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockPaymentRepository)(nil).Open), ctx, payment)
 }
 
+// Unsettled mocks base method.
+func (m *MockPaymentRepository) Unsettled(ctx context.Context, now time.Time, limit int) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Unsettled", ctx, now, limit)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Unsettled indicates an expected call of Unsettled.
+func (mr *MockPaymentRepositoryMockRecorder) Unsettled(ctx, now, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unsettled", reflect.TypeOf((*MockPaymentRepository)(nil).Unsettled), ctx, now, limit)
+}
+
 // Update mocks base method.
 func (m *MockPaymentRepository) Update(ctx context.Context, id string, change func(*domain.Payment) error) (*domain.Payment, error) {
 	m.ctrl.T.Helper()
@@ -102,6 +132,75 @@ func (m *MockPaymentRepository) Update(ctx context.Context, id string, change fu
 func (mr *MockPaymentRepositoryMockRecorder) Update(ctx, id, change any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockPaymentRepository)(nil).Update), ctx, id, change)
+}
+
+// MockRefundRepository is a mock of RefundRepository interface.
+type MockRefundRepository struct {
+	ctrl     *gomock.Controller
+	recorder *MockRefundRepositoryMockRecorder
+	isgomock struct{}
+}
+
+// MockRefundRepositoryMockRecorder is the mock recorder for MockRefundRepository.
+type MockRefundRepositoryMockRecorder struct {
+	mock *MockRefundRepository
+}
+
+// NewMockRefundRepository creates a new mock instance.
+func NewMockRefundRepository(ctrl *gomock.Controller) *MockRefundRepository {
+	mock := &MockRefundRepository{ctrl: ctrl}
+	mock.recorder = &MockRefundRepositoryMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRefundRepository) EXPECT() *MockRefundRepositoryMockRecorder {
+	return m.recorder
+}
+
+// ByOrder mocks base method.
+func (m *MockRefundRepository) ByOrder(ctx context.Context, orderID string) ([]domain.Refund, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ByOrder", ctx, orderID)
+	ret0, _ := ret[0].([]domain.Refund)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ByOrder indicates an expected call of ByOrder.
+func (mr *MockRefundRepositoryMockRecorder) ByOrder(ctx, orderID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByOrder", reflect.TypeOf((*MockRefundRepository)(nil).ByOrder), ctx, orderID)
+}
+
+// Open mocks base method.
+func (m *MockRefundRepository) Open(ctx context.Context, refund *domain.Refund) (*domain.Refund, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Open", ctx, refund)
+	ret0, _ := ret[0].(*domain.Refund)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Open indicates an expected call of Open.
+func (mr *MockRefundRepositoryMockRecorder) Open(ctx, refund any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockRefundRepository)(nil).Open), ctx, refund)
+}
+
+// Update mocks base method.
+func (m *MockRefundRepository) Update(ctx context.Context, id string, change func(*domain.Refund) error) (*domain.Refund, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Update", ctx, id, change)
+	ret0, _ := ret[0].(*domain.Refund)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Update indicates an expected call of Update.
+func (mr *MockRefundRepositoryMockRecorder) Update(ctx, id, change any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Update", reflect.TypeOf((*MockRefundRepository)(nil).Update), ctx, id, change)
 }
 
 // MockWebhookEvents is a mock of WebhookEvents interface.
@@ -179,6 +278,34 @@ func (m *MockEvents) Failed(ctx context.Context, event contract.PaymentFailed) e
 func (mr *MockEventsMockRecorder) Failed(ctx, event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Failed", reflect.TypeOf((*MockEvents)(nil).Failed), ctx, event)
+}
+
+// RefundFailed mocks base method.
+func (m *MockEvents) RefundFailed(ctx context.Context, event contract.RefundFailed) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RefundFailed", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RefundFailed indicates an expected call of RefundFailed.
+func (mr *MockEventsMockRecorder) RefundFailed(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefundFailed", reflect.TypeOf((*MockEvents)(nil).RefundFailed), ctx, event)
+}
+
+// RefundSucceeded mocks base method.
+func (m *MockEvents) RefundSucceeded(ctx context.Context, event contract.RefundSucceeded) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RefundSucceeded", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// RefundSucceeded indicates an expected call of RefundSucceeded.
+func (mr *MockEventsMockRecorder) RefundSucceeded(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefundSucceeded", reflect.TypeOf((*MockEvents)(nil).RefundSucceeded), ctx, event)
 }
 
 // Succeeded mocks base method.
@@ -309,6 +436,36 @@ func (m *MockProvider) CreateIntent(ctx context.Context, request usecase.IntentR
 func (mr *MockProviderMockRecorder) CreateIntent(ctx, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateIntent", reflect.TypeOf((*MockProvider)(nil).CreateIntent), ctx, request)
+}
+
+// Intent mocks base method.
+func (m *MockProvider) Intent(ctx context.Context, intentID string) (usecase.IntentOutcome, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Intent", ctx, intentID)
+	ret0, _ := ret[0].(usecase.IntentOutcome)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Intent indicates an expected call of Intent.
+func (mr *MockProviderMockRecorder) Intent(ctx, intentID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Intent", reflect.TypeOf((*MockProvider)(nil).Intent), ctx, intentID)
+}
+
+// Refund mocks base method.
+func (m *MockProvider) Refund(ctx context.Context, request usecase.RefundRequest) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Refund", ctx, request)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Refund indicates an expected call of Refund.
+func (mr *MockProviderMockRecorder) Refund(ctx, request any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Refund", reflect.TypeOf((*MockProvider)(nil).Refund), ctx, request)
 }
 
 // MockClock is a mock of Clock interface.

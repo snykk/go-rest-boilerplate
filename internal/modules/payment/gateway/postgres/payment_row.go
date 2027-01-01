@@ -7,7 +7,7 @@ import (
 )
 
 const paymentColumns = `id, order_id, account_id, amount, currency, state, intent_id, confirm_url, failure_reason,
-	created_at`
+	created_at, check_at`
 
 type paymentRow struct {
 	ID            string    `db:"id"`
@@ -20,6 +20,7 @@ type paymentRow struct {
 	ConfirmURL    string    `db:"confirm_url"`
 	FailureReason string    `db:"failure_reason"`
 	CreatedAt     time.Time `db:"created_at"`
+	CheckAt       time.Time `db:"check_at"`
 }
 
 func (r paymentRow) toDomain() *domain.Payment {
@@ -34,5 +35,6 @@ func (r paymentRow) toDomain() *domain.Payment {
 		ConfirmURL:    r.ConfirmURL,
 		FailureReason: r.FailureReason,
 		CreatedAt:     r.CreatedAt.UTC(),
+		CheckAt:       r.CheckAt.UTC(),
 	})
 }

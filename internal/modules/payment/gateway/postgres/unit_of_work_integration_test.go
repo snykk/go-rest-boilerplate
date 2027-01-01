@@ -90,9 +90,29 @@ func TestEvents(t *testing.T) {
 		At:        baseTime,
 		Reason:    "card_declined",
 	}
+	refunded := contract.RefundSucceeded{
+		EventID:   id.New(),
+		RefundID:  id.New(),
+		PaymentID: paymentID,
+		OrderID:   orderID,
+		At:        baseTime,
+		Amount:    2250,
+		Currency:  "USD",
+	}
+	givenUp := contract.RefundFailed{
+		EventID:   id.New(),
+		RefundID:  id.New(),
+		PaymentID: paymentID,
+		OrderID:   orderID,
+		At:        baseTime,
+		Amount:    2250,
+		Currency:  "USD",
+		Reason:    contract.FailureRefused,
+	}
 	err := pgx.BeginFunc(t.Context(), pool, func(transaction pgx.Tx) error {
 		events := postgres.NewEvents(transaction)
-		return errors.Join(events.Succeeded(t.Context(), succeeded), events.Failed(t.Context(), failed))
+		return errors.Join(events.Succeeded(t.Context(), succeeded), events.Failed(t.Context(), failed),
+			events.RefundSucceeded(t.Context(), refunded), events.RefundFailed(t.Context(), givenUp))
 	})
 	if err != nil {
 		t.Fatalf("append = %v, want nil", err)
@@ -106,6 +126,8 @@ func TestEvents(t *testing.T) {
 	}{
 		{id: succeeded.EventID, eventType: "payment.succeeded", event: &succeeded, stored: &contract.PaymentSucceeded{}},
 		{id: failed.EventID, eventType: "payment.failed", event: &failed, stored: &contract.PaymentFailed{}},
+		{id: refunded.EventID, eventType: "payment.refund_succeeded", event: &refunded, stored: &contract.RefundSucceeded{}},
+		{id: givenUp.EventID, eventType: "payment.refund_failed", event: &givenUp, stored: &contract.RefundFailed{}},
 	} {
 		var eventType string
 		var payload []byte

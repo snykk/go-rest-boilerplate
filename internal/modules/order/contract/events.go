@@ -8,9 +8,10 @@ const Stream = "events.order"
 // The types of the module's events, as the stream names them. The payload of each is the struct of the same name, as
 // JSON.
 const (
-	TypeOrderPlaced    = "order.placed"
-	TypeOrderPaid      = "order.paid"
-	TypeOrderCancelled = "order.cancelled"
+	TypeOrderPlaced          = "order.placed"
+	TypeOrderPaid            = "order.paid"
+	TypeOrderCancelled       = "order.cancelled"
+	TypeOrderRefundRequested = "order.refund_requested"
 )
 
 // The reasons an order is cancelled for.
@@ -21,6 +22,9 @@ const (
 	ReasonCustomer = "customer"
 	ReasonStaff    = "staff"
 )
+
+// RefundReasonOrderCancelled is why the money of a payment goes back that came after its order was cancelled.
+const RefundReasonOrderCancelled = "order_cancelled"
 
 // OrderPlaced announces an order that awaits its payment. Its stock is reserved and its voucher held. Amounts are in
 // the minor unit of Currency.
@@ -66,5 +70,18 @@ type OrderCancelled struct {
 	AccountID string    `json:"account_id"`
 	At        time.Time `json:"at"`
 	// Reason is one of the Reason constants.
+	Reason string `json:"reason"`
+}
+
+// OrderRefundRequested asks for the money of an order's payment to go back to the customer. Amount is in the minor unit
+// of Currency.
+type OrderRefundRequested struct {
+	EventID   string    `json:"event_id"`
+	OrderID   string    `json:"order_id"`
+	PaymentID string    `json:"payment_id"`
+	At        time.Time `json:"at"`
+	Amount    int64     `json:"amount"`
+	Currency  string    `json:"currency"`
+	// Reason is one of the RefundReason constants.
 	Reason string `json:"reason"`
 }

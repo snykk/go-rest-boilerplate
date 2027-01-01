@@ -20,6 +20,20 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Added
+
+- **Payment reconciliation**: a payment whose webhook never comes is settled all the same. The job
+  `payment.reconcile` asks the provider every minute about the payments still waiting
+  `PAYMENT_RECONCILE_AFTER` (2 minutes) after they started, and settles those that were paid or failed as the
+  webhook would, once even when both come together. A payment its buyer abandoned is asked about ever more
+  rarely, so old ones never crowd out new ones.
+- **Refunds of late payments**: a payment that succeeds after its order was cancelled is given back at the
+  provider, once however often its events come. `GET /v1/orders/{id}/payment` shows the `refund`, and the
+  order's history says `payment refunded`. While the provider is down the refund is tried again; after the last
+  delivery it is `failed` and announced as `payment.refund_failed`, and `make replay-dead` makes it once the
+  provider is back. For this, `internal/platform/stream` can call a hook before an event becomes a dead letter.
+  A late payment that an earlier release recorded is not refunded by the upgrade.
+
 ## [advanced-ecommerce/v0.6.1] - 2026-12-29
 
 The second release of the advanced example builds it on master v0.6.1: the weekly security scan now covers the

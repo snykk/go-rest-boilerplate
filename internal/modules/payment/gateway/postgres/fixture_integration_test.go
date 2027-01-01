@@ -17,6 +17,9 @@ import (
 
 var baseTime = time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC) // whole seconds: Postgres keeps microseconds
 
+// reconcileAfter is how long after its creation the provider is asked about a payment.
+const reconcileAfter = 2 * time.Minute
+
 // newPool is a pool on a database of the test's own, migrated with the real migrations.
 func newPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -42,7 +45,7 @@ func addProcessing(t *testing.T, repo *postgres.PaymentRepo, payment *domain.Pay
 		t.Fatalf("Open = %v, want nil", err)
 	}
 	_, err := repo.Update(t.Context(), paymentID, func(payment *domain.Payment) error {
-		return payment.Process(intentID, "http://pay.test/"+intentID)
+		return payment.Process(intentID, "http://pay.test/"+intentID, payment.Stored().CreatedAt.Add(reconcileAfter))
 	})
 	if err != nil {
 		t.Fatalf("Update = %v, want nil", err)

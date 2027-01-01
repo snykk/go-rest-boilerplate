@@ -104,10 +104,19 @@ func TestEvents(t *testing.T) {
 	placed := contract.OrderPlaced{EventID: id.New(), OrderID: orderID, At: baseTime, Lines: []contract.Line{}}
 	paid := contract.OrderPaid{EventID: id.New(), OrderID: orderID, At: baseTime, Lines: []contract.Line{}, Total: 2500}
 	cancelled := contract.OrderCancelled{EventID: id.New(), OrderID: orderID, At: baseTime, Reason: "expired"}
+	refund := contract.OrderRefundRequested{
+		EventID:   id.New(),
+		OrderID:   orderID,
+		PaymentID: id.New(),
+		At:        baseTime,
+		Amount:    2500,
+		Currency:  "USD",
+		Reason:    "order_cancelled",
+	}
 	err := pgx.BeginFunc(t.Context(), pool, func(transaction pgx.Tx) error {
 		events := postgres.NewEvents(transaction)
 		return errors.Join(events.Placed(t.Context(), placed), events.Paid(t.Context(), paid),
-			events.Cancelled(t.Context(), cancelled))
+			events.Cancelled(t.Context(), cancelled), events.RefundRequested(t.Context(), refund))
 	})
 	if err != nil {
 		t.Fatalf("append = %v, want nil", err)
@@ -122,6 +131,12 @@ func TestEvents(t *testing.T) {
 		{id: placed.EventID, eventType: "order.placed", event: &placed, stored: &contract.OrderPlaced{}},
 		{id: paid.EventID, eventType: "order.paid", event: &paid, stored: &contract.OrderPaid{}},
 		{id: cancelled.EventID, eventType: "order.cancelled", event: &cancelled, stored: &contract.OrderCancelled{}},
+		{
+			id:        refund.EventID,
+			eventType: "order.refund_requested",
+			event:     &refund,
+			stored:    &contract.OrderRefundRequested{},
+		},
 	} {
 		var eventType string
 		var payload []byte

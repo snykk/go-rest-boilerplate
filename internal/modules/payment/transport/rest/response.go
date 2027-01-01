@@ -22,7 +22,18 @@ type paymentResponse struct {
 	// FailureReason is the provider's reason for a failed payment.
 	FailureReason string    `json:"failure_reason,omitempty" example:"card_declined"`
 	CreatedAt     time.Time `json:"created_at"`
+	// Refund is the payment's money going back; absent unless it is to.
+	Refund *refundResponse `json:"refund,omitempty"`
 } // @name Payment
+
+// refundResponse is the refund of a payment. The amount is in the minor unit of the payment's currency.
+type refundResponse struct {
+	ID string `json:"id" example:"0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c70"`
+	// State is failed when the refund was given up, until staff have it tried again.
+	State     domain.RefundState `json:"state" swaggertype:"string" enums:"pending,succeeded,failed"`
+	Amount    int64              `json:"amount" example:"2250"`
+	CreatedAt time.Time          `json:"created_at"`
+} // @name Refund
 
 // paymentListResponse is every payment of an order.
 type paymentListResponse struct {
@@ -31,7 +42,7 @@ type paymentListResponse struct {
 } // @name PaymentList
 
 func toPaymentResponse(view usecase.PaymentView) paymentResponse {
-	return paymentResponse{
+	response := paymentResponse{
 		ID:            view.ID,
 		OrderID:       view.OrderID,
 		State:         view.State,
@@ -42,6 +53,15 @@ func toPaymentResponse(view usecase.PaymentView) paymentResponse {
 		FailureReason: view.FailureReason,
 		CreatedAt:     view.CreatedAt,
 	}
+	if view.Refund != nil {
+		response.Refund = &refundResponse{
+			ID:        view.Refund.ID,
+			State:     view.Refund.State,
+			Amount:    view.Refund.Amount,
+			CreatedAt: view.Refund.CreatedAt,
+		}
+	}
+	return response
 }
 
 func toPaymentListResponse(views []usecase.PaymentView) paymentListResponse {

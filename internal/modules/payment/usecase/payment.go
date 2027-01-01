@@ -18,6 +18,17 @@ type PaymentView struct {
 	ConfirmURL    string
 	FailureReason string
 	CreatedAt     time.Time
+	// Refund is nil when no money of the payment is to go back.
+	Refund *RefundView
+}
+
+// RefundView is the refund of a payment as the use cases return it. Amount is in the minor unit of the payment's
+// currency.
+type RefundView struct {
+	ID        string
+	State     domain.RefundState
+	Amount    int64
+	CreatedAt time.Time
 }
 
 // Caller is who asks for payments: a customer, who sees only their own, or staff, who see everyone's.
@@ -29,12 +40,15 @@ type Caller struct {
 // PaymentDeps are the ports a PaymentUsecase works with.
 type PaymentDeps struct {
 	Payments PaymentRepository
+	Refunds  RefundRepository
 	Unit     UnitOfWork
 	Orders   Orders
 	Provider Provider
 	Clock    Clock
 	IDs      IDGenerator
 	Log      *slog.Logger
+	// ReconcileAfter is how long the provider has to say what became of a payment before it is asked.
+	ReconcileAfter time.Duration
 }
 
 // PaymentUsecase runs the use cases on payments. It is safe for concurrent use when its ports are.

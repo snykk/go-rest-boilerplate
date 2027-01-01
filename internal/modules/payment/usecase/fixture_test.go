@@ -23,6 +23,8 @@ const (
 	paymentID  = "payment-1"
 	intentID   = "pi_1"
 	confirmURL = "http://pay.test/pi_1"
+
+	reconcileAfter = 2 * time.Minute
 )
 
 // errStoreDown is a store failing on its own: a connection it cannot make.
@@ -57,6 +59,7 @@ func (u *directUnit) Do(_ context.Context, work func(repositories usecase.Reposi
 // fixture is the payment use cases over mocks, at baseTime. They log into logs, at every level.
 type fixture struct {
 	payments *MockPaymentRepository
+	refunds  *MockRefundRepository
 	webhooks *MockWebhookEvents
 	events   *MockEvents
 	orders   *MockOrders
@@ -71,6 +74,7 @@ func newFixture(t *testing.T) *fixture {
 	controller := gomock.NewController(t)
 	f := &fixture{
 		payments: NewMockPaymentRepository(controller),
+		refunds:  NewMockRefundRepository(controller),
 		webhooks: NewMockWebhookEvents(controller),
 		events:   NewMockEvents(controller),
 		orders:   NewMockOrders(controller),
@@ -79,17 +83,20 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.unit = &directUnit{repositories: usecase.Repositories{
 		Payments:      f.payments,
+		Refunds:       f.refunds,
 		WebhookEvents: f.webhooks,
 		Events:        f.events,
 	}}
 	f.useCase = usecase.NewPaymentUsecase(usecase.PaymentDeps{
-		Payments: f.payments,
-		Unit:     f.unit,
-		Orders:   f.orders,
-		Provider: f.provider,
-		Clock:    fixedClock{},
-		IDs:      &countingIDs{},
-		Log:      slog.New(slog.NewJSONHandler(f.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		Payments:       f.payments,
+		Refunds:        f.refunds,
+		Unit:           f.unit,
+		Orders:         f.orders,
+		Provider:       f.provider,
+		Clock:          fixedClock{},
+		IDs:            &countingIDs{},
+		Log:            slog.New(slog.NewJSONHandler(f.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		ReconcileAfter: reconcileAfter,
 	})
 	return f
 }
@@ -128,11 +135,17 @@ func viewIn(state domain.State) usecase.PaymentView {
 
 // expectUpdate makes the store keep payment and apply the change it is given to it, as a repository does.
 func (f *fixture) expectUpdate(payment *domain.Payment) {
-	f.payments.EXPECT().Update(gomock.Any(), payment.Stored().ID, gomock.Any()).DoAndReturn(
-		func(_ context.Context, _ string, change func(payment *domain.Payment) error) (*domain.Payment, error) {
-			if err := change(payment); err != nil {
-				return nil, err
-			}
-			return payment, nil
-		})
+	f.payments.EXPECT().Update(gomock.Any(), payment.Stored().ID, gomock.Any()).DoAndReturn(change(payment))
+}
+
+// change is a repository's Update of payment.
+func change(
+	payment *domain.Payment,
+) func(context.Context, string, func(*domain.Payment) error) (*domain.Payment, error) {
+	return func(_ context.Context, _ string, apply func(*domain.Payment) error) (*domain.Payment, error) {
+		if err := apply(payment); err != nil {
+			return nil, err
+		}
+		return payment, nil
+	}
 }

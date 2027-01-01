@@ -28,6 +28,7 @@ func (u *UnitOfWork) Do(ctx context.Context, work func(repositories usecase.Repo
 	return database.InTransaction(ctx, u.db, "payment unit of work", func(transaction pgx.Tx) error {
 		return work(usecase.Repositories{
 			Payments:      NewPaymentRepo(transaction),
+			Refunds:       NewRefundRepo(transaction),
 			WebhookEvents: NewWebhookEvents(transaction),
 			Events:        NewEvents(transaction),
 		})
