@@ -27,7 +27,7 @@ The module has no settings.
 - A reservation holds the items of one order, all or none of them, in one state:
 
   ```
-  held ──the order is placed──► ordered ──it is paid──► committed
+  held ──the order is placed──► ordered ──it is paid──► committed ──it is refunded──► restocked
     │                             │
     │ its time runs out           └──it is cancelled──► released
     ▼
@@ -35,17 +35,29 @@ The module has no settings.
   ```
 
   Units of a `held` or `ordered` reservation count as reserved; those of a `committed` one have left the
-  store.
+  store, and a refund puts them back on hand.
 - `held` means that nobody has seen the order yet. The job `inventory.release-expired` releases it once its
   time runs out, for a checkout that died before it wrote the order. It never touches an `ordered` one, which
   stays while the order can still be paid.
 - Events may arrive late, twice or out of order. A payment also commits a `held` reservation, since it implies
   the order. A state already past an event is left alone, and an event handled before changes nothing: its ID
   is recorded in `inventory_inbox` in the transaction of the change.
+- A refund implies a payment. One that arrives before it fails and is tried again until the reservation is
+  `committed`.
+- A change that takes a product from no available unit to at least one announces it, in the transaction of the
+  change: a count, a cancelled, expired or refunded order, and a checkout that failed after it reserved. A
+  product that had units available is not announced again.
 - A payment for a `released` reservation still takes the units off the stock, below 0 if need be: the
   customer has paid. It is logged at ERROR as `oversold` with the order's ID and counted, so staff can act.
 
 ## Events
+
+Published on the stream `events.inventory`, each written to `inventory_outbox` in the transaction of the
+change it announces and carried to Redis by the module's relay (`Relay()`). Delivery is at least once.
+
+| Type | When | Payload in `contract/` |
+|---|---|---|
+| `stock.available` | A product of which no unit was available has some | `StockAvailable`: the product and how many units are available |
 
 Read from the order module's stream `events.order` in the consumer group `inventory` (`Consumer()`, which
 `internal/app` runs). An event of another type is passed over; one that fails is tried again, and after
@@ -56,6 +68,7 @@ Read from the order module's stream `events.order` in the consumer group `invent
 | `order.placed` | The reservation is `ordered`: kept while the order can be paid |
 | `order.paid` | The reservation is `committed`: its units have left the store |
 | `order.cancelled` | The reservation is `released` |
+| `order.refunded` | The `committed` reservation is `restocked`: its units are on hand again |
 
 ## Tables
 
@@ -65,17 +78,21 @@ Read from the order module's stream `events.order` in the consumer group `invent
 `reservations_held_expires_at_idx` serves the job. `reservation_items`: `order_id`, `product_id` (together the
 primary key), `quantity`.
 
-`inventory_inbox`, the events handled, with the layout `internal/platform/inbox` asks for.
+`inventory_outbox`, the events to publish, and `inventory_inbox`, those already handled, with the layouts
+`internal/platform/outbox` and `internal/platform/inbox` ask for.
 
 Every write locks the reservation first and then the stock of its products in the order of their IDs, so
 checkouts that share products wait for each other and never deadlock.
 
 ## Public API
 
-- `contract/`: `Item` (product ID, quantity) and `OutOfStockError`, which names the products that lack stock.
+- `contract/`: the event above, `Item` (product ID, quantity) and `OutOfStockError`, which names the products
+  that lack stock. Standard library only.
 - `api.go`: `(*Module).API()` returns `API`. `Reserve(ctx, orderID, items, expiresAt)` holds the items, all
   or none; again for the same order, it changes nothing. `Release(ctx, orderID)` gives them back when the
   checkout fails before the order is placed.
+- `(*Module).Relay()` returns the component that publishes the events, `(*Module).Jobs()` the scheduled job
+  and `(*Module).Consumer()` the component that handles the events of orders; `internal/app` runs them.
 
 ## Metrics
 
@@ -91,8 +108,8 @@ checkouts that share products wait for each other and never deadlock.
 ## Reading order
 
 1. `domain/`: `stock.go`, `reservation.go`, then `errors.go`.
-2. `usecase/ports.go`, `reservation.go`, then `reserve.go` and `commit.go`.
+2. `usecase/ports.go`, `reservation.go`, then `reserve.go`, `commit.go` and `announce.go`.
 3. `gateway/postgres/`: `reservation_repo.go`, `reservation_create.go`, then `reservation_update.go`.
 4. `transport/rest/`, `transport/cron/` and `transport/event/`.
-5. `contract/contract.go` and `api.go`: what other modules see.
+5. `contract/` and `api.go`: what other modules see.
 6. `metered.go`, then `module.go`.

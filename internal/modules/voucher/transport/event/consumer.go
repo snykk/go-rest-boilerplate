@@ -27,6 +27,8 @@ type UseCases interface {
 	Redeem(ctx context.Context, event usecase.OrderEvent) (overused bool, err error)
 	// Cancel gives back the voucher of a cancelled order.
 	Cancel(ctx context.Context, event usecase.OrderEvent) error
+	// Return gives back the voucher of a refunded order, or fails until its payment was seen.
+	Return(ctx context.Context, event usecase.OrderEvent) error
 }
 
 // Handler handles the events about orders over the module's use cases. It is safe for concurrent use when they are.
@@ -48,9 +50,9 @@ func NewConsumer(
 		tracerProvider, meterProvider)
 }
 
-// Handle keeps the voucher of a placed order, uses up that of a paid one and gives back that of a cancelled one. It
-// returns nil for an event of any other type, which does not concern the module, and an error for a payload that is not
-// its type's and for a use case that fails, so the event is delivered again.
+// Handle keeps the voucher of a placed order, uses up that of a paid one and gives back that of a cancelled or refunded
+// one. It returns nil for an event of any other type, which does not concern the module, and an error for a payload
+// that is not its type's and for a use case that fails, so the event is delivered again.
 func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
 	switch record.Event.Type {
 	case contract.TypeOrderPlaced:
@@ -59,6 +61,8 @@ func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
 		return h.orderPaid(ctx, record.Event)
 	case contract.TypeOrderCancelled:
 		return h.orderCancelled(ctx, record.Event)
+	case contract.TypeOrderRefunded:
+		return h.orderRefunded(ctx, record.Event)
 	default:
 		return nil
 	}

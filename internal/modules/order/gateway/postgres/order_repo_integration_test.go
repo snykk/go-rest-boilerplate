@@ -11,6 +11,7 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/gateway/postgres"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
 )
 
@@ -35,31 +36,67 @@ func TestOrderRepoCreate(t *testing.T) {
 	}
 }
 
-// List pages through one account's orders, or through everyone's, newest first, each order with its own lines.
+// List pages through one account's orders, or through everyone's, in one state or in any, newest first, each order with
+// its own lines.
 func TestOrderRepoList(t *testing.T) {
 	repo := postgres.NewOrderRepo(newPool(t))
 	accountID, otherID := id.New(), id.New()
 	oldest := addOrder(t, repo, accountID, baseTime)
 	others := addOrder(t, repo, otherID, baseTime.Add(time.Minute))
 	newest := addOrder(t, repo, accountID, baseTime.Add(2*time.Minute))
+	for _, paid := range []string{oldest, others} {
+		if _, err := repo.Update(t.Context(), paid, payAt(baseTime)); err != nil {
+			t.Fatalf("Update = %v, want nil", err)
+		}
+	}
 
 	tCases := []struct {
 		name      string
-		account   string
-		limit     int
-		offset    int
+		query     usecase.OrderQuery
 		want      []string
 		wantTotal int
 	}{
-		{name: "an account's orders", account: accountID, limit: 10, want: []string{newest, oldest}, wantTotal: 2},
-		{name: "everyone's orders", limit: 10, want: []string{newest, others, oldest}, wantTotal: 3},
-		{name: "a page of everyone's", limit: 1, offset: 1, want: []string{others}, wantTotal: 3},
-		{name: "a page past the end", account: accountID, limit: 10, offset: 5, wantTotal: 2},
-		{name: "an account without orders", account: id.New(), limit: 10},
+		{
+			name:      "an account's orders",
+			query:     usecase.OrderQuery{AccountID: accountID, Limit: 10},
+			want:      []string{newest, oldest},
+			wantTotal: 2,
+		},
+		{
+			name:      "everyone's orders",
+			query:     usecase.OrderQuery{Limit: 10},
+			want:      []string{newest, others, oldest},
+			wantTotal: 3,
+		},
+		{
+			name:      "a page of everyone's",
+			query:     usecase.OrderQuery{Limit: 1, Offset: 1},
+			want:      []string{others},
+			wantTotal: 3,
+		},
+		{
+			name:      "everyone's paid orders",
+			query:     usecase.OrderQuery{State: domain.StatePaid, Limit: 10},
+			want:      []string{others, oldest},
+			wantTotal: 2,
+		},
+		{
+			name:      "a page of an account's paid orders",
+			query:     usecase.OrderQuery{AccountID: accountID, State: domain.StatePaid, Limit: 1},
+			want:      []string{oldest},
+			wantTotal: 1,
+		},
+		{name: "a state no order is in", query: usecase.OrderQuery{State: domain.StateShipped, Limit: 10}},
+		{
+			name:      "a page past the end",
+			query:     usecase.OrderQuery{AccountID: accountID, Limit: 10, Offset: 5},
+			wantTotal: 2,
+		},
+		{name: "an account without orders", query: usecase.OrderQuery{AccountID: id.New(), Limit: 10}},
 	}
 	for _, tc := range tCases {
 		t.Run(tc.name, func(t *testing.T) {
-			orders, total, err := repo.List(t.Context(), tc.account, tc.limit, tc.offset)
+			orders, total, err := repo.List(t.Context(), tc.query)
 			if err != nil {
 				t.Fatalf("List = %v, want nil", err)
 			}
@@ -68,9 +105,9 @@ func TestOrderRepoList(t *testing.T) {
 			for _, order := range orders {
 				stored := order.Stored()
 				got = append(got, stored.ID)
-				if len(stored.Lines) != 2 || len(stored.History) != 1 {
-					t.Errorf("order %s = %d lines, %d history entries, want 2, 1",
-						stored.ID, len(stored.Lines), len(stored.History))
+				if last := stored.History[len(stored.History)-1]; len(stored.Lines) != 2 || last.State != stored.State {
+					t.Errorf("order %s = %d lines, %s with %s last in its history, want 2 lines and the same state",
+						stored.ID, len(stored.Lines), stored.State, last.State)
 				}
 			}
 			if !slices.Equal(got, tc.want) || total != tc.wantTotal {
@@ -117,25 +154,66 @@ func TestOrderRepoUpdate(t *testing.T) {
 	}
 }
 
-// Update saves the payment of a paid order.
-func TestOrderRepoUpdatePaid(t *testing.T) {
+// Update saves the payment of a paid order, and the tracking of a shipped one.
+func TestOrderRepoUpdateFulfilled(t *testing.T) {
 	repo := postgres.NewOrderRepo(newPool(t))
-	orderID, paymentID := addOrder(t, repo, id.New(), baseTime), id.New()
+	orderID := addOrder(t, repo, id.New(), baseTime)
+	ship := func(order *domain.Order) error { return order.Ship("JNE 0042", baseTime.Add(time.Hour)) }
 
-	_, err := repo.Update(t.Context(), orderID, func(order *domain.Order) error {
-		order.Pay(paymentID, baseTime.Add(time.Minute))
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("Update = %v, want nil", err)
+	for _, change := range []func(order *domain.Order) error{payAt(baseTime.Add(time.Minute)), ship} {
+		if _, err := repo.Update(t.Context(), orderID, change); err != nil {
+			t.Fatalf("Update = %v, want nil", err)
+		}
 	}
 
 	stored, err := repo.ByID(t.Context(), orderID)
 	if err != nil {
 		t.Fatalf("ByID = %v, want nil", err)
 	}
-	if got := stored.Stored(); got.State != domain.StatePaid || got.PaymentID != paymentID || len(got.History) != 2 {
-		t.Errorf("order = %+v, want it paid by %s", got, paymentID)
+	got := stored.Stored()
+	if got.State != domain.StateShipped || got.PaymentID != "payment-1" || got.Tracking != "JNE 0042" ||
+		len(got.History) != 3 {
+		t.Errorf("order = %+v, want it paid by payment-1 and shipped as JNE 0042", got)
+	}
+}
+
+// HasDelivered finds a product in the account's own orders, from their delivery on.
+func TestOrderRepoHasDelivered(t *testing.T) {
+	repo := postgres.NewOrderRepo(newPool(t))
+	accountID := id.New()
+	orderID := addOrder(t, repo, accountID, baseTime)
+	order, err := repo.ByID(t.Context(), orderID)
+	if err != nil {
+		t.Fatalf("ByID = %v, want nil", err)
+	}
+	productID := order.Stored().Lines[1].ProductID
+	has := func(accountID, productID string) bool {
+		t.Helper()
+		delivered, err := repo.HasDelivered(t.Context(), accountID, productID)
+		if err != nil {
+			t.Fatalf("HasDelivered = %v, want nil", err)
+		}
+		return delivered
+	}
+
+	for _, step := range []struct {
+		name   string
+		change func(order *domain.Order) error
+		want   bool
+	}{
+		{name: "paid", change: payAt(baseTime)},
+		{name: "shipped", change: func(order *domain.Order) error { return order.Ship("JNE 0042", baseTime) }},
+		{name: "delivered", change: func(order *domain.Order) error { return order.Deliver(baseTime) }, want: true},
+	} {
+		if _, err := repo.Update(t.Context(), orderID, step.change); err != nil {
+			t.Fatalf("Update = %v, want nil", err)
+		}
+		if got := has(accountID, productID); got != step.want {
+			t.Errorf("a %s order: HasDelivered = %t, want %t", step.name, got, step.want)
+		}
+	}
+	if has(id.New(), productID) || has(accountID, id.New()) {
+		t.Error("HasDelivered = true for another account or another product, want false")
 	}
 }
 

@@ -96,6 +96,68 @@ func TestMailOrderCancellation(t *testing.T) {
 	}
 }
 
+// OrderShipment sends one email whose text and HTML both say how to follow the order. Markup in the tracking is escaped
+// in the HTML.
+func TestMailOrderShipment(t *testing.T) {
+	var sender mailer.Recorder
+	order := domain.ShippedOrder{ID: "order-1", Tracking: "JNE <0042>"}
+
+	if err := newMail(t, &sender).OrderShipment(t.Context(), ada, order); err != nil {
+		t.Fatalf("OrderShipment = %v, want nil", err)
+	}
+
+	got := oneMessage(t, sender.Messages(), "notification.order_shipment")
+	wantContains(t, "text", got.Text, "Hello Ada <3", "Your order order-1 is on its way", "JNE <0042>")
+	wantContains(t, "HTML", got.HTML, "Hello Ada &lt;3", "Your order order-1 is on its way", "JNE &lt;0042&gt;",
+		"because of an order you placed with "+service+".")
+}
+
+// OrderDelivery sends one email whose text and HTML both name the products that were delivered, and say that they can
+// be reviewed.
+func TestMailOrderDelivery(t *testing.T) {
+	var sender mailer.Recorder
+	order := domain.DeliveredOrder{ID: "order-1", Products: []string{"Mug & saucer", "Bowl"}}
+
+	if err := newMail(t, &sender).OrderDelivery(t.Context(), ada, order); err != nil {
+		t.Fatalf("OrderDelivery = %v, want nil", err)
+	}
+
+	got := oneMessage(t, sender.Messages(), "notification.order_delivery")
+	wantContains(t, "text", got.Text, "Hello Ada <3", "Your order order-1 was delivered", "- Mug & saucer\n- Bowl\n",
+		"You can now review what you received.")
+	wantContains(t, "HTML", got.HTML, "Hello Ada &lt;3", "Your order order-1 was delivered",
+		"<li>Mug &amp; saucer</li>", "<li>Bowl</li>", "You can now review what you received.", service)
+}
+
+// OrderRefund sends one email whose text and HTML both say which order was cancelled and what went back.
+func TestMailOrderRefund(t *testing.T) {
+	var sender mailer.Recorder
+	order := domain.RefundedOrder{ID: "order-1", Amount: 2250, Currency: "USD"}
+
+	if err := newMail(t, &sender).OrderRefund(t.Context(), ada, order); err != nil {
+		t.Fatalf("OrderRefund = %v, want nil", err)
+	}
+
+	got := oneMessage(t, sender.Messages(), "notification.order_refund")
+	wantContains(t, "text", got.Text, "Hello Ada <3", "Your order order-1 was cancelled", "USD 22.50 back to you")
+	wantContains(t, "HTML", got.HTML, "Hello Ada &lt;3", "Your order order-1 was cancelled", "USD 22.50", service)
+}
+
+// BackInStock sends one email whose text and HTML both name the product. The HTML says why it came, which is no
+// order.
+func TestMailBackInStock(t *testing.T) {
+	var sender mailer.Recorder
+
+	if err := newMail(t, &sender).BackInStock(t.Context(), ada, "Mug & saucer"); err != nil {
+		t.Fatalf("BackInStock = %v, want nil", err)
+	}
+
+	got := oneMessage(t, sender.Messages(), "notification.back_in_stock")
+	wantContains(t, "text", got.Text, "Hello Ada <3", "Mug & saucer is back in stock.")
+	wantContains(t, "HTML", got.HTML, "Hello Ada &lt;3", "Mug &amp; saucer</strong> is back in stock.",
+		"because you asked "+service+" to tell you about a product.")
+}
+
 // refusing is a mail server that takes nothing.
 type refusing struct{ err error }
 

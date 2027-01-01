@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"go.uber.org/mock/gomock"
 
@@ -25,12 +26,20 @@ var errDown = errors.New("dial tcp: connection refused")
 // ada is the customer of the account.
 var ada = domain.Customer{Name: "Ada", Email: "ada@example.com"}
 
-// fixture is the notification use cases over mocks, with what they log.
+var baseTime = time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+
+// fixedClock is always at baseTime.
+type fixedClock struct{}
+
+func (fixedClock) Now() time.Time { return baseTime }
+
+// fixture is the notification use cases over mocks, at baseTime, with what they log.
 type fixture struct {
 	customers *MockCustomers
 	products  *MockProducts
 	mail      *MockMail
 	inbox     *MockInbox
+	alerts    *MockAlertRepository
 	logs      *bytes.Buffer
 	useCases  *usecase.NotificationUsecase
 }
@@ -43,6 +52,7 @@ func newFixture(t *testing.T) *fixture {
 		products:  NewMockProducts(controller),
 		mail:      NewMockMail(controller),
 		inbox:     NewMockInbox(controller),
+		alerts:    NewMockAlertRepository(controller),
 		logs:      &bytes.Buffer{},
 	}
 	f.useCases = usecase.NewNotificationUsecase(usecase.Deps{
@@ -50,6 +60,8 @@ func newFixture(t *testing.T) *fixture {
 		Products:  f.products,
 		Mail:      f.mail,
 		Inbox:     f.inbox,
+		Alerts:    f.alerts,
+		Clock:     fixedClock{},
 		Log:       slog.New(slog.NewJSONHandler(f.logs, nil)),
 	})
 	return f

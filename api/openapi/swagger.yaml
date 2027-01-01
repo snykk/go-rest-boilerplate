@@ -301,6 +301,22 @@ definitions:
     - price
     - sku
     type: object
+  CreateReviewRequest:
+    properties:
+      body:
+        description: Body is 1 to 2000 characters.
+        example: Keeps the tea warm.
+        type: string
+      rating:
+        description: Rating is 1 to 5.
+        example: 5
+        maximum: 5
+        minimum: 1
+        type: integer
+    required:
+    - body
+    - rating
+    type: object
   CreateVoucherRequest:
     properties:
       code:
@@ -432,7 +448,11 @@ definitions:
         enum:
         - pending
         - paid
+        - shipped
+        - delivered
         - cancelled
+        - refund_pending
+        - refunded
         example: pending
         type: string
       subtotal:
@@ -441,6 +461,11 @@ definitions:
       total:
         example: 2250
         type: integer
+      tracking:
+        description: Tracking is how the shipment is followed; absent until the order
+          is shipped.
+        example: JNE 0123456789
+        type: string
       voucher_code:
         example: WELCOME10
         type: string
@@ -471,8 +496,9 @@ definitions:
       at:
         type: string
       note:
-        description: Note says why, such as expired, customer or staff for a cancelled
-          order, or why a payment failed; it may be empty.
+        description: |-
+          Note says why, such as expired, customer or staff for a cancelled order, or why a payment failed; it may be
+          empty.
         example: expired
         type: string
       state:
@@ -480,7 +506,11 @@ definitions:
         enum:
         - pending
         - paid
+        - shipped
+        - delivered
         - cancelled
+        - refund_pending
+        - refunded
         example: cancelled
         type: string
     type: object
@@ -730,6 +760,109 @@ definitions:
     - password
     - token
     type: object
+  Review:
+    properties:
+      author:
+        description: Author is the name of the customer when they wrote the review.
+        example: Ada Lovelace
+        type: string
+      body:
+        example: Keeps the tea warm.
+        type: string
+      created_at:
+        type: string
+      id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c60
+        type: string
+      product_id:
+        example: 0193f0a2-6c1e-7b3d-9a52-3f0f6a1d2c46
+        type: string
+      rating:
+        example: 5
+        type: integer
+    type: object
+  ReviewList:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/Review'
+        type: array
+      limit:
+        example: 20
+        type: integer
+      offset:
+        example: 0
+        type: integer
+      total:
+        description: Total is the number of the product's reviews.
+        example: 1
+        type: integer
+    type: object
+  SalesDay:
+    properties:
+      currency:
+        example: USD
+        type: string
+      day:
+        example: "2026-12-28"
+        format: date
+        type: string
+      net:
+        description: Net is the revenue less the refunds; it can be negative.
+        example: 42750
+        type: integer
+      orders:
+        description: Orders is how many orders were paid.
+        example: 12
+        type: integer
+      refunds:
+        example: 2250
+        type: integer
+      revenue:
+        example: 45000
+        type: integer
+    type: object
+  SalesReport:
+    properties:
+      days:
+        description: Days are the days with a sale or a refund, by day and then by
+          currency.
+        items:
+          $ref: '#/definitions/SalesDay'
+        type: array
+      from:
+        description: From and To are the first and the last day of the period.
+        example: "2026-12-01"
+        format: date
+        type: string
+      to:
+        example: "2026-12-30"
+        format: date
+        type: string
+      totals:
+        description: Totals add the days up, by currency.
+        items:
+          $ref: '#/definitions/SalesTotal'
+        type: array
+    type: object
+  SalesTotal:
+    properties:
+      currency:
+        example: USD
+        type: string
+      net:
+        example: 42750
+        type: integer
+      orders:
+        example: 12
+        type: integer
+      refunds:
+        example: 2250
+        type: integer
+      revenue:
+        example: 45000
+        type: integer
+    type: object
   SetCartItemRequest:
     properties:
       quantity:
@@ -749,6 +882,16 @@ definitions:
         type: integer
     required:
     - on_hand
+    type: object
+  ShipOrderRequest:
+    properties:
+      tracking:
+        description: 'Tracking is how the customer follows the shipment, from 1 to
+          100 characters: a carrier and its number, or a link.'
+        example: JNE 0123456789
+        type: string
+    required:
+    - tracking
     type: object
   Stock:
     properties:
@@ -2107,6 +2250,18 @@ paths:
     get:
       description: The caller's orders, newest first; staff get everyone's.
       parameters:
+      - description: Only the orders in this state
+        enum:
+        - pending
+        - paid
+        - shipped
+        - delivered
+        - cancelled
+        - refund_pending
+        - refunded
+        in: query
+        name: state
+        type: string
       - description: Page size; 0 or none means the server's default (20 unless configured),
           and a value above the server's maximum (100 unless configured) means the
           maximum
@@ -2169,8 +2324,10 @@ paths:
       - order
   /orders/{id}/cancel:
     post:
-      description: Cancels an order that is still pending. Its stock and its voucher
-        are given back shortly after.
+      description: Cancels an order that was not shipped. A pending one is cancelled
+        at once. A paid one is refund_pending until its money went back, and then
+        refunded. Its stock and its voucher are given back shortly after it is cancelled
+        or refunded.
       parameters:
       - description: Order ID (UUID)
         in: path
@@ -2199,6 +2356,44 @@ paths:
       security:
       - BearerAuth: []
       summary: Cancel an order
+      tags:
+      - order
+  /orders/{id}/deliver:
+    post:
+      description: Records that a shipped order reached its customer, who is emailed
+        shortly after.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: invalid_transition
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Deliver an order
       tags:
       - order
   /orders/{id}/payment:
@@ -2291,6 +2486,64 @@ paths:
       summary: Pay an order
       tags:
       - payment
+  /orders/{id}/ship:
+    post:
+      consumes:
+      - application/json
+      description: Records that a paid order left the store. Its customer is emailed
+        the tracking shortly after.
+      parameters:
+      - description: Order ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The shipment
+        in: body
+        name: shipment
+        required: true
+        schema:
+          $ref: '#/definitions/ShipOrderRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Order'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: invalid_transition
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Ship an order
+      tags:
+      - order
   /payments/webhook:
     post:
       consumes:
@@ -2542,6 +2795,103 @@ paths:
       summary: Replace a product
       tags:
       - catalog
+  /products/{id}/reviews:
+    get:
+      description: What customers who received the product say about it, newest first.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Page size; 0 or none means the server's default (20 unless configured),
+          and a value above the server's maximum (100 unless configured) means the
+          maximum
+        in: query
+        minimum: 0
+        name: limit
+        type: integer
+      - description: Reviews to skip
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ReviewList'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      summary: List the reviews of a product
+      tags:
+      - review
+    post:
+      consumes:
+      - application/json
+      description: Stores the caller's review of a product, once. The caller must
+        have an order with the product that was delivered. The review shows the name
+        of their account.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The review
+        in: body
+        name: review
+        required: true
+        schema:
+          $ref: '#/definitions/CreateReviewRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/Review'
+        "400":
+          description: malformed_json
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: review_not_allowed, or forbidden without the customer role
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+        "409":
+          description: review_exists
+          schema:
+            $ref: '#/definitions/Problem'
+        "413":
+          description: body_too_large
+          schema:
+            $ref: '#/definitions/Problem'
+        "422":
+          description: validation_failed
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Review a product
+      tags:
+      - review
   /products/{id}/stock:
     get:
       parameters:
@@ -2617,6 +2967,112 @@ paths:
       summary: Set the stock of a product
       tags:
       - inventory
+  /products/{id}/stock-alert:
+    delete:
+      description: Removes what the caller asked for with POST. It succeeds as well
+        when there is nothing to remove.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: 'not_found: the ID is not a UUID'
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Stop waiting for a product
+      tags:
+      - notification
+    post:
+      description: Emails the caller, once, the next time the product becomes available
+        after it was sold out. Asking again while waiting changes nothing.
+      parameters:
+      - description: Product ID (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+        "404":
+          description: not_found
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Ask for an email when a product is back in stock
+      tags:
+      - notification
+  /reports/sales:
+    get:
+      description: What the store sold and gave back on each day of a period and in
+        total, for staff. A day is one in UTC; one without a sale or a refund is left
+        out. Orders are counted on the day they were paid and refunds on the day the
+        money went back. Amounts are in the minor unit of their currency, and each
+        currency is counted on its own.
+      parameters:
+      - description: First day, such as 2026-12-01; without it the period has 30 days
+        format: date
+        in: query
+        name: from
+        type: string
+      - description: Last day; without it the period ends today. A period has at most
+          366 days
+        format: date
+        in: query
+        name: to
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/SalesReport'
+        "400":
+          description: invalid_query
+          schema:
+            $ref: '#/definitions/Problem'
+        "401":
+          description: unauthenticated
+          schema:
+            $ref: '#/definitions/Problem'
+        "403":
+          description: forbidden
+          schema:
+            $ref: '#/definitions/Problem'
+      security:
+      - BearerAuth: []
+      summary: Report the sales
+      tags:
+      - report
   /users/me:
     get:
       produces:

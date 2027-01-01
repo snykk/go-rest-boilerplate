@@ -19,6 +19,17 @@ func (s Stock) Available() int {
 	return max(0, s.OnHand-s.Reserved)
 }
 
+// StockUpdate is the stock of one product before and after a change.
+type StockUpdate struct {
+	Before Stock
+	After  Stock
+}
+
+// BecameAvailable reports whether the change took the product from no available unit to at least one.
+func (u StockUpdate) BecameAvailable() bool {
+	return u.Before.Available() == 0 && u.After.Available() > 0
+}
+
 // CheckOnHand returns ErrInvalidOnHand unless a count of onHand units is from 0 to 1,000,000.
 func CheckOnHand(onHand int) error {
 	if onHand < 0 || onHand > maxOnHand {

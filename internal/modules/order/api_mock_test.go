@@ -17,32 +17,47 @@ import (
 	gomock "go.uber.org/mock/gomock"
 )
 
-// MockPayableReader is a mock of PayableReader interface.
-type MockPayableReader struct {
+// MockOrderReader is a mock of OrderReader interface.
+type MockOrderReader struct {
 	ctrl     *gomock.Controller
-	recorder *MockPayableReaderMockRecorder
+	recorder *MockOrderReaderMockRecorder
 	isgomock struct{}
 }
 
-// MockPayableReaderMockRecorder is the mock recorder for MockPayableReader.
-type MockPayableReaderMockRecorder struct {
-	mock *MockPayableReader
+// MockOrderReaderMockRecorder is the mock recorder for MockOrderReader.
+type MockOrderReaderMockRecorder struct {
+	mock *MockOrderReader
 }
 
-// NewMockPayableReader creates a new mock instance.
-func NewMockPayableReader(ctrl *gomock.Controller) *MockPayableReader {
-	mock := &MockPayableReader{ctrl: ctrl}
-	mock.recorder = &MockPayableReaderMockRecorder{mock}
+// NewMockOrderReader creates a new mock instance.
+func NewMockOrderReader(ctrl *gomock.Controller) *MockOrderReader {
+	mock := &MockOrderReader{ctrl: ctrl}
+	mock.recorder = &MockOrderReaderMockRecorder{mock}
 	return mock
 }
 
 // EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockPayableReader) EXPECT() *MockPayableReaderMockRecorder {
+func (m *MockOrderReader) EXPECT() *MockOrderReaderMockRecorder {
 	return m.recorder
 }
 
+// HasDelivered mocks base method.
+func (m *MockOrderReader) HasDelivered(ctx context.Context, accountID, productID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasDelivered", ctx, accountID, productID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasDelivered indicates an expected call of HasDelivered.
+func (mr *MockOrderReaderMockRecorder) HasDelivered(ctx, accountID, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasDelivered", reflect.TypeOf((*MockOrderReader)(nil).HasDelivered), ctx, accountID, productID)
+}
+
 // Payable mocks base method.
-func (m *MockPayableReader) Payable(ctx context.Context, accountID, orderID string) (contract.Payable, error) {
+func (m *MockOrderReader) Payable(ctx context.Context, accountID, orderID string) (contract.Payable, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Payable", ctx, accountID, orderID)
 	ret0, _ := ret[0].(contract.Payable)
@@ -51,7 +66,7 @@ func (m *MockPayableReader) Payable(ctx context.Context, accountID, orderID stri
 }
 
 // Payable indicates an expected call of Payable.
-func (mr *MockPayableReaderMockRecorder) Payable(ctx, accountID, orderID any) *gomock.Call {
+func (mr *MockOrderReaderMockRecorder) Payable(ctx, accountID, orderID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Payable", reflect.TypeOf((*MockPayableReader)(nil).Payable), ctx, accountID, orderID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Payable", reflect.TypeOf((*MockOrderReader)(nil).Payable), ctx, accountID, orderID)
 }

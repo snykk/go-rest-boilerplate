@@ -60,7 +60,7 @@ func TestMarkOrderedOnce(t *testing.T) {
 			name: "an order with no reservation is an error",
 			mock: func(f *fixture) {
 				f.inbox.EXPECT().Seen(gomock.Any(), placed.ID).Return(false, nil)
-				f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).Return(domain.ErrReservationNotFound)
+				f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).Return(nil, domain.ErrReservationNotFound)
 			},
 			wantErr: domain.ErrReservationNotFound,
 		},

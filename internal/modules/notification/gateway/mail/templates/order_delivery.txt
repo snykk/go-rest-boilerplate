@@ -1,0 +1,9 @@
+Hello {{.Name}},
+
+Your order {{.OrderID}} was delivered:
+
+{{range .Products}}- {{.}}
+{{end}}
+You can now review what you received.
+
+Thank you for shopping with us.

@@ -9,6 +9,8 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/notification"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/payment"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/report"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/review"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/events"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
@@ -24,6 +26,8 @@ type modules struct {
 	voucher      *voucher.Module
 	order        *order.Module
 	payment      *payment.Module
+	report       *report.Module
+	review       *review.Module
 	notification *notification.Module
 }
 
@@ -51,13 +55,15 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Config: config.Catalog,
 	})
 	stock := inventory.New(inventory.Deps{
-		Pool:    deps.Pool,
-		Redis:   deps.Redis,
-		Streams: config.Stream,
-		Log:     deps.Log,
-		Tracers: deps.Telemetry.TracerProvider,
-		Meters:  deps.Telemetry.MeterProvider,
-		Catalog: products.API(),
+		Pool:      deps.Pool,
+		Redis:     deps.Redis,
+		Streams:   config.Stream,
+		Log:       deps.Log,
+		Tracers:   deps.Telemetry.TracerProvider,
+		Meters:    deps.Telemetry.MeterProvider,
+		Publisher: publisher,
+		Outbox:    config.Outbox,
+		Catalog:   products.API(),
 	})
 	carts := cart.New(cart.Deps{
 		Pool:    deps.Pool,
@@ -106,6 +112,22 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Order:     orders.API(),
 		Config:    config.Payment,
 	})
+	reports := report.New(report.Deps{
+		Pool:    deps.Pool,
+		Redis:   deps.Redis,
+		Streams: config.Stream,
+		Log:     deps.Log,
+		Tracers: deps.Telemetry.TracerProvider,
+		Meters:  deps.Telemetry.MeterProvider,
+	})
+	reviews := review.New(review.Deps{
+		Pool:    deps.Pool,
+		Log:     deps.Log,
+		Account: accounts.API(),
+		Catalog: products.API(),
+		Order:   orders.API(),
+		Config:  config.Review,
+	})
 	notifications, err := notification.New(notification.Deps{
 		Pool:    deps.Pool,
 		Redis:   deps.Redis,
@@ -131,6 +153,8 @@ func newModules(config Config, deps Deps) (modules, error) {
 		voucher:      vouchers,
 		order:        orders,
 		payment:      payments,
+		report:       reports,
+		review:       reviews,
 		notification: notifications,
 	}, nil
 }

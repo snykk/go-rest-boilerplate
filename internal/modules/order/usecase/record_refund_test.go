@@ -6,27 +6,62 @@ import (
 
 	"go.uber.org/mock/gomock"
 
+	"github.com/snykk/go-rest-boilerplate/internal/modules/order/contract"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/domain"
 )
 
-// RecordRefund notes on a cancelled order that the money went back, once however often the event comes.
+// RecordRefund makes an order that awaits its refund refunded and announces it with the amount that went back. On a
+// cancelled one it only notes it. Either happens once, however often the event comes.
 func TestRecordRefund(t *testing.T) {
-	f, order := newFixture(t), orderIn(domain.StateCancelled, baseTime)
-	before := len(order.Stored().History)
-	f.expectSeen(false, nil)
-	f.expectUpdate(order)
-	f.expectSeen(true, nil)
-
-	for range 2 {
-		if err := f.useCase.RecordRefund(t.Context(), paymentEvent); err != nil {
-			t.Fatalf("RecordRefund = %v, want nil", err)
-		}
+	tCases := []struct {
+		name      string
+		state     domain.State
+		announced bool
+		want      domain.HistoryEntry
+	}{
+		{
+			name:      "an order awaiting its refund",
+			state:     domain.StateRefundPending,
+			announced: true,
+			want:      domain.HistoryEntry{State: domain.StateRefunded, At: baseTime},
+		},
+		{
+			name:  "a cancelled order",
+			state: domain.StateCancelled,
+			want:  domain.HistoryEntry{State: domain.StateCancelled, Note: "payment refunded", At: baseTime},
+		},
 	}
 
-	history := order.Stored().History
-	want := domain.HistoryEntry{State: domain.StateCancelled, Note: "payment refunded", At: baseTime}
-	if len(history) != before+1 || history[before] != want {
-		t.Errorf("history = %+v, want %+v added", history, want)
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			f, order := newFixture(t), orderIn(tc.state, baseTime)
+			before := len(order.Stored().History)
+			f.expectSeen(false, nil)
+			f.expectUpdate(order)
+			if tc.announced {
+				f.events.EXPECT().Refunded(gomock.Any(), contract.OrderRefunded{
+					EventID:   "id-1",
+					OrderID:   orderID,
+					AccountID: accountID,
+					PaymentID: paymentEvent.PaymentID,
+					At:        baseTime,
+					Amount:    paymentEvent.Amount,
+					Currency:  "USD",
+				}).Return(nil)
+			}
+			f.expectSeen(true, nil)
+
+			for range 2 {
+				if err := f.useCase.RecordRefund(t.Context(), paymentEvent); err != nil {
+					t.Fatalf("RecordRefund = %v, want nil", err)
+				}
+			}
+
+			stored := order.Stored()
+			if stored.State != tc.want.State || len(stored.History) != before+1 || stored.History[before] != tc.want {
+				t.Errorf("order = %+v, want it %s with %+v added", stored, tc.want.State, tc.want)
+			}
+		})
 	}
 }
 
@@ -45,6 +80,15 @@ func TestRecordRefundErrors(t *testing.T) {
 				f.orders.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).Return(nil, domain.ErrOrderNotFound)
 			},
 			want: domain.ErrOrderNotFound,
+		},
+		{
+			name: "the event cannot be stored",
+			mock: func(f *fixture) {
+				f.expectSeen(false, nil)
+				f.expectUpdate(orderIn(domain.StateRefundPending, baseTime))
+				f.events.EXPECT().Refunded(gomock.Any(), gomock.Any()).Return(errStoreDown)
+			},
+			want: errStoreDown,
 		},
 	}
 

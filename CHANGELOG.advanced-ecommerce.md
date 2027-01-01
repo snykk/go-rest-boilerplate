@@ -20,6 +20,61 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+## [advanced-ecommerce/v0.6.3] - 2027-01-01
+
+The fourth release of the advanced example, still on master v0.6.1, brings the work after the payment. Staff ship
+and deliver orders and read what the store sold each day. A paid order can be cancelled until it is shipped, and
+its money, its stock and its voucher go back. Buyers review what they received, and a customer who waits for a
+product gets an email when it is back in stock. Five migrations run on an upgrade, and the old replicas of a
+running store are stopped before the new ones start.
+
+### Added
+
+- **Shipping and delivery**: staff ship a paid order with a tracking, `POST /v1/orders/{id}/ship`, and record
+  its delivery, `POST /v1/orders/{id}/deliver`. Its customer is emailed each time, and the order shows its
+  `tracking`. `GET /v1/orders` takes a `state`, so `?state=paid` is what staff have to ship.
+  ([69d30f6](https://github.com/snykk/go-rest-boilerplate/commit/69d30f626f2aeff9c406f4e8fe571d339c45fbbc),
+  [3da1f8b](https://github.com/snykk/go-rest-boilerplate/commit/3da1f8bb8035ecc5fd62a15060343d519fb2ff45))
+- **Cancelling a paid order**: `POST /v1/orders/{id}/cancel` also cancels an order that is paid and not shipped
+  yet. It is `refund_pending` until its money went back, and then `refunded`: its stock is on sale again, its
+  voucher can be used again, and its customer is emailed. While the provider makes no refunds,
+  `GET /v1/orders?state=refund_pending` shows staff what is still owed. **When you upgrade a running store, stop
+  its old replicas before you start the new ones**: an old one takes the new event `order.refunded` for one it
+  need not handle, and the stock and the voucher of that order would not be given back.
+  ([96f36e8](https://github.com/snykk/go-rest-boilerplate/commit/96f36e8c6220ff4b07a9f87c68d0c7c1fd0bd862),
+  [7e30fb1](https://github.com/snykk/go-rest-boilerplate/commit/7e30fb1f84becc6de67bb1d669b6892bf33850fb),
+  [7318b60](https://github.com/snykk/go-rest-boilerplate/commit/7318b603cdb5369f0f561a65cf7e933091880faf))
+- **Sales report**: `GET /v1/reports/sales?from=&to=` shows staff the orders, the revenue, the refunds and the net
+  of each day in UTC, and their totals, for 30 days up to today unless they ask for others. The new module
+  `report` keeps it from the events `order.paid` and `order.refunded`. In a store that is upgraded it starts
+  with the sales that `events.order` still holds, about the last `STREAM_MAX_LEN` events; there is no import of
+  older ones.
+  ([018ed8d](https://github.com/snykk/go-rest-boilerplate/commit/018ed8dfef33780ec0a7627e3704ecd460a8c9ed))
+- **Product reviews**: a customer who received a product reviews it once, with a rating of 1 to 5 and a text,
+  `POST /v1/products/{id}/reviews`, and anyone reads the reviews, `GET /v1/products/{id}/reviews`, with the
+  author's name and never the account's ID. The email about a delivery invites to it. The new module `review`
+  asks `order` whether the product was delivered, and is set with `REVIEW_DEFAULT_PAGE_SIZE` and
+  `REVIEW_MAX_PAGE_SIZE`.
+  ([3aee021](https://github.com/snykk/go-rest-boilerplate/commit/3aee021ab547748d5ac1b9545540960c2b5fe8d9))
+- **Back in stock**: a customer asks for an email when a product is back in stock,
+  `POST /v1/products/{id}/stock-alert`, or no longer, `DELETE` on the same path. `inventory` now publishes
+  `stock.available` on the new stream `events.inventory` whenever a product goes from no available unit to some:
+  a count, a cancelled, expired or refunded order, or a checkout that failed. The new job
+  `notification.stock-alerts` then sends each customer one email, 100 a minute at most, and tries one that
+  fails again every 5 minutes for 24 hours.
+  ([61ea276](https://github.com/snykk/go-rest-boilerplate/commit/61ea2765be667a70df10cb0c99e2e5cdf140f468),
+  [99195f3](https://github.com/snykk/go-rest-boilerplate/commit/99195f3f2121a3135142b445f97bcacc16385f76))
+- **Operations in the README**: how a cancelled paid order gives everything back, and three flows to try: an
+  order shipped, delivered and reviewed, a paid order cancelled, and a product that is back in stock.
+  ([88030cb](https://github.com/snykk/go-rest-boilerplate/commit/88030cbf11416f9fb5ed7ebbb28373517908a89d))
+
+### Fixed
+
+- **Emails about orders that came more than once**: an email is recorded as sent also when the mail server took
+  so long that the time of its event, `STREAM_HANDLER_TIMEOUT`, is over. Before, the event was handled again and
+  its customer got the same email up to five times.
+  ([8de1e9c](https://github.com/snykk/go-rest-boilerplate/commit/8de1e9c5aab88478008f6670537f3d11849b576f))
+
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 
 The third release of the advanced example, still on master v0.6.1, takes care of the payments that go wrong. One
@@ -162,6 +217,7 @@ webhook never comes, and shipping are for later releases of the line.
   `ReverseProxy`. `golang.org/x/crypto` follows to v0.60.0.
   ([3a1d14a](https://github.com/snykk/go-rest-boilerplate/commit/3a1d14a37ec97109899acc43914f7ec0e44e2872))
 
+[advanced-ecommerce/v0.6.3]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.2...advanced-ecommerce/v0.6.3
 [advanced-ecommerce/v0.6.2]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.1...advanced-ecommerce/v0.6.2
 [advanced-ecommerce/v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.0...advanced-ecommerce/v0.6.1
 [advanced-ecommerce/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...advanced-ecommerce/v0.6.0

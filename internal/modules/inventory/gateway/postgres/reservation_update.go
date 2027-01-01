@@ -13,12 +13,14 @@ import (
 
 // Update applies change to the reservation of the order and saves it, with what it does to the stock, while it holds
 // the reservation's row lock. It runs in a transaction of its own, or in a savepoint when the repository runs on a
-// transaction. It returns domain.ErrReservationNotFound when the order, whose ID is a UUID, has no reservation, and
-// change's error with nothing saved.
+// transaction. It returns the stock of each product it changed, in the order of their IDs. When the order, whose ID is
+// a UUID, has no reservation it returns domain.ErrReservationNotFound, and when change fails its error, with nothing
+// saved.
 func (r *ReservationRepo) Update(
 	ctx context.Context, orderID string, change func(reservation *domain.Reservation) error,
-) error {
-	return database.InTransaction(ctx, r.db, "change reservation", func(transaction pgx.Tx) error {
+) ([]domain.StockUpdate, error) {
+	var updates []domain.StockUpdate
+	err := database.InTransaction(ctx, r.db, "change reservation", func(transaction pgx.Tx) error {
 		reservation, err := lockReservation(ctx, transaction, orderID)
 		if err != nil {
 			return err
@@ -40,11 +42,17 @@ func (r *ReservationRepo) Update(
 		if stockChange == (domain.StockChange{}) {
 			return nil
 		}
-		if _, err := lockStock(ctx, transaction, saved.Items); err != nil {
+		locked, err := lockStock(ctx, transaction, saved.Items)
+		if err != nil {
 			return err
 		}
-		return applyStock(ctx, transaction, saved.Items, stockChange)
+		updates, err = applyStock(ctx, transaction, locked, saved.Items, stockChange)
+		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return updates, nil
 }
 
 func lockReservation(ctx context.Context, transaction pgx.Tx, orderID string) (*domain.Reservation, error) {

@@ -10,6 +10,7 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/modules/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/payment"
+	"github.com/snykk/go-rest-boilerplate/internal/modules/review"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/voucher"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/config"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/idempotency"
@@ -50,6 +51,7 @@ type Config struct {
 	Voucher     voucher.Config
 	Order       order.Config
 	Payment     payment.Config
+	Review      review.Config
 }
 
 // LoadConfig reads every setting from source, the platform's (see config.FromEnv), each platform package's and
@@ -71,9 +73,10 @@ func LoadConfig(source config.Source) (Config, error) {
 	vouchers, vouchersErr := voucher.LoadConfig(source)
 	orders, ordersErr := order.LoadConfig(source)
 	payments, paymentsErr := payment.LoadConfig(source)
+	reviews, reviewsErr := review.LoadConfig(source)
 	secretsErr := refuseDevelopmentSecrets(source)
 	err := errors.Join(platformErr, redisErr, outboxErr, streamsErr, leasesErr, limitsErr, idempotencyErr, mailErr,
-		articlesErr, accountsErr, productsErr, cartsErr, vouchersErr, ordersErr, paymentsErr, secretsErr)
+		articlesErr, accountsErr, productsErr, cartsErr, vouchersErr, ordersErr, paymentsErr, reviewsErr, secretsErr)
 	if err != nil {
 		return Config{}, err
 	}
@@ -93,6 +96,7 @@ func LoadConfig(source config.Source) (Config, error) {
 		Voucher:     vouchers,
 		Order:       orders,
 		Payment:     payments,
+		Review:      reviews,
 	}, nil
 }
 

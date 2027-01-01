@@ -50,6 +50,7 @@ func (r *ReservationRepo) Create(ctx context.Context, reservation *domain.Reserv
 		if err != nil {
 			return errstack.Wrap(err, "insert reservation items")
 		}
-		return applyStock(ctx, transaction, stored.Items, domain.StockChangeBetween("", stored.State))
+		_, err = applyStock(ctx, transaction, stock, stored.Items, domain.StockChangeBetween("", stored.State))
+		return err
 	})
 }

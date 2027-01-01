@@ -10,15 +10,31 @@ type StockView struct {
 	Available int
 }
 
+// StockDeps are the ports a StockUsecase works with.
+type StockDeps struct {
+	Stock    StockRepository
+	Products Products
+	Unit     UnitOfWork
+	Clock    Clock
+	IDs      IDGenerator
+}
+
 // StockUsecase runs the use cases on the stock of products. It is safe for concurrent use when its ports are.
 type StockUsecase struct {
 	stock    StockRepository
 	products Products
+	unit     UnitOfWork
+	announce announcer
 }
 
-// NewStockUsecase returns a StockUsecase working with the given ports.
-func NewStockUsecase(stock StockRepository, products Products) *StockUsecase {
-	return &StockUsecase{stock: stock, products: products}
+// NewStockUsecase returns a StockUsecase working with deps.
+func NewStockUsecase(deps StockDeps) *StockUsecase {
+	return &StockUsecase{
+		stock:    deps.Stock,
+		products: deps.Products,
+		unit:     deps.Unit,
+		announce: announcer{clock: deps.Clock, ids: deps.IDs},
+	}
 }
 
 func stockViewOf(stock domain.Stock) StockView {

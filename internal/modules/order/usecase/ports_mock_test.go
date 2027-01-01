@@ -88,10 +88,25 @@ func (mr *MockOrderRepositoryMockRecorder) Expired(ctx, now, limit any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Expired", reflect.TypeOf((*MockOrderRepository)(nil).Expired), ctx, now, limit)
 }
 
-// List mocks base method.
-func (m *MockOrderRepository) List(ctx context.Context, accountID string, limit, offset int) ([]domain.Order, int, error) {
+// HasDelivered mocks base method.
+func (m *MockOrderRepository) HasDelivered(ctx context.Context, accountID, productID string) (bool, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "List", ctx, accountID, limit, offset)
+	ret := m.ctrl.Call(m, "HasDelivered", ctx, accountID, productID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasDelivered indicates an expected call of HasDelivered.
+func (mr *MockOrderRepositoryMockRecorder) HasDelivered(ctx, accountID, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasDelivered", reflect.TypeOf((*MockOrderRepository)(nil).HasDelivered), ctx, accountID, productID)
+}
+
+// List mocks base method.
+func (m *MockOrderRepository) List(ctx context.Context, query usecase.OrderQuery) ([]domain.Order, int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "List", ctx, query)
 	ret0, _ := ret[0].([]domain.Order)
 	ret1, _ := ret[1].(int)
 	ret2, _ := ret[2].(error)
@@ -99,9 +114,9 @@ func (m *MockOrderRepository) List(ctx context.Context, accountID string, limit,
 }
 
 // List indicates an expected call of List.
-func (mr *MockOrderRepositoryMockRecorder) List(ctx, accountID, limit, offset any) *gomock.Call {
+func (mr *MockOrderRepositoryMockRecorder) List(ctx, query any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockOrderRepository)(nil).List), ctx, accountID, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "List", reflect.TypeOf((*MockOrderRepository)(nil).List), ctx, query)
 }
 
 // Update mocks base method.
@@ -157,6 +172,20 @@ func (mr *MockEventsMockRecorder) Cancelled(ctx, event any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Cancelled", reflect.TypeOf((*MockEvents)(nil).Cancelled), ctx, event)
 }
 
+// Delivered mocks base method.
+func (m *MockEvents) Delivered(ctx context.Context, event contract.OrderDelivered) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delivered", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Delivered indicates an expected call of Delivered.
+func (mr *MockEventsMockRecorder) Delivered(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delivered", reflect.TypeOf((*MockEvents)(nil).Delivered), ctx, event)
+}
+
 // Paid mocks base method.
 func (m *MockEvents) Paid(ctx context.Context, event contract.OrderPaid) error {
 	m.ctrl.T.Helper()
@@ -197,6 +226,34 @@ func (m *MockEvents) RefundRequested(ctx context.Context, event contract.OrderRe
 func (mr *MockEventsMockRecorder) RefundRequested(ctx, event any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RefundRequested", reflect.TypeOf((*MockEvents)(nil).RefundRequested), ctx, event)
+}
+
+// Refunded mocks base method.
+func (m *MockEvents) Refunded(ctx context.Context, event contract.OrderRefunded) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Refunded", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Refunded indicates an expected call of Refunded.
+func (mr *MockEventsMockRecorder) Refunded(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Refunded", reflect.TypeOf((*MockEvents)(nil).Refunded), ctx, event)
+}
+
+// Shipped mocks base method.
+func (m *MockEvents) Shipped(ctx context.Context, event contract.OrderShipped) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Shipped", ctx, event)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Shipped indicates an expected call of Shipped.
+func (mr *MockEventsMockRecorder) Shipped(ctx, event any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Shipped", reflect.TypeOf((*MockEvents)(nil).Shipped), ctx, event)
 }
 
 // MockInbox is a mock of Inbox interface.
