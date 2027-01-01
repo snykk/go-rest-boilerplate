@@ -67,6 +67,7 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Tracers: deps.Telemetry.TracerProvider,
 		Meters:  deps.Telemetry.MeterProvider,
 		Catalog: products.API(),
+		Config:  config.Cart,
 	})
 	vouchers := voucher.New(voucher.Deps{
 		Pool:    deps.Pool,

@@ -58,6 +58,21 @@ func (mr *MockCartRepositoryMockRecorder) ByAccount(ctx, accountID any) *gomock.
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ByAccount", reflect.TypeOf((*MockCartRepository)(nil).ByAccount), ctx, accountID)
 }
 
+// RemoveStale mocks base method.
+func (m *MockCartRepository) RemoveStale(ctx context.Context, before time.Time, limit int) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveStale", ctx, before, limit)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveStale indicates an expected call of RemoveStale.
+func (mr *MockCartRepositoryMockRecorder) RemoveStale(ctx, before, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveStale", reflect.TypeOf((*MockCartRepository)(nil).RemoveStale), ctx, before, limit)
+}
+
 // Update mocks base method.
 func (m *MockCartRepository) Update(ctx context.Context, accountID string, change func(*domain.Cart) error) (*domain.Cart, error) {
 	m.ctrl.T.Helper()

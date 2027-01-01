@@ -33,7 +33,8 @@ func NewService(config Config, deps Deps) (*Service, error) {
 		return nil, err
 	}
 
-	jobs := slices.Concat(featureModules.inventory.Jobs(), featureModules.voucher.Jobs(), featureModules.order.Jobs())
+	jobs := slices.Concat(featureModules.inventory.Jobs(), featureModules.cart.Jobs(), featureModules.voucher.Jobs(),
+		featureModules.order.Jobs())
 	return &Service{
 		handler: newHandler(config, deps, featureModules),
 		modules: featureModules,

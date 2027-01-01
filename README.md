@@ -390,6 +390,7 @@ counts as unset.
 | `CATALOG_CACHE_TTL` | `60s` | How long a cached product or first page of a category lives |
 | `CATALOG_DEFAULT_PAGE_SIZE` | `20` | Products in a list that asks for no `limit` |
 | `CATALOG_MAX_PAGE_SIZE` | `100` | The most products a list returns; not below `CATALOG_DEFAULT_PAGE_SIZE` |
+| `CART_TTL` | `720h` | How long a cart is kept after its last change |
 | `VOUCHER_DEFAULT_PAGE_SIZE` | `20` | Vouchers in a list that asks for no `limit` |
 | `VOUCHER_MAX_PAGE_SIZE` | `100` | The most vouchers a list returns; not below `VOUCHER_DEFAULT_PAGE_SIZE` |
 | `ORDER_PAYMENT_WINDOW` | `15m` | How long a customer has to pay an order before it is cancelled; at least `1m` |

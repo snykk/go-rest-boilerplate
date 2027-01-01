@@ -12,10 +12,12 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart/gateway/catalog"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart/gateway/postgres"
+	cartcron "github.com/snykk/go-rest-boilerplate/internal/modules/cart/transport/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart/transport/event"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart/transport/rest"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/clock"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/lifecycle"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
@@ -32,13 +34,16 @@ type Deps struct {
 	Meters  metric.MeterProvider
 	// Catalog tells what the store sells and at what price: the catalog module's API.
 	Catalog catalog.API
+	Config  Config
 }
 
-// Module serves the cart endpoints, the API other modules call and the module's reaction to orders.
+// Module serves the cart endpoints and the API other modules call, and has the module's scheduled job and its reaction to
+// orders.
 type Module struct {
 	rest     *rest.Handler
 	carts    *usecase.CartUsecase
 	consumer *stream.Consumer
+	log      *slog.Logger
 }
 
 // New builds the cart module over deps.
@@ -48,10 +53,12 @@ func New(deps Deps) *Module {
 		Unit:     postgres.NewUnitOfWork(deps.Pool),
 		Products: catalog.NewProducts(deps.Catalog),
 		Clock:    clock.Real{},
+		TTL:      deps.Config.TTL,
 	})
 	return &Module{
 		rest:     rest.NewHandler(carts, deps.Log),
 		carts:    carts,
+		log:      deps.Log,
 		consumer: event.NewConsumer(deps.Redis, carts, deps.Streams, deps.Log, deps.Tracers, deps.Meters),
 	}
 }
@@ -59,6 +66,11 @@ func New(deps Deps) *Module {
 // API returns what other modules may call on the cart module.
 func (m *Module) API() *API {
 	return NewAPI(m.carts)
+}
+
+// Jobs returns the module's scheduled jobs, for the application's cron runner.
+func (m *Module) Jobs() []cron.Job {
+	return []cron.Job{cartcron.RemoveStaleCarts(m.carts, m.log)}
 }
 
 // Consumer returns the component that applies what happens to orders to the carts they came from, until its context

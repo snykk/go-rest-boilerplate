@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"time"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/cart/domain"
 )
@@ -32,6 +33,8 @@ type Deps struct {
 	Unit     UnitOfWork
 	Products Products
 	Clock    Clock
+	// TTL is how long a cart is kept after its last change.
+	TTL time.Duration
 }
 
 // CartUsecase runs the use cases on carts. It is safe for concurrent use when its ports are.
@@ -40,11 +43,18 @@ type CartUsecase struct {
 	unit     UnitOfWork
 	products Products
 	clock    Clock
+	ttl      time.Duration
 }
 
 // NewCartUsecase returns a CartUsecase working with deps.
 func NewCartUsecase(deps Deps) *CartUsecase {
-	return &CartUsecase{carts: deps.Carts, unit: deps.Unit, products: deps.Products, clock: deps.Clock}
+	return &CartUsecase{
+		carts:    deps.Carts,
+		unit:     deps.Unit,
+		products: deps.Products,
+		clock:    deps.Clock,
+		ttl:      deps.TTL,
+	}
 }
 
 // price returns the view of cart at the catalog's prices now.
