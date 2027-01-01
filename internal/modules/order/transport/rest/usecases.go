@@ -19,9 +19,13 @@ type UseCases interface {
 	// GetOrder returns an order the caller may see.
 	GetOrder(ctx context.Context, caller usecase.Caller, orderID string) (usecase.OrderView, error)
 	// ListOrders returns a page of the orders the caller may see.
-	ListOrders(ctx context.Context, caller usecase.Caller, limit, offset int) (usecase.OrderPage, error)
+	ListOrders(ctx context.Context, caller usecase.Caller, input usecase.ListInput) (usecase.OrderPage, error)
 	// CancelOrder cancels a pending order for the caller.
 	CancelOrder(ctx context.Context, caller usecase.Caller, orderID string) (usecase.OrderView, error)
+	// ShipOrder records that a paid order left the store.
+	ShipOrder(ctx context.Context, orderID, tracking string) (usecase.OrderView, error)
+	// DeliverOrder records that a shipped order reached its customer.
+	DeliverOrder(ctx context.Context, orderID string) (usecase.OrderView, error)
 }
 
 var _ UseCases = (*usecase.OrderUsecase)(nil)

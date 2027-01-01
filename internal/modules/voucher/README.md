@@ -39,19 +39,21 @@ Read by `config.go`; the application reports an invalid value at start-up.
 - An order holds one use of one voucher, in one state, with the discount it was given:
 
   ```
-  held ──the order is placed──► ordered ──it is paid──► redeemed
+  held ──the order is placed──► ordered ──it is paid──► redeemed ──it is refunded──► returned
     │                             │
     │ its time runs out           └──it is cancelled──► released
     ▼
   released
   ```
 
-  Every hold but a `released` one counts against the quota and the account's limit.
+  Every hold but a `released` and a `returned` one counts against the quota and the account's limit, so a
+  customer whose order was refunded can use the voucher again.
 - `held` means that nobody has seen the order yet. The job `voucher.release-expired` releases it once its time
   runs out, for a checkout that died before it wrote the order. It never touches an `ordered` one, which stays
   while the order can still be paid.
 - A payment redeems the use even when it had been released, since the customer paid the discounted price. The
   voucher may then be used beyond its quota: that is logged at ERROR as `voucher overused` and counted.
+- A refund implies a payment. One that arrives before it fails and is tried again until the use is `redeemed`.
 - An event about an order is applied once, however often it is delivered, and one about an order with no
   voucher changes nothing.
 
@@ -66,6 +68,7 @@ Read from the order module's stream `events.order` in the consumer group `vouche
 | `order.placed` | The use is `ordered`: kept while the order can be paid |
 | `order.paid` | The use is `redeemed` |
 | `order.cancelled` | The use is `released` |
+| `order.refunded` | The `redeemed` use is `returned` |
 
 ## Schema
 

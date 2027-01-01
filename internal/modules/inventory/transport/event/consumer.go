@@ -27,6 +27,8 @@ type UseCases interface {
 	Commit(ctx context.Context, event usecase.OrderEvent) (oversold bool, err error)
 	// Cancel gives back the units of a cancelled order.
 	Cancel(ctx context.Context, event usecase.OrderEvent) error
+	// Restock gives back the units of a refunded order, or fails until its payment was seen.
+	Restock(ctx context.Context, event usecase.OrderEvent) error
 }
 
 // Handler handles the events about orders over the module's use cases. It is safe for concurrent use when they are.
@@ -49,8 +51,8 @@ func NewConsumer(
 }
 
 // Handle keeps the stock of a placed order, takes that of a paid one out of the store and gives back that of a
-// cancelled one. It returns nil for an event of any other type, which does not concern the module, and an error for a
-// payload that is not its type's and for a use case that fails, so the event is delivered again.
+// cancelled or refunded one. It returns nil for an event of any other type, which does not concern the module, and an
+// error for a payload that is not its type's and for a use case that fails, so the event is delivered again.
 func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
 	switch record.Event.Type {
 	case contract.TypeOrderPlaced:
@@ -59,6 +61,8 @@ func (h *Handler) Handle(ctx context.Context, record stream.Record) error {
 		return h.orderPaid(ctx, record.Event)
 	case contract.TypeOrderCancelled:
 		return h.orderCancelled(ctx, record.Event)
+	case contract.TypeOrderRefunded:
+		return h.orderRefunded(ctx, record.Event)
 	default:
 		return nil
 	}

@@ -1753,6 +1753,21 @@ const docTemplate = `{
                 "summary": "List orders",
                 "parameters": [
                     {
+                        "enum": [
+                            "pending",
+                            "paid",
+                            "shipped",
+                            "delivered",
+                            "cancelled",
+                            "refund_pending",
+                            "refunded"
+                        ],
+                        "type": "string",
+                        "description": "Only the orders in this state",
+                        "name": "state",
+                        "in": "query"
+                    },
+                    {
                         "minimum": 0,
                         "type": "integer",
                         "description": "Page size; 0 or none means the server's default (20 unless configured), and a value above the server's maximum (100 unless configured) means the maximum",
@@ -1841,7 +1856,7 @@ const docTemplate = `{
         },
         "/orders/{id}/cancel": {
             "post": {
-                "description": "Cancels an order that is still pending. Its stock and its voucher are given back shortly after.",
+                "description": "Cancels an order that was not shipped. A pending one is cancelled at once. A paid one is refund_pending until its money went back, and then refunded. Its stock and its voucher are given back shortly after it is cancelled or refunded.",
                 "produces": [
                     "application/json"
                 ],
@@ -1873,6 +1888,64 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "not_found, also for another customer's order",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "invalid_transition",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/orders/{id}/deliver": {
+            "post": {
+                "description": "Records that a shipped order reached its customer, who is emailed shortly after.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "order"
+                ],
+                "summary": "Deliver an order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Order"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
                         "schema": {
                             "$ref": "#/definitions/Problem"
                         }
@@ -2011,6 +2084,94 @@ const docTemplate = `{
                     },
                     "503": {
                         "description": "payment_provider_unavailable or unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/orders/{id}/ship": {
+            "post": {
+                "description": "Records that a paid order left the store. Its customer is emailed the tracking shortly after.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "order"
+                ],
+                "summary": "Ship an order",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Order ID (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The shipment",
+                        "name": "shipment",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ShipOrderRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Order"
+                        }
+                    },
+                    "400": {
+                        "description": "malformed_json",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "unauthenticated",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "not_found",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "409": {
+                        "description": "invalid_transition",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "body_too_large",
+                        "schema": {
+                            "$ref": "#/definitions/Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "validation_failed",
                         "schema": {
                             "$ref": "#/definitions/Problem"
                         }
@@ -3248,7 +3409,11 @@ const docTemplate = `{
                     "enum": [
                         "pending",
                         "paid",
-                        "cancelled"
+                        "shipped",
+                        "delivered",
+                        "cancelled",
+                        "refund_pending",
+                        "refunded"
                     ],
                     "example": "pending"
                 },
@@ -3259,6 +3424,11 @@ const docTemplate = `{
                 "total": {
                     "type": "integer",
                     "example": 2250
+                },
+                "tracking": {
+                    "description": "Tracking is how the shipment is followed; absent until the order is shipped.",
+                    "type": "string",
+                    "example": "JNE 0123456789"
                 },
                 "voucher_code": {
                     "type": "string",
@@ -3302,7 +3472,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "note": {
-                    "description": "Note says why, such as expired, customer or staff for a cancelled order, or why a payment failed; it may be empty.",
+                    "description": "Note says why, such as expired, customer or staff for a cancelled order, or why a payment failed; it may be\nempty.",
                     "type": "string",
                     "example": "expired"
                 },
@@ -3312,7 +3482,11 @@ const docTemplate = `{
                     "enum": [
                         "pending",
                         "paid",
-                        "cancelled"
+                        "shipped",
+                        "delivered",
+                        "cancelled",
+                        "refund_pending",
+                        "refunded"
                     ],
                     "example": "cancelled"
                 }
@@ -3682,6 +3856,19 @@ const docTemplate = `{
                     "description": "OnHand is the number of units in the store, from 0 to 1000000, those reserved for unpaid orders included.",
                     "type": "integer",
                     "example": 10
+                }
+            }
+        },
+        "ShipOrderRequest": {
+            "type": "object",
+            "required": [
+                "tracking"
+            ],
+            "properties": {
+                "tracking": {
+                    "description": "Tracking is how the customer follows the shipment, from 1 to 100 characters: a carrier and its number, or a link.",
+                    "type": "string",
+                    "example": "JNE 0123456789"
                 }
             }
         },

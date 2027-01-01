@@ -21,12 +21,14 @@ func (s *shop) startWorkers(t *testing.T) {
 }
 
 // settle waits until every event stored so far, and those that come of them, are published and handled by the groups
-// that read them. It looks at the payments' events again after the orders', which cause some of them.
+// that read them. It looks at the payments' and the orders' events twice, since those of each cause some of the
+// other's.
 func (s *shop) settle(t *testing.T) {
 	t.Helper()
 	eventually(t, "no event waiting and no group behind", func() bool {
 		payments := func() bool { return s.sent(t, "payment_outbox") && s.caughtUp(t, paymentcontract.Stream, 1) }
-		return payments() && s.sent(t, "order_outbox") && s.caughtUp(t, contract.Stream, 5) && payments()
+		orders := func() bool { return s.sent(t, "order_outbox") && s.caughtUp(t, contract.Stream, 5) }
+		return payments() && orders() && payments() && orders()
 	})
 }
 

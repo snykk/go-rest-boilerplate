@@ -10,13 +10,14 @@ import (
 type ReservationState string
 
 // The states of a reservation. A held one may still lose its order, because the checkout that made it died; an
-// ordered one belongs to an order that can still be paid. Committed and released are final, except that a payment
-// commits a released one.
+// ordered one belongs to an order that can still be paid. A committed one is sold, until its order is refunded.
+// Released and restocked are final, except that a payment commits a released one.
 const (
 	StateHeld      ReservationState = "held"
 	StateOrdered   ReservationState = "ordered"
 	StateCommitted ReservationState = "committed"
 	StateReleased  ReservationState = "released"
+	StateRestocked ReservationState = "restocked"
 )
 
 // Item is a quantity of one product.
@@ -93,13 +94,27 @@ func (r *Reservation) MarkOrdered() {
 }
 
 // Commit records that the order was paid: its units leave the store. It also commits a held reservation, since a
-// payment implies the order, and a released one, whose units may have been sold to someone else. A committed one stays
-// as it is.
+// payment implies the order, and a released one, whose units may have been sold to someone else. A committed and a
+// restocked one stay as they are.
 func (r *Reservation) Commit() {
-	r.state = StateCommitted
+	if r.state != StateRestocked {
+		r.state = StateCommitted
+	}
 }
 
-// Cancel gives the units back because the order was cancelled. A committed or released reservation stays as it is.
+// Restock puts the units back in the store because the paid order was refunded. A restocked reservation stays as it is.
+// It returns ErrNotCommitted in any other state than committed, where the payment that the refund implies was not seen
+// yet.
+func (r *Reservation) Restock() error {
+	if r.state != StateCommitted && r.state != StateRestocked {
+		return ErrNotCommitted
+	}
+	r.state = StateRestocked
+	return nil
+}
+
+// Cancel gives the units back because the order was cancelled. One whose order was paid stays as it is, and so does a
+// released one.
 func (r *Reservation) Cancel() {
 	if r.state == StateHeld || r.state == StateOrdered {
 		r.state = StateReleased
@@ -132,7 +147,7 @@ type StockChange struct {
 
 // StockChangeBetween returns what moving a reservation from one state to another does to the stock: the units of a
 // held or ordered reservation count as reserved, those of a committed one have left the store, and those of a released
-// one count as neither.
+// or restocked one count as neither.
 func StockChangeBetween(from, to ReservationState) StockChange {
 	before, after := stockOf(from), stockOf(to)
 	return StockChange{OnHand: after.OnHand - before.OnHand, Reserved: after.Reserved - before.Reserved}

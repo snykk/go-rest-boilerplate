@@ -23,12 +23,12 @@ const webhookBodyLimit = 64 << 10
 // requests on the module routes and, on the account module's public routes such as registration and sign-in, to
 // RATE_LIMIT_LOGIN as well. A request on the signed-in group carries an access token of the account module, as the
 // caller's profile needs; one on the customer group a token that carries the customer role, as the cart needs; and one
-// on the staff group a token that carries the staff role, as writing the news and managing the catalog, its stock and
-// the vouchers need. Each customer is limited to RATE_LIMIT_CHECKOUT checkouts, previews among them, and to
-// RATE_LIMIT_PAYMENT payments; a checkout or a payment sent again with its Idempotency-Key gets the first answer. The
-// payment provider's webhooks carry a signature instead of a token, and have no limit but the size of their body, since
-// they all come from a few addresses. A group that needs its own middleware, such as authentication or a limit, is
-// created here.
+// on the staff group a token that carries the staff role, as writing the news, managing the catalog, its stock and the
+// vouchers, and shipping orders need. Each customer is limited to RATE_LIMIT_CHECKOUT checkouts, previews among them,
+// and to RATE_LIMIT_PAYMENT payments; a checkout or a payment sent again with its Idempotency-Key gets the first
+// answer. The payment provider's webhooks carry a signature instead of a token, and have no limit but the size of their
+// body, since they all come from a few addresses. A group that needs its own middleware, such as authentication or a
+// limit, is created here.
 func routes(router *httpserver.Router, config Config, deps Deps, featureModules modules) {
 	router.Handle(http.MethodGet, "/health", httpserver.Health())
 	router.Handle(http.MethodGet, "/ready", httpserver.Ready(deps.Log, 2*time.Second, httpserver.Check{
@@ -71,6 +71,6 @@ func routes(router *httpserver.Router, config Config, deps Deps, featureModules 
 	featureModules.inventory.RegisterRoutes(public, staff)
 	featureModules.cart.RegisterRoutes(customer)
 	featureModules.voucher.RegisterRoutes(staff)
-	featureModules.order.RegisterRoutes(signedIn, preview, checkout)
+	featureModules.order.RegisterRoutes(signedIn, staff, preview, checkout)
 	featureModules.payment.RegisterRoutes(signedIn, pay, webhook)
 }

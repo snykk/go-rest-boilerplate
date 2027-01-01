@@ -10,6 +10,6 @@ import (
 // redeemed or released stays as it is, and an order with no voucher is left alone. It returns the store's error when it
 // fails.
 func (u *HoldUsecase) Cancel(ctx context.Context, event OrderEvent) error {
-	_, _, err := u.react(ctx, event, (*domain.Hold).Cancel)
+	_, _, err := u.react(ctx, event, always((*domain.Hold).Cancel))
 	return err
 }

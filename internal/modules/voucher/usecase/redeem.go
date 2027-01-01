@@ -11,7 +11,7 @@ import (
 // overused, and logs it at ERROR, when the hold had been released, so another order may have taken its use. An order
 // with no voucher is left alone. It returns the store's error when it fails.
 func (u *HoldUsecase) Redeem(ctx context.Context, event OrderEvent) (overused bool, err error) {
-	before, _, err := u.react(ctx, event, (*domain.Hold).Redeem)
+	before, _, err := u.react(ctx, event, always((*domain.Hold).Redeem))
 	if err != nil {
 		return false, err
 	}

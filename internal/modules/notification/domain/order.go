@@ -26,6 +26,28 @@ type CancelledOrder struct {
 	Reason Reason
 }
 
+// ShippedOrder is what a customer is told of an order on its way to them.
+type ShippedOrder struct {
+	ID string
+	// Tracking is how the customer follows the shipment.
+	Tracking string
+}
+
+// DeliveredOrder is what a customer is told of an order that reached them.
+type DeliveredOrder struct {
+	ID string
+	// Products are the names of what was in it.
+	Products []string
+}
+
+// RefundedOrder is what a customer is told of a paid order whose money went back. Amount is in the minor unit of
+// Currency.
+type RefundedOrder struct {
+	ID       string
+	Amount   int64
+	Currency string
+}
+
 // Reason is why an order was cancelled.
 type Reason int
 

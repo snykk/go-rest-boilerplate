@@ -3,7 +3,6 @@ package usecase
 import (
 	"context"
 	"errors"
-	"time"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/contract"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/domain"
@@ -23,10 +22,7 @@ func (u *OrderUsecase) ExpireOrders(ctx context.Context) (int, error) {
 	expired := 0
 	var failures []error
 	for _, orderID := range orderIDs {
-		_, cancelled, err := u.cancel(ctx, orderID, contract.ReasonExpired,
-			func(order *domain.Order, now time.Time) (bool, error) {
-				return order.Expire(contract.ReasonExpired, now), nil
-			})
+		cancelled, err := u.expire(ctx, orderID)
 		if err != nil {
 			failures = append(failures, err)
 			continue
@@ -36,4 +32,23 @@ func (u *OrderUsecase) ExpireOrders(ctx context.Context) (int, error) {
 		}
 	}
 	return expired, errors.Join(failures...)
+}
+
+// expire cancels the order if its time has run out and announces it, both or neither, and reports whether it did.
+func (u *OrderUsecase) expire(ctx context.Context, orderID string) (cancelled bool, err error) {
+	now := u.deps.Clock.Now()
+	err = u.deps.Unit.Do(ctx, func(repositories Repositories) error {
+		order, err := repositories.Orders.Update(ctx, orderID, func(order *domain.Order) error {
+			cancelled = order.Expire(contract.ReasonExpired, now)
+			return nil
+		})
+		if err != nil || !cancelled {
+			return err
+		}
+		return repositories.Events.Cancelled(ctx, u.cancelled(order.Stored(), contract.ReasonExpired, now))
+	})
+	if err != nil {
+		return false, err
+	}
+	return cancelled, nil
 }

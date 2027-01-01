@@ -6,10 +6,10 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 )
 
-// cancelOrder cancels a pending order of the caller, or any pending order for staff.
+// cancelOrder cancels an order of the caller that was not shipped, or any such order for staff.
 //
 //	@Summary		Cancel an order
-//	@Description	Cancels an order that is still pending. Its stock and its voucher are given back shortly after.
+//	@Description	Cancels an order that was not shipped. A pending one is cancelled at once. A paid one is refund_pending until its money went back, and then refunded. Its stock and its voucher are given back shortly after it is cancelled or refunded.
 //	@Tags			order
 //	@Produce		json
 //	@Security		BearerAuth
