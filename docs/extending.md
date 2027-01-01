@@ -533,6 +533,15 @@ What a project adds when it needs it:
 - **Idempotency keys** make a retried `POST` safe. Store the key, a hash of the request and the response;
   answer a repeated key with the stored response, 409 while the first request with the key is still running,
   and 422 when the key comes back with a different request.
+- **Browsers on another origin** send and read only the headers that CORS names, so a page there can neither
+  send a key nor read when to try again until `internal/app/handler.go` adds them to the core's policy:
+
+  ```go
+  httpserver.CORS(config.Platform.HTTP.CORSAllowedOrigins,
+  	httpserver.WithAllowedHeaders("Idempotency-Key"),
+  	httpserver.WithExposedHeaders("Retry-After"),
+  ),
+  ```
 
 The [advanced example](../README.md#examples) has both as platform packages on Redis,
 [ratelimit](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/internal/platform/ratelimit/ratelimit.go) and
