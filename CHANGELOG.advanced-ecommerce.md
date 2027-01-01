@@ -20,6 +20,14 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Added
+
+- **Payment reconciliation**: a payment whose webhook never comes is settled all the same. The job
+  `payment.reconcile` asks the provider every minute about the payments still waiting
+  `PAYMENT_RECONCILE_AFTER` (2 minutes) after they started, and settles those that were paid or failed as the
+  webhook would, once even when both come together. A payment its buyer abandoned is asked about ever more
+  rarely, so old ones never crowd out new ones.
+
 ## [advanced-ecommerce/v0.6.1] - 2026-12-29
 
 The second release of the advanced example builds it on master v0.6.1: the weekly security scan now covers the

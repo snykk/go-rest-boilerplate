@@ -35,6 +35,8 @@ type PaymentDeps struct {
 	Clock    Clock
 	IDs      IDGenerator
 	Log      *slog.Logger
+	// ReconcileAfter is how long the provider has to say what became of a payment before it is asked.
+	ReconcileAfter time.Duration
 }
 
 // PaymentUsecase runs the use cases on payments. It is safe for concurrent use when its ports are.

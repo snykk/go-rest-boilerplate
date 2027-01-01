@@ -28,6 +28,7 @@ func TestNewPayment(t *testing.T) {
 		Currency:  "USD",
 		State:     domain.StateCreated,
 		CreatedAt: baseTime,
+		CheckAt:   baseTime,
 	}
 	if got != want {
 		t.Errorf("NewPayment = %+v, want %+v", got, want)
@@ -36,7 +37,8 @@ func TestNewPayment(t *testing.T) {
 
 // A payment goes from created to processing to succeeded or failed, and never back.
 func TestPaymentTransitions(t *testing.T) {
-	process := func(payment *domain.Payment) error { return payment.Process("pi_1", "http://pay.test/pi_1") }
+	checkAt := baseTime.Add(2 * time.Minute)
+	process := func(payment *domain.Payment) error { return payment.Process("pi_1", "http://pay.test/pi_1", checkAt) }
 	fail := func(payment *domain.Payment) error { return payment.Fail("card_declined") }
 	created := domain.PaymentStored{ID: "payment-1", State: domain.StateCreated}
 	processing := domain.PaymentStored{
@@ -44,6 +46,7 @@ func TestPaymentTransitions(t *testing.T) {
 		State:      domain.StateProcessing,
 		IntentID:   "pi_1",
 		ConfirmURL: "http://pay.test/pi_1",
+		CheckAt:    checkAt,
 	}
 	settledIn := func(state domain.State, reason string) domain.PaymentStored {
 		settled := processing
@@ -63,7 +66,7 @@ func TestPaymentTransitions(t *testing.T) {
 		{
 			name:    "it takes the payment as another intent",
 			from:    processing,
-			change:  func(payment *domain.Payment) error { return payment.Process("pi_2", "http://pay.test/pi_2") },
+			change:  func(payment *domain.Payment) error { return payment.Process("pi_2", "http://pay.test/pi_2", checkAt) },
 			want:    processing,
 			wantErr: domain.ErrInvalidTransition,
 		},
@@ -107,6 +110,45 @@ func TestPaymentTransitions(t *testing.T) {
 
 			if !errors.Is(err, tc.wantErr) || payment.Stored() != tc.want {
 				t.Errorf("payment = %+v, %v, want %+v, %v", payment.Stored(), err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+// Postpone puts the next question about a processing payment off by a quarter of its age, and by the least wait it is
+// given at least.
+func TestPaymentPostpone(t *testing.T) {
+	const after = 2 * time.Minute
+	tCases := []struct {
+		name    string
+		state   domain.State
+		age     time.Duration
+		want    time.Duration // from now to the next question
+		wantErr error
+	}{
+		{name: "a young payment", state: domain.StateProcessing, age: 2 * time.Minute, want: after},
+		{name: "one whose quarter is the least wait", state: domain.StateProcessing, age: 8 * time.Minute, want: after},
+		{name: "one past the payment window", state: domain.StateProcessing, age: 16 * time.Minute, want: 4 * time.Minute},
+		{name: "an abandoned one", state: domain.StateProcessing, age: 40 * time.Hour, want: 10 * time.Hour},
+		{name: "a settled one", state: domain.StateSucceeded, wantErr: domain.ErrInvalidTransition},
+		{name: "one the provider does not know yet", state: domain.StateCreated, wantErr: domain.ErrInvalidTransition},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			payment := domain.RestorePayment(domain.PaymentStored{
+				State:     tc.state,
+				CreatedAt: baseTime.Add(-tc.age),
+				CheckAt:   baseTime,
+			})
+
+			err := payment.Postpone(baseTime, after)
+
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("Postpone = %v, want %v", err, tc.wantErr)
+			}
+			if got := payment.Stored().CheckAt.Sub(baseTime); got != tc.want {
+				t.Errorf("next question in %v, want %v", got, tc.want)
 			}
 		})
 	}

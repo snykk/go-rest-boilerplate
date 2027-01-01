@@ -35,7 +35,7 @@ func TestPaymentRepoOpen(t *testing.T) {
 	open("one of another order", other, other.Stored())
 
 	for _, change := range []func(payment *domain.Payment) error{
-		func(payment *domain.Payment) error { return payment.Process("pi_1", "http://pay.test/pi_1") },
+		func(payment *domain.Payment) error { return payment.Process("pi_1", "http://pay.test/pi_1", baseTime) },
 		decline,
 	} {
 		if _, err := repo.Update(t.Context(), first.Stored().ID, change); err != nil {
@@ -136,7 +136,7 @@ func TestPaymentRepoUpdate(t *testing.T) {
 	paymentID := addProcessing(t, repo, payment, "pi_1")
 	want := payment.Stored()
 	want.State, want.IntentID, want.ConfirmURL = domain.StateFailed, "pi_1", "http://pay.test/pi_1"
-	want.FailureReason = "card_declined"
+	want.FailureReason, want.CheckAt = "card_declined", baseTime.Add(reconcileAfter)
 
 	updated, err := repo.Update(t.Context(), paymentID, decline)
 	if err != nil || updated.Stored() != want {
@@ -151,5 +151,44 @@ func TestPaymentRepoUpdate(t *testing.T) {
 	}
 	if _, err := repo.Update(t.Context(), id.New(), decline); !errors.Is(err, domain.ErrPaymentNotFound) {
 		t.Errorf("Update(unknown) = %v, want %v", err, domain.ErrPaymentNotFound)
+	}
+}
+
+// Unsettled lists the processing payments whose time to be asked about has come, the longest due first, and no more
+// than asked for.
+func TestPaymentRepoUnsettled(t *testing.T) {
+	repo := postgres.NewPaymentRepo(newPool(t))
+	add := func(createdAt time.Time, intentID string) string {
+		t.Helper()
+		return addProcessing(t, repo, newPayment(id.New(), id.New(), createdAt), intentID)
+	}
+	second, first := add(baseTime.Add(time.Minute), "pi_2"), add(baseTime, "pi_1")
+	add(baseTime.Add(time.Hour), "pi_later")
+	if _, err := repo.Update(t.Context(), add(baseTime, "pi_failed"), decline); err != nil {
+		t.Fatalf("Update = %v, want nil", err)
+	}
+	if _, err := repo.Open(t.Context(), newPayment(id.New(), id.New(), baseTime)); err != nil {
+		t.Fatalf("Open = %v, want nil", err)
+	}
+
+	secondDue := baseTime.Add(time.Minute + reconcileAfter)
+	tCases := []struct {
+		name  string
+		now   time.Time
+		limit int
+		want  []string
+	}{
+		{name: "before any is due", now: baseTime, limit: 10},
+		{name: "two are due", now: secondDue, limit: 10, want: []string{first, second}},
+		{name: "a moment before the second is", now: secondDue.Add(-time.Second), limit: 10, want: []string{first}},
+		{name: "one is asked for", now: secondDue, limit: 1, want: []string{first}},
+	}
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := repo.Unsettled(t.Context(), tc.now, tc.limit)
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Errorf("Unsettled = %v, %v, want %v", got, err, tc.want)
+			}
+		})
 	}
 }

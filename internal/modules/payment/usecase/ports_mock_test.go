@@ -89,6 +89,21 @@ func (mr *MockPaymentRepositoryMockRecorder) Open(ctx, payment any) *gomock.Call
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Open", reflect.TypeOf((*MockPaymentRepository)(nil).Open), ctx, payment)
 }
 
+// Unsettled mocks base method.
+func (m *MockPaymentRepository) Unsettled(ctx context.Context, now time.Time, limit int) ([]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Unsettled", ctx, now, limit)
+	ret0, _ := ret[0].([]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Unsettled indicates an expected call of Unsettled.
+func (mr *MockPaymentRepositoryMockRecorder) Unsettled(ctx, now, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Unsettled", reflect.TypeOf((*MockPaymentRepository)(nil).Unsettled), ctx, now, limit)
+}
+
 // Update mocks base method.
 func (m *MockPaymentRepository) Update(ctx context.Context, id string, change func(*domain.Payment) error) (*domain.Payment, error) {
 	m.ctrl.T.Helper()
@@ -309,6 +324,21 @@ func (m *MockProvider) CreateIntent(ctx context.Context, request usecase.IntentR
 func (mr *MockProviderMockRecorder) CreateIntent(ctx, request any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateIntent", reflect.TypeOf((*MockProvider)(nil).CreateIntent), ctx, request)
+}
+
+// Intent mocks base method.
+func (m *MockProvider) Intent(ctx context.Context, intentID string) (usecase.IntentOutcome, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Intent", ctx, intentID)
+	ret0, _ := ret[0].(usecase.IntentOutcome)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Intent indicates an expected call of Intent.
+func (mr *MockProviderMockRecorder) Intent(ctx, intentID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Intent", reflect.TypeOf((*MockProvider)(nil).Intent), ctx, intentID)
 }
 
 // MockClock is a mock of Clock interface.
