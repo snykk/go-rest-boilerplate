@@ -122,12 +122,14 @@ others.
 |---|---|---|---|
 | [`account`](internal/modules/account/README.md) | Registration, sign-in, roles and shipping addresses: the standard example's `identity`, copied | | |
 | [`catalog`](internal/modules/catalog/README.md) | Products and categories, with the busiest reads cached in Redis | | |
-| [`inventory`](internal/modules/inventory/README.md) | Stock, reserved for an order all or none | `catalog` | orders |
-| [`voucher`](internal/modules/voucher/README.md) | Vouchers with a quota and a limit per account | | orders |
+| [`inventory`](internal/modules/inventory/README.md) | Stock, reserved for an order all or none and given back by a refund; it says when a product is available again | `catalog` | orders |
+| [`voucher`](internal/modules/voucher/README.md) | Vouchers with a quota and a limit per account, whose use a refund gives back | | orders |
 | [`cart`](internal/modules/cart/README.md) | One cart per customer, priced from the catalog on every read | `catalog` | orders |
-| [`order`](internal/modules/order/README.md) | The preview, the checkout, and an order until it is paid or cancelled | `account`, `cart`, `catalog`, `inventory`, `voucher` | payments |
+| [`order`](internal/modules/order/README.md) | The preview, the checkout, and an order until it is delivered, cancelled or refunded | `account`, `cart`, `catalog`, `inventory`, `voucher` | payments |
 | [`payment`](internal/modules/payment/README.md) | Payments at the provider, settled by its signed webhook or by asking it, and refunds | `order` | orders |
-| [`notification`](internal/modules/notification/README.md) | The emails about orders | `account`, `catalog` | orders |
+| [`report`](internal/modules/report/README.md) | The sales and refunds of each day, for staff, kept up to date from events alone | | orders |
+| [`review`](internal/modules/review/README.md) | What customers say about the products they received | `account`, `catalog`, `order` | |
+| [`notification`](internal/modules/notification/README.md) | The emails about orders, and about products that are back in stock to those who asked | `account`, `catalog` | orders, stock |
 
 The core's `article` stays as the store's news pages: anyone reads them, only staff write them.
 
@@ -159,7 +161,20 @@ POST /v1/orders/{id}/payment    payment    asks order what it costs and opens a 
 POST /v1/payments/webhook       payment    checks the signature, settles the payment, writes payment.succeeded
    └─ events.payment ────────► order      becomes paid, writes order.paid
         └─ events.order ─────► inventory  sells the units   voucher  uses up the voucher
-                                notification   emails the customer
+                                report     counts the sale       notification   emails the customer
+```
+
+A paid order that is cancelled gives its money back first, and then everything else:
+
+```
+POST /v1/orders/{id}/cancel     order      becomes refund_pending, writes order.refund_requested
+   └─ events.order ──────────► payment    refunds it at the provider, writes payment.refund_succeeded
+        └─ events.payment ───► order      becomes refunded, writes order.refunded
+             └─ events.order ► inventory  puts the units back, writes stock.available if none was left
+                               voucher    gives the use back
+                               report     counts the refund
+                               notification   emails the customer
+                  └─ events.inventory ► notification   emails, from a job, those who wait for the product
 ```
 
 A payment that succeeds after its order was cancelled goes back the same way it came:
@@ -247,6 +262,23 @@ curl -s $api/vouchers -H "$staff" | jq -c '.items[] | [.code, .held, .redeemed]'
 
 The confirmation is in Mailpit's inbox.
 
+**Staff ship the order, and the customer reviews what arrived.** `state=paid` is what staff have to ship. The
+first review is refused with `review_not_allowed`, since nothing was delivered yet. Each step sends an email.
+
+```sh
+review() {
+  curl -s -X POST $api/products/$(product stoneware)/reviews -H "$customer" -H "$json" \
+    -d '{"rating":5,"body":"Keeps the tea warm."}'
+}
+curl -s "$api/orders?state=paid" -H "$staff" | jq -c '.items[] | [.id, .state, .total]'
+curl -s -X POST $api/orders/$order/ship -H "$staff" -H "$json" -d '{"tracking":"JNE 0042"}' |
+  jq -c '[.state, .tracking]'
+review | jq -r .code
+curl -s -X POST $api/orders/$order/deliver -H "$staff" | jq -r .state
+review | jq -c '[.author, .rating]'
+curl -s $api/products/$(product stoneware)/reviews | jq -c '.items[] | [.author, .rating, .body]'
+```
+
 **What cannot be bought is refused, and a cancelled order gives everything back.** The first checkout answers
 `out_of_stock`. The second reserves the last fountain pen, and its cancellation makes it available again.
 
@@ -264,6 +296,39 @@ curl -s $api/products/$(product fountain)/stock | jq -c
 
 An order nobody pays is cancelled the same way after `ORDER_PAYMENT_WINDOW`: start the stack with
 `ORDER_PAYMENT_WINDOW=1m make docker-up`, check out, and look at the order two minutes later.
+
+**A paid order is cancelled, and everything goes back.** It is `refund_pending` until the provider has made the
+refund, then `refunded`. `look` shows the stock of the mug, what was used of each voucher, and the orders, the
+revenue, the refunds and the net of the sales report: with the order paid, and after its refund.
+
+```sh
+look() {
+  curl -s $api/products/$(product stoneware)/stock | jq -c .available
+  curl -s $api/vouchers -H "$staff" | jq -c '.items[] | [.code, .held, .redeemed]'
+  curl -s $api/reports/sales -H "$staff" | jq -c '.totals[] | [.orders, .revenue, .refunds, .net]'
+}
+put stoneware 1 | jq .subtotal
+order=$(checkout $(uuidgen) LAST3 | jq -r .id)
+curl -s -X POST "$(pay)" -H "$json" -d '{"token":"tok_success"}' | jq -r .status
+sleep 5
+look
+curl -s -X POST $api/orders/$order/cancel -H "$customer" | jq -r .state
+sleep 5
+curl -s $api/orders/$order -H "$customer" | jq '{state, history}'
+look
+```
+
+**A product is back in stock, and who asked for it hears of it.** The pour-over set is sold out. The customer
+asks for an email, staff count three sets, and the job `notification.stock-alerts`, which runs every minute,
+sends it. The last command asks Mailpit for its newest message.
+
+```sh
+pourover=$api/products/$(product pour-over)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST $pourover/stock-alert -H "$customer"
+curl -s -X PUT $pourover/stock -H "$staff" -H "$json" -d '{"on_hand":3}' | jq -c
+sleep 70
+curl -s 'localhost:8025/api/v1/messages?limit=1' | jq -r '.messages[] | .Subject, .Snippet'
+```
 
 **The webhook never comes, and the order is paid all the same.** The provider takes the money for
 `tok_silent` but does not say so. Two minutes after the payment started (`PAYMENT_RECONCILE_AFTER`) the job
@@ -327,6 +392,8 @@ docker compose -f deployment/compose.yml exec redis redis-cli XREVRANGE events.o
 docker compose -f deployment/compose.yml exec redis redis-cli XINFO GROUPS events.order
 ```
 
+`events.payment` and `events.inventory` are the other two.
+
 **From a request to its reactions in one trace.** An event carries the trace of the request that caused it, so
 a checkout and every consumer of its event are one trace, and so are the provider's webhook, the order it
 pays, and the stock, the voucher and the email that follow. Start the stack with the [collector and
@@ -369,11 +436,16 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | 26 | `feat(cart): remove carts nobody touched for a month` | `cart/gateway/postgres/cart_remove_stale.go`: a cleanup that waits for nobody |
 | 27 | `fix(app): let browsers on other origins send idempotency keys` | `internal/app/cors.go`: a policy of the line's own, and the test that holds it to the core's |
 | 28 | `build: put the streams tool in the image` | `deployment/Dockerfile`: an operator's tool where the operator is |
-
-### What it does not do yet
-
-A later release of this line adds the operations: shipping, cancelling a paid order, a sales report, reviews and
-back-in-stock emails.
+| 29 | `feat(order): ship and deliver paid orders` | `order/domain/order.go` and `order/usecase/ship_order.go`: states that only move forward, and who may move them |
+| 30 | `feat(notification): email shipped and delivered orders` | `notification/transport/event/order_shipped.go`: one more reaction, with nothing changed where the event comes from |
+| 31 | `feat: give back the stock and the voucher of a refunded order` | `inventory/usecase/restock.go` and `voucher/usecase/return.go`: an event that comes before the one it follows from |
+| 32 | `feat(notification): email refunded orders` | `notification/usecase/send_order_refund.go` |
+| 33 | `feat(order): refund a paid order that is cancelled` | `order/usecase/cancel_order.go` and `internal/app/order_refunds_integration_test.go`: a compensation across four modules, started by a request |
+| 34 | `feat(report): count sales and refunds by day` | `internal/modules/report`: a read model that asks no other module |
+| 35 | `feat(review): let buyers review what they received` | `review/usecase/create_review.go`: a rule whose answer another module has, and why it is not part of `catalog` |
+| 36 | `fix(notification): record a sent email even after its deadline` | `recording` in `notification/usecase/notification.go`: what must still happen after an effect that cannot be taken back |
+| 37 | `feat(inventory): announce products that are available again` | `inventory/usecase/announce.go` and `gateway/postgres/stock_set_on_hand.go`: a change told from what the locked row held before |
+| 38 | `feat(notification): email customers when a product is back in stock` | `notification/usecase/send_stock_alerts.go`: many effects of one event, each tried on its own |
 
 ### Releases of this example
 
@@ -683,9 +755,9 @@ cmd/seed                    development seed data: two accounts and a small stor
 internal/app                composition root: process lifecycle, modules, route map, middleware
 internal/modules/article    the reference module: domain, usecase, transport/rest, gateway/postgres,
                             gateway/eventbus, contract, api.go
-internal/modules/*          account, catalog, inventory, voucher, cart, order, payment and notification: the
-                            store, laid out as article is, with transport/event for the events they react to
-                            and transport/cron for their jobs
+internal/modules/*          account, catalog, inventory, voucher, cart, order, payment, report, review and
+                            notification: the store, laid out as article is, with transport/event for the
+                            events they react to and transport/cron for their jobs
 internal/fakepay            what cmd/fakepay runs; nothing else may import it
 internal/platform/*         config, logger, errstack, telemetry, buildinfo, requestid, id, random, clock,
                             validate, database, migrate, httpserver, auth (and auth/jwt), password, mailer,
