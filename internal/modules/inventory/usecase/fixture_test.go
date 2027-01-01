@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strconv"
 	"testing"
 	"time"
 
@@ -32,6 +33,14 @@ type fixedClock struct{}
 
 func (fixedClock) Now() time.Time { return baseTime }
 
+// countingIDs returns id-1, id-2 and so on.
+type countingIDs struct{ made int }
+
+func (c *countingIDs) NewID() string {
+	c.made++
+	return "id-" + strconv.Itoa(c.made)
+}
+
 // directUnit runs work on the fixture's repositories, without a transaction.
 type directUnit struct{ repositories usecase.Repositories }
 
@@ -45,6 +54,7 @@ type fixture struct {
 	products           *MockProducts
 	reservations       *MockReservationRepository
 	inbox              *MockInbox
+	events             *MockEvents
 	logs               *bytes.Buffer
 	stockUseCase       *usecase.StockUsecase
 	reservationUseCase *usecase.ReservationUsecase
@@ -58,13 +68,27 @@ func newFixture(t *testing.T) *fixture {
 		products:     NewMockProducts(controller),
 		reservations: NewMockReservationRepository(controller),
 		inbox:        NewMockInbox(controller),
+		events:       NewMockEvents(controller),
 		logs:         &bytes.Buffer{},
 	}
-	f.stockUseCase = usecase.NewStockUsecase(f.stock, f.products)
+	unit := directUnit{repositories: usecase.Repositories{
+		Stock:        f.stock,
+		Reservations: f.reservations,
+		Inbox:        f.inbox,
+		Events:       f.events,
+	}}
+	f.stockUseCase = usecase.NewStockUsecase(usecase.StockDeps{
+		Stock:    f.stock,
+		Products: f.products,
+		Unit:     unit,
+		Clock:    fixedClock{},
+		IDs:      &countingIDs{},
+	})
 	f.reservationUseCase = usecase.NewReservationUsecase(usecase.ReservationDeps{
 		Reservations: f.reservations,
-		Unit:         directUnit{repositories: usecase.Repositories{Reservations: f.reservations, Inbox: f.inbox}},
+		Unit:         unit,
 		Clock:        fixedClock{},
+		IDs:          &countingIDs{},
 		Log:          slog.New(slog.NewJSONHandler(f.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	return f
@@ -80,10 +104,22 @@ func reservationIn(state domain.ReservationState) *domain.Reservation {
 	})
 }
 
-// expectUpdate makes the store hold reservation and apply the change it is given to it, as a repository does.
-func (f *fixture) expectUpdate(reservation *domain.Reservation) {
-	f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).
-		DoAndReturn(func(_ context.Context, _ string, change func(reservation *domain.Reservation) error) error {
-			return change(reservation)
+// expectUpdate makes the store hold reservation and apply the change it is given to it, as a repository does, with
+// updates as what that did to the stock.
+func (f *fixture) expectUpdate(reservation *domain.Reservation, updates ...domain.StockUpdate) {
+	f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).DoAndReturn(
+		func(_ context.Context, _ string, change func(*domain.Reservation) error) ([]domain.StockUpdate, error) {
+			if err := change(reservation); err != nil {
+				return nil, err
+			}
+			return updates, nil
 		})
+}
+
+// counted is a change of the product's units on hand, with reserved ones that stay.
+func counted(productID string, before, after, reserved int) domain.StockUpdate {
+	return domain.StockUpdate{
+		Before: domain.Stock{ProductID: productID, OnHand: before, Reserved: reserved},
+		After:  domain.Stock{ProductID: productID, OnHand: after, Reserved: reserved},
+	}
 }

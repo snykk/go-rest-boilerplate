@@ -30,7 +30,7 @@ func TestRelease(t *testing.T) {
 			if tc.stored != nil {
 				f.expectUpdate(tc.stored)
 			} else {
-				f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).Return(tc.storeErr)
+				f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).Return(nil, tc.storeErr)
 			}
 
 			if err := f.reservationUseCase.Release(t.Context(), orderID); !errors.Is(err, tc.wantErr) {

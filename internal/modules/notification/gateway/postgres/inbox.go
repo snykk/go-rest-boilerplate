@@ -1,4 +1,5 @@
-// Package postgres remembers in PostgreSQL which events the notification module has sent emails for.
+// Package postgres keeps in PostgreSQL which events the notification module has sent emails for, and the alerts of
+// customers who wait for a product.
 package postgres
 
 import (

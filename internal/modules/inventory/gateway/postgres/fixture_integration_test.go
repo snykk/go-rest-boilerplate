@@ -6,8 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/contract"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/domain"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/inventory/gateway/postgres"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
@@ -45,6 +47,20 @@ func newReservation(t *testing.T, items ...domain.Item) *domain.Reservation {
 
 // one is one unit of the product.
 func one(productID string) domain.Item { return domain.Item{ProductID: productID, Quantity: 1} }
+
+// announced returns the payloads of the events in the outbox, oldest first.
+func announced(t *testing.T, pool *pgxpool.Pool) []contract.StockAvailable {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `SELECT payload FROM inventory_outbox ORDER BY created_at, id`)
+	if err != nil {
+		t.Fatalf("select events = %v, want nil", err)
+	}
+	events, err := pgx.CollectRows(rows, pgx.RowTo[contract.StockAvailable])
+	if err != nil {
+		t.Fatalf("read events = %v, want nil", err)
+	}
+	return events
+}
 
 // wantStock fails the test unless the product has onHand units, reserved of them reserved.
 func wantStock(t *testing.T, pool *pgxpool.Pool, productID string, onHand, reserved int) {

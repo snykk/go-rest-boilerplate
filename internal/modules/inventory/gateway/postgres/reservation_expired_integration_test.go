@@ -32,7 +32,7 @@ func TestReservationRepoExpired(t *testing.T) {
 	due, overdue := store(baseTime), store(baseTime.Add(-time.Minute))
 	store(baseTime.Add(time.Second))
 	placed := store(baseTime.Add(-time.Hour))
-	err := repo.Update(t.Context(), placed, func(reservation *domain.Reservation) error {
+	_, err := repo.Update(t.Context(), placed, func(reservation *domain.Reservation) error {
 		reservation.MarkOrdered()
 		return nil
 	})

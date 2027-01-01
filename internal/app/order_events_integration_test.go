@@ -9,6 +9,7 @@ import (
 
 	goredis "github.com/redis/go-redis/v9"
 
+	inventorycontract "github.com/snykk/go-rest-boilerplate/internal/modules/inventory/contract"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/order/contract"
 	paymentcontract "github.com/snykk/go-rest-boilerplate/internal/modules/payment/contract"
 )
@@ -22,13 +23,14 @@ func (s *shop) startWorkers(t *testing.T) {
 
 // settle waits until every event stored so far, and those that come of them, are published and handled by the groups
 // that read them. It looks at the payments' and the orders' events twice, since those of each cause some of the
-// other's.
+// other's, and at the stock's last, since the orders' cause them.
 func (s *shop) settle(t *testing.T) {
 	t.Helper()
 	eventually(t, "no event waiting and no group behind", func() bool {
 		payments := func() bool { return s.sent(t, "payment_outbox") && s.caughtUp(t, paymentcontract.Stream, 1) }
 		orders := func() bool { return s.sent(t, "order_outbox") && s.caughtUp(t, contract.Stream, 6) }
-		return payments() && orders() && payments() && orders()
+		stock := func() bool { return s.sent(t, "inventory_outbox") && s.caughtUp(t, inventorycontract.Stream, 1) }
+		return payments() && orders() && payments() && orders() && stock()
 	})
 }
 
@@ -54,11 +56,17 @@ func (s *shop) caughtUp(t *testing.T, stream string, count int) bool {
 // publishAgain puts the last event on the orders' stream there once more, as a relay that stopped halfway does.
 func (s *shop) publishAgain(t *testing.T) {
 	t.Helper()
-	entries, err := s.deps.Redis.XRevRangeN(t.Context(), contract.Stream, "+", "-", 1).Result()
+	s.publishLast(t, contract.Stream)
+}
+
+// publishLast puts the last event on the stream there once more.
+func (s *shop) publishLast(t *testing.T, stream string) {
+	t.Helper()
+	entries, err := s.deps.Redis.XRevRangeN(t.Context(), stream, "+", "-", 1).Result()
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("XREVRANGE = %d entries, %v, want 1", len(entries), err)
 	}
-	again := &goredis.XAddArgs{Stream: contract.Stream, Values: entries[0].Values}
+	again := &goredis.XAddArgs{Stream: stream, Values: entries[0].Values}
 	if err := s.deps.Redis.XAdd(t.Context(), again).Err(); err != nil {
 		t.Fatalf("XADD = %v, want nil", err)
 	}

@@ -1,5 +1,5 @@
-// Package mail writes the notification module's emails about orders, as plain text with an HTML version, from the
-// templates in templates/, and sends them with the platform mailer.
+// Package mail writes the notification module's emails, as plain text with an HTML version, from the templates in
+// templates/, and sends them with the platform mailer.
 package mail
 
 import (
@@ -22,6 +22,12 @@ import (
 //go:embed templates
 var templateFiles embed.FS
 
+// What the emails are about when the templates are tried.
+const (
+	sampleOrder   = "sample-order-0042"
+	sampleProduct = "sample-product-0042"
+)
+
 // reasons is how an email says why an order was cancelled, after "was cancelled". A reason that is not in it is left
 // out of the email.
 var reasons = map[domain.Reason]string{
@@ -40,6 +46,7 @@ type Mail struct {
 	shipment     message
 	delivery     message
 	refund       message
+	backInStock  message
 }
 
 var _ usecase.Mail = (*Mail)(nil)
@@ -69,6 +76,8 @@ type content struct {
 	Products []string
 	// Refund is what went back to the customer.
 	Refund string
+	// Product is the name of the product an email is about that is not about an order.
+	Product string
 }
 
 type line struct {
@@ -79,29 +88,33 @@ type line struct {
 
 // NewMail returns a Mail that sends with sender, in the name of service, which every email shows. It parses the
 // templates once and tries each of them, and returns an error when one is missing, does not parse, names a value an
-// email does not have, or leaves the order out of a part.
+// email does not have, or leaves the order or the product it is about out of a part.
 func NewMail(sender mailer.Sender, service string) (*Mail, error) {
 	return newMail(sender, service, templateFiles)
 }
 
 func newMail(sender mailer.Sender, service string, files fs.FS) (*Mail, error) {
-	confirmation, err := parseMessage(files, "order_confirmation", "Your order is confirmed")
+	confirmation, err := parseMessage(files, "order_confirmation", "Your order is confirmed", sampleOrder)
 	if err != nil {
 		return nil, err
 	}
-	cancellation, err := parseMessage(files, "order_cancellation", "Your order was cancelled")
+	cancellation, err := parseMessage(files, "order_cancellation", "Your order was cancelled", sampleOrder)
 	if err != nil {
 		return nil, err
 	}
-	shipment, err := parseMessage(files, "order_shipment", "Your order is on its way")
+	shipment, err := parseMessage(files, "order_shipment", "Your order is on its way", sampleOrder)
 	if err != nil {
 		return nil, err
 	}
-	delivery, err := parseMessage(files, "order_delivery", "Your order was delivered")
+	delivery, err := parseMessage(files, "order_delivery", "Your order was delivered", sampleOrder)
 	if err != nil {
 		return nil, err
 	}
-	refund, err := parseMessage(files, "order_refund", "Your money is on its way back")
+	refund, err := parseMessage(files, "order_refund", "Your money is on its way back", sampleOrder)
+	if err != nil {
+		return nil, err
+	}
+	backInStock, err := parseMessage(files, "back_in_stock", "A product you asked about is back in stock", sampleProduct)
 	if err != nil {
 		return nil, err
 	}
@@ -113,12 +126,14 @@ func newMail(sender mailer.Sender, service string, files fs.FS) (*Mail, error) {
 		shipment:     shipment,
 		delivery:     delivery,
 		refund:       refund,
+		backInStock:  backInStock,
 	}, nil
 }
 
 // parseMessage parses the templates of the email named name, templates/<name>.txt and templates/<name>.html inside
-// templates/layout.html, and tries them with sample content.
-func parseMessage(files fs.FS, name, subject string) (message, error) {
+// templates/layout.html, and tries them with sample content. about is the sample that both parts must show: sampleOrder
+// or sampleProduct.
+func parseMessage(files fs.FS, name, subject, about string) (message, error) {
 	html, err := htmltemplate.ParseFS(files, "templates/layout.html", "templates/"+name+".html")
 	if err != nil {
 		return message{}, fmt.Errorf("mail: parse the HTML templates of %s: %w", name, err)
@@ -134,27 +149,27 @@ func parseMessage(files fs.FS, name, subject string) (message, error) {
 		html:    html,
 		text:    text,
 	}
-	if err := parsed.try(); err != nil {
+	if err := parsed.try(about); err != nil {
 		return message{}, fmt.Errorf("mail: try the templates of %s: %w", name, err)
 	}
 	return parsed, nil
 }
 
-// try renders the email with sample content and reports an error unless both parts name the order.
-func (m message) try() error {
-	const orderID = "sample-order-0042"
+// try renders the email with sample content and reports an error unless both parts show about.
+func (m message) try(about string) error {
 	text, html, err := m.render(content{
-		OrderID:  orderID,
+		OrderID:  sampleOrder,
 		Lines:    []line{{}},
 		Discount: "USD 1.00",
 		Reason:   "as you asked",
 		Products: []string{"Mug"},
+		Product:  sampleProduct,
 	})
 	if err != nil {
 		return err
 	}
-	if !strings.Contains(text, orderID) || !strings.Contains(html, orderID) {
-		return errors.New("a part leaves out the order")
+	if !strings.Contains(text, about) || !strings.Contains(html, about) {
+		return errors.New("a part leaves out what the email is about")
 	}
 	return nil
 }
@@ -209,6 +224,11 @@ func (m *Mail) OrderDelivery(ctx context.Context, customer domain.Customer, orde
 // OrderRefund sends an email of kind notification.order_refund: which order was cancelled, and what went back.
 func (m *Mail) OrderRefund(ctx context.Context, customer domain.Customer, order domain.RefundedOrder) error {
 	return m.send(ctx, customer, m.refund, content{OrderID: order.ID, Refund: amount(order.Amount, order.Currency)})
+}
+
+// BackInStock sends an email of kind notification.back_in_stock: the product the customer asked about is available.
+func (m *Mail) BackInStock(ctx context.Context, customer domain.Customer, product string) error {
+	return m.send(ctx, customer, m.backInStock, content{Product: product})
 }
 
 // send sends outgoing to the customer, written with data, and waits until the mail server took it.

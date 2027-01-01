@@ -12,6 +12,7 @@ package usecase_test
 import (
 	context "context"
 	reflect "reflect"
+	time "time"
 
 	domain "github.com/snykk/go-rest-boilerplate/internal/modules/notification/domain"
 	gomock "go.uber.org/mock/gomock"
@@ -117,6 +118,20 @@ func NewMockMail(ctrl *gomock.Controller) *MockMail {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockMail) EXPECT() *MockMailMockRecorder {
 	return m.recorder
+}
+
+// BackInStock mocks base method.
+func (m *MockMail) BackInStock(ctx context.Context, customer domain.Customer, product string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BackInStock", ctx, customer, product)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// BackInStock indicates an expected call of BackInStock.
+func (mr *MockMailMockRecorder) BackInStock(ctx, customer, product any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BackInStock", reflect.TypeOf((*MockMail)(nil).BackInStock), ctx, customer, product)
 }
 
 // OrderCancellation mocks base method.
@@ -240,4 +255,123 @@ func (m *MockInbox) Record(ctx context.Context, eventID string) error {
 func (mr *MockInboxMockRecorder) Record(ctx, eventID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Record", reflect.TypeOf((*MockInbox)(nil).Record), ctx, eventID)
+}
+
+// MockAlertRepository is a mock of AlertRepository interface.
+type MockAlertRepository struct {
+	ctrl     *gomock.Controller
+	recorder *MockAlertRepositoryMockRecorder
+	isgomock struct{}
+}
+
+// MockAlertRepositoryMockRecorder is the mock recorder for MockAlertRepository.
+type MockAlertRepositoryMockRecorder struct {
+	mock *MockAlertRepository
+}
+
+// NewMockAlertRepository creates a new mock instance.
+func NewMockAlertRepository(ctrl *gomock.Controller) *MockAlertRepository {
+	mock := &MockAlertRepository{ctrl: ctrl}
+	mock.recorder = &MockAlertRepositoryMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockAlertRepository) EXPECT() *MockAlertRepositoryMockRecorder {
+	return m.recorder
+}
+
+// Claim mocks base method.
+func (m *MockAlertRepository) Claim(ctx context.Context, now, retryAt time.Time, limit int) ([]domain.Alert, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Claim", ctx, now, retryAt, limit)
+	ret0, _ := ret[0].([]domain.Alert)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Claim indicates an expected call of Claim.
+func (mr *MockAlertRepositoryMockRecorder) Claim(ctx, now, retryAt, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Claim", reflect.TypeOf((*MockAlertRepository)(nil).Claim), ctx, now, retryAt, limit)
+}
+
+// Create mocks base method.
+func (m *MockAlertRepository) Create(ctx context.Context, alert domain.Alert) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Create", ctx, alert)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Create indicates an expected call of Create.
+func (mr *MockAlertRepositoryMockRecorder) Create(ctx, alert any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockAlertRepository)(nil).Create), ctx, alert)
+}
+
+// Delete mocks base method.
+func (m *MockAlertRepository) Delete(ctx context.Context, accountID, productID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Delete", ctx, accountID, productID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Delete indicates an expected call of Delete.
+func (mr *MockAlertRepositoryMockRecorder) Delete(ctx, accountID, productID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Delete", reflect.TypeOf((*MockAlertRepository)(nil).Delete), ctx, accountID, productID)
+}
+
+// MarkDue mocks base method.
+func (m *MockAlertRepository) MarkDue(ctx context.Context, productID string, availableAt time.Time) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MarkDue", ctx, productID, availableAt)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// MarkDue indicates an expected call of MarkDue.
+func (mr *MockAlertRepositoryMockRecorder) MarkDue(ctx, productID, availableAt any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MarkDue", reflect.TypeOf((*MockAlertRepository)(nil).MarkDue), ctx, productID, availableAt)
+}
+
+// MockClock is a mock of Clock interface.
+type MockClock struct {
+	ctrl     *gomock.Controller
+	recorder *MockClockMockRecorder
+	isgomock struct{}
+}
+
+// MockClockMockRecorder is the mock recorder for MockClock.
+type MockClockMockRecorder struct {
+	mock *MockClock
+}
+
+// NewMockClock creates a new mock instance.
+func NewMockClock(ctrl *gomock.Controller) *MockClock {
+	mock := &MockClock{ctrl: ctrl}
+	mock.recorder = &MockClockMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockClock) EXPECT() *MockClockMockRecorder {
+	return m.recorder
+}
+
+// Now mocks base method.
+func (m *MockClock) Now() time.Time {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Now")
+	ret0, _ := ret[0].(time.Time)
+	return ret0
+}
+
+// Now indicates an expected call of Now.
+func (mr *MockClockMockRecorder) Now() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Now", reflect.TypeOf((*MockClock)(nil).Now))
 }

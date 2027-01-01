@@ -41,6 +41,18 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
   author's name and never the account's ID. The email about a delivery invites to it. The new module `review`
   asks `order` whether the product was delivered, and is set with `REVIEW_DEFAULT_PAGE_SIZE` and
   `REVIEW_MAX_PAGE_SIZE`.
+- **Back in stock**: a customer asks for an email when a product is back in stock,
+  `POST /v1/products/{id}/stock-alert`, or no longer, `DELETE` on the same path. `inventory` now publishes
+  `stock.available` on the new stream `events.inventory` whenever a product goes from no available unit to some:
+  a count, a cancelled, expired or refunded order, or a checkout that failed. The new job
+  `notification.stock-alerts` then sends each customer one email, 100 a minute at most, and tries one that
+  fails again every 5 minutes for 24 hours.
+
+### Fixed
+
+- **Emails about orders that came more than once**: an email is recorded as sent also when the mail server took
+  so long that the time of its event, `STREAM_HANDLER_TIMEOUT`, is over. Before, the event was handled again and
+  its customer got the same email up to five times.
 
 ## [advanced-ecommerce/v0.6.2] - 2027-01-01
 

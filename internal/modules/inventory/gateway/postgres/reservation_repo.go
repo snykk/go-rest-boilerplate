@@ -35,30 +35,53 @@ func lockStock(ctx context.Context, transaction pgx.Tx, items []domain.Item) (ma
 	if err != nil {
 		return nil, errstack.Wrap(err, "lock stock")
 	}
-	locked, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Stock])
+	stock, err := stockByProduct(rows)
 	if err != nil {
 		return nil, errstack.Wrap(err, "lock stock")
-	}
-
-	stock := make(map[string]domain.Stock, len(locked))
-	for _, row := range locked {
-		stock[row.ProductID] = row
 	}
 	return stock, nil
 }
 
-// applyStock changes the stock of the items' products by change for each unit. The rows are locked by lockStock.
-func applyStock(ctx context.Context, transaction pgx.Tx, items []domain.Item, change domain.StockChange) error {
+// applyStock changes the stock of the items' products by change for each unit, and returns it before and after, in the
+// order of the items. locked is that stock as lockStock returned it.
+func applyStock(
+	ctx context.Context, transaction pgx.Tx, locked map[string]domain.Stock, items []domain.Item,
+	change domain.StockChange,
+) ([]domain.StockUpdate, error) {
 	productIDs, quantities := columnsOf(items)
-	_, err := transaction.Exec(ctx,
+	rows, err := transaction.Query(ctx,
 		`UPDATE stock
 		    SET on_hand = stock.on_hand + $3 * item.quantity, reserved = stock.reserved + $4 * item.quantity
 		   FROM unnest($1::uuid[], $2::int[]) AS item (product_id, quantity)
-		  WHERE stock.product_id = item.product_id`, productIDs, quantities, change.OnHand, change.Reserved)
+		  WHERE stock.product_id = item.product_id
+		 RETURNING stock.product_id, stock.on_hand, stock.reserved`,
+		productIDs, quantities, change.OnHand, change.Reserved)
 	if err != nil {
-		return errstack.Wrap(err, "update stock")
+		return nil, errstack.Wrap(err, "update stock")
 	}
-	return nil
+	changed, err := stockByProduct(rows)
+	if err != nil {
+		return nil, errstack.Wrap(err, "update stock")
+	}
+
+	updates := make([]domain.StockUpdate, len(productIDs))
+	for i, productID := range productIDs {
+		updates[i] = domain.StockUpdate{Before: locked[productID], After: changed[productID]}
+	}
+	return updates, nil
+}
+
+// stockByProduct reads rows of product_id, on_hand and reserved, and returns them by product.
+func stockByProduct(rows pgx.Rows) (map[string]domain.Stock, error) {
+	collected, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Stock])
+	if err != nil {
+		return nil, err
+	}
+	stock := make(map[string]domain.Stock, len(collected))
+	for _, row := range collected {
+		stock[row.ProductID] = row
+	}
+	return stock, nil
 }
 
 // columnsOf returns the product IDs and the quantities of items, for a statement that unnests them.

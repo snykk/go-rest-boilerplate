@@ -38,7 +38,7 @@ func TestRestock(t *testing.T) {
 			name: "an unknown order",
 			mock: func(f *fixture) {
 				f.inbox.EXPECT().Seen(gomock.Any(), placed.ID).Return(false, nil)
-				f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).Return(domain.ErrReservationNotFound)
+				f.reservations.EXPECT().Update(gomock.Any(), orderID, gomock.Any()).Return(nil, domain.ErrReservationNotFound)
 			},
 			want: domain.ErrReservationNotFound,
 		},

@@ -20,7 +20,9 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/clock"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/lifecycle"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/outbox"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/stream"
 )
 
@@ -33,31 +35,44 @@ type Deps struct {
 	Log     *slog.Logger
 	Tracers trace.TracerProvider
 	Meters  metric.MeterProvider
+	// Publisher takes the module's events to their stream, as Outbox says.
+	Publisher *stream.Publisher
+	Outbox    outbox.Config
 	// Catalog is the catalog module's API.
 	Catalog catalog.API
 }
 
-// Module serves the stock endpoints, the API other modules call, the module's scheduled job and its reactions to
-// orders.
+// Module serves the stock endpoints and the API other modules call, and has the module's scheduled job, the relay of
+// its events and its reactions to orders.
 type Module struct {
 	rest         *rest.Handler
 	reservations *metered
+	relay        *outbox.Relay
 	consumer     *stream.Consumer
 	log          *slog.Logger
 }
 
 // New builds the inventory module over deps.
 func New(deps Deps) *Module {
-	stock := usecase.NewStockUsecase(postgres.NewStockRepo(deps.Pool), catalog.NewProducts(deps.Catalog))
+	unit := postgres.NewUnitOfWork(deps.Pool)
+	stock := usecase.NewStockUsecase(usecase.StockDeps{
+		Stock:    postgres.NewStockRepo(deps.Pool),
+		Products: catalog.NewProducts(deps.Catalog),
+		Unit:     unit,
+		Clock:    clock.Real{},
+		IDs:      id.Generator{},
+	})
 	reservations := newMetered(usecase.NewReservationUsecase(usecase.ReservationDeps{
 		Reservations: postgres.NewReservationRepo(deps.Pool),
-		Unit:         postgres.NewUnitOfWork(deps.Pool),
+		Unit:         unit,
 		Clock:        clock.Real{},
+		IDs:          id.Generator{},
 		Log:          deps.Log,
 	}), deps.Meters)
 	return &Module{
 		rest:         rest.NewHandler(stock, deps.Log),
 		reservations: reservations,
+		relay:        event.NewRelay(deps.Pool, postgres.OutboxTable, deps.Publisher, deps.Outbox, deps.Log, deps.Meters),
 		consumer:     event.NewConsumer(deps.Redis, reservations, deps.Streams, deps.Log, deps.Tracers, deps.Meters),
 		log:          deps.Log,
 	}
@@ -71,6 +86,11 @@ func (m *Module) API() *API {
 // Jobs returns the module's scheduled jobs, for the application's cron runner.
 func (m *Module) Jobs() []cron.Job {
 	return []cron.Job{inventorycron.ReleaseExpired(m.reservations, m.log)}
+}
+
+// Relay returns the component that publishes the module's events to contract.Stream.
+func (m *Module) Relay() lifecycle.Component {
+	return m.relay
 }
 
 // Consumer returns the component that applies what happens to orders to the stock reserved for them, until its context
