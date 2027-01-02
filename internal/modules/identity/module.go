@@ -12,11 +12,13 @@ import (
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/gateway/mail"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/gateway/postgres"
+	identitycron "github.com/snykk/go-rest-boilerplate/internal/modules/identity/transport/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/transport/rest"
 	"github.com/snykk/go-rest-boilerplate/internal/modules/identity/usecase"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/auth"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/auth/jwt"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/clock"
+	"github.com/snykk/go-rest-boilerplate/internal/platform/cron"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/httpserver"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/id"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/mailer"
@@ -27,7 +29,7 @@ import (
 // Deps are what the identity module takes from the application.
 type Deps struct {
 	Pool *pgxpool.Pool
-	// Log receives the module's security events and the errors of its requests.
+	// Log receives the module's security events, the errors of its requests and what its scheduled job did.
 	Log *slog.Logger
 	// Mail is the queue the module's messages, verification codes and password reset tokens, are sent through.
 	Mail mailer.Enqueuer
@@ -36,13 +38,14 @@ type Deps struct {
 	Config  Config
 }
 
-// Module serves the identity endpoints and the API other modules call, and provisions the accounts of the
-// development seed data.
+// Module serves the identity endpoints and the API other modules call, has the module's scheduled job, and
+// provisions the accounts of the development seed data.
 type Module struct {
 	useCases *usecase.UserUsecase
 	rest     *rest.Handler
 	api      *API
 	verifier *jwt.Verifier
+	log      *slog.Logger
 }
 
 // New builds the identity module over deps. It returns an error when the password hasher, the access tokens'
@@ -100,6 +103,7 @@ func New(deps Deps) (*Module, error) {
 		rest:     rest.NewHandler(useCases, deps.Log),
 		api:      NewAPI(useCases),
 		verifier: verifier,
+		log:      deps.Log,
 	}, nil
 }
 
@@ -113,6 +117,11 @@ func (m *Module) API() *API {
 // concurrent use.
 func (m *Module) Authenticator() auth.Authenticator {
 	return m.verifier
+}
+
+// Jobs returns the module's scheduled jobs, for the application's cron runner.
+func (m *Module) Jobs() []cron.Job {
+	return []cron.Job{identitycron.RemoveOldSessions(m.useCases, m.log)}
 }
 
 // RedactKeys returns the keys of the module's request bodies whose values are secrets though no secret

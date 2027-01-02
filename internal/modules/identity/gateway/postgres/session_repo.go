@@ -15,8 +15,8 @@ import (
 
 // SessionRepo stores refresh-token sessions in the sessions table. A session is live while it is neither
 // spent nor revoked and expires after the time it is asked about. Every change to a user's sessions, except
-// storing a new one, first takes the user's row lock, the lock UserRepo.Update holds while it changes the
-// user, so such changes apply one after the other.
+// storing a new one and removing expired ones, first takes the user's row lock, the lock UserRepo.Update holds
+// while it changes the user, so such changes apply one after the other.
 type SessionRepo struct {
 	db database.Querier
 }

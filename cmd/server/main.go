@@ -50,5 +50,5 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	return application.Run(ctx, application.HTTPServer(), application.MailQueue())
+	return application.Run(ctx, application.HTTPServer(), application.MailQueue(), application.Cron())
 }

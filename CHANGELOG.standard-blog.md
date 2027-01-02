@@ -14,6 +14,14 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+### Added
+
+- **Old sessions are removed**: every refresh stores a session, and nothing removed them, so the table `sessions`
+  only grew. The job `identity.session-cleanup` now deletes each session 7 days after it expired, every hour, on the
+  one replica that holds the job's lease. The setting `LEASE_TTL`, 30 seconds by default, says how long a replica
+  that crashed keeps the job. An upgrade runs two migrations: the table `leases`, and an index on
+  `sessions.expires_at`, whose creation blocks writes to `sessions` until it is built.
+
 ### Changed
 
 - **Built on master v0.8.0**: the line merges master's v0.7.0 and v0.8.0, whose changes
@@ -22,6 +30,9 @@ Changes on `examples/standard-blog` that are not in a release yet.
 
 ### Fixed
 
+- **A refresh whose session has just been removed answers 401**: it ended in a 500 when the session was deleted
+  while the refresh waited for another change of the same user. It is now refused as `invalid_token`, like any
+  unknown token.
 - **The extension guide says what holds on this line too**: `docs/extending.md` said that no module has a scheduled
   job or sends mail yet, and that `NewHandler` builds the modules, which is true of the core and not of this line.
   It now says so of the core.

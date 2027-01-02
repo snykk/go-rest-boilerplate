@@ -7,10 +7,10 @@ change code. The READMEs it links add the details for their folders.
 
 | Path | Contents |
 |---|---|
-| `cmd/server` | The server binary: signals and configuration, then `app.New` and `Run` with the HTTP server and mail queue components. It holds the general OpenAPI annotations. |
+| `cmd/server` | The server binary: signals and configuration, then `app.New` and `Run` with the HTTP server, mail queue and cron components. It holds the general OpenAPI annotations. |
 | `cmd/migrate` | The migration binary: `up`, `down`, `status`, `create <name>`. |
 | `cmd/seed` | Development seed data: two verified accounts, created through the identity module's `Provision`, and three articles and two comments, created through the application's handler in process. It skips what exists and refuses `APP_ENV=production`. It is built from the separate `seed` target of the Dockerfile, which the production image does not contain. |
-| `internal/app` | The composition root, the only package that knows every concrete type: `app.go` (the process lifecycle: `New`, `HTTPServer`, `MailQueue`, `Run`; the mail queue runs as a lifecycle component beside the HTTP server), `config.go` (the settings of the platform and of every module), `handler.go` (router and middleware), `modules.go` (every module and what it is built from) and `routes.go` (the route map). |
+| `internal/app` | The composition root, the only package that knows every concrete type: `app.go` (the process lifecycle: `New`, `HTTPServer`, `MailQueue`, `Cron`, `Run`; the mail queue and the scheduled jobs run as lifecycle components beside the HTTP server), `service.go` (`NewService`: the modules, with the handler and the scheduled jobs over them), `config.go` (the settings of the platform and of every module), `handler.go` (router and middleware), `modules.go` (every module and what it is built from) and `routes.go` (the route map). |
 | `internal/modules/<name>` | One feature module each, with its own layers. See [internal/modules/README.md](internal/modules/README.md). |
 | `internal/platform/*` | Technical plumbing shared by every module, with no business knowledge. See [internal/platform/README.md](internal/platform/README.md). |
 | `internal/archtest` | The import rules below, as a test. |
