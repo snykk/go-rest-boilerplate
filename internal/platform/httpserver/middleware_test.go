@@ -53,6 +53,20 @@ func wantAttrs(t *testing.T, record, want map[string]any) {
 	}
 }
 
+// preflight asks handler whether a page of origin may send a POST with the named headers, lowercase and sorted as
+// browsers send them, or "" for none, and returns the origin the answer allows, "" when it allows none.
+func preflight(handler http.Handler, origin, headers string) string {
+	request := httptest.NewRequest("OPTIONS", "/v1/articles", nil)
+	request.Header.Set("Origin", origin)
+	request.Header.Set("Access-Control-Request-Method", "POST")
+	if headers != "" {
+		request.Header.Set("Access-Control-Request-Headers", headers)
+	}
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	return recorder.Header().Get("Access-Control-Allow-Origin")
+}
+
 // Chain applies the first middleware outermost.
 func TestChain(t *testing.T) {
 	var order []string
@@ -399,7 +413,7 @@ func TestCORS(t *testing.T) {
 	tCases := []struct {
 		name      string
 		origin    string
-		headers   string // Access-Control-Request-Headers, lowercase and sorted as browsers send it; "" means none
+		headers   string
 		wantAllow string
 	}{
 		{name: "a listed origin is allowed", origin: "https://a.example", wantAllow: "https://a.example"},
@@ -415,18 +429,96 @@ func TestCORS(t *testing.T) {
 
 	for _, tc := range tCases {
 		t.Run(tc.name, func(t *testing.T) {
-			request := httptest.NewRequest("OPTIONS", "/v1/articles", nil)
-			request.Header.Set("Origin", tc.origin)
-			request.Header.Set("Access-Control-Request-Method", "POST")
-			if tc.headers != "" {
-				request.Header.Set("Access-Control-Request-Headers", tc.headers)
+			if got := preflight(handler, tc.origin, tc.headers); got != tc.wantAllow {
+				t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, tc.wantAllow)
 			}
+		})
+	}
+}
+
+// WithAllowedHeaders adds to the request headers a browser may send and takes none of them away.
+func TestWithAllowedHeaders(t *testing.T) {
+	const origin = "https://a.example"
+	tCases := []struct {
+		name      string
+		options   []httpserver.CORSOption
+		headers   string
+		wantAllow string
+	}{
+		{name: "without it a header of the API may not be sent", headers: "idempotency-key", wantAllow: ""},
+		{
+			name:      "a named header may be sent beside the core's",
+			options:   []httpserver.CORSOption{httpserver.WithAllowedHeaders("Idempotency-Key")},
+			headers:   "authorization,content-type,idempotency-key",
+			wantAllow: origin,
+		},
+		{
+			name:      "a header it does not name may not",
+			options:   []httpserver.CORSOption{httpserver.WithAllowedHeaders("Idempotency-Key")},
+			headers:   "idempotency-key,x-internal",
+			wantAllow: "",
+		},
+		{
+			name: "given twice it adds both",
+			options: []httpserver.CORSOption{
+				httpserver.WithAllowedHeaders("Idempotency-Key"),
+				httpserver.WithAllowedHeaders("If-Match", "X-Tenant"),
+			},
+			headers:   "idempotency-key,if-match,x-tenant",
+			wantAllow: origin,
+		},
+		{
+			name:      "an asterisk allows every header",
+			options:   []httpserver.CORSOption{httpserver.WithAllowedHeaders("*")},
+			headers:   "authorization,x-internal",
+			wantAllow: origin,
+		},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := httpserver.CORS([]string{origin}, tc.options...)(ok)
+
+			if got := preflight(handler, origin, tc.headers); got != tc.wantAllow {
+				t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, tc.wantAllow)
+			}
+		})
+	}
+}
+
+// WithExposedHeaders adds to the response headers a browser may read and takes none of them away.
+func TestWithExposedHeaders(t *testing.T) {
+	tCases := []struct {
+		name    string
+		options []httpserver.CORSOption
+		want    string
+	}{
+		{name: "without it only the core's may be read", want: "X-Request-Id, Location"},
+		{
+			name:    "the named headers may be read beside the core's",
+			options: []httpserver.CORSOption{httpserver.WithExposedHeaders("Retry-After", "Idempotency-Replayed")},
+			want:    "X-Request-Id, Location, Retry-After, Idempotency-Replayed",
+		},
+		{
+			name: "given twice it adds both",
+			options: []httpserver.CORSOption{
+				httpserver.WithExposedHeaders("Retry-After"),
+				httpserver.WithExposedHeaders("X-Total"),
+			},
+			want: "X-Request-Id, Location, Retry-After, X-Total",
+		},
+	}
+
+	for _, tc := range tCases {
+		t.Run(tc.name, func(t *testing.T) {
+			request := httptest.NewRequest("GET", "/v1/articles", nil)
+			request.Header.Set("Origin", "https://a.example")
 			recorder := httptest.NewRecorder()
 
-			handler.ServeHTTP(recorder, request)
+			httpserver.CORS([]string{"https://a.example"}, tc.options...)(ok).ServeHTTP(recorder, request)
 
-			if got := recorder.Header().Get("Access-Control-Allow-Origin"); got != tc.wantAllow {
-				t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, tc.wantAllow)
+			if got := recorder.Header().Get("Access-Control-Expose-Headers"); got != tc.want {
+				t.Errorf("Access-Control-Expose-Headers = %q, want %q", got, tc.want)
 			}
 		})
 	}

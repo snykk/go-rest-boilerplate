@@ -52,11 +52,11 @@ func Seed(ctx context.Context, config app.Config, deps app.Deps, accounts Accoun
 	if err != nil {
 		return fmt.Errorf("build the identity module: %w", err)
 	}
-	handler, err := app.NewHandler(config, deps)
+	service, err := app.NewService(config, deps)
 	if err != nil {
 		return fmt.Errorf("build the application: %w", err)
 	}
-	s := &seeder{log: deps.Log, users: users, api: client{handler: handler}}
+	s := &seeder{log: deps.Log, users: users, api: client{handler: service.Handler()}}
 
 	if err := s.provision(ctx, accounts); err != nil {
 		return err

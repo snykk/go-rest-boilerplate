@@ -110,6 +110,9 @@ the patterns you need.
   and verify HS256 access tokens, hash passwords and draw codes. Users are `reader`s or `editor`s. The
   verification code is redacted in the access record through the module's `RedactKeys`, which `internal/app`
   adds to the keys of `LOG_REDACT_KEYS`.
+- **A scheduled job.** Every refresh stores a session, so `identity` removes each one 7 days after it expired, in
+  the job `identity.session-cleanup`. The core's `cron` and `lease` are wired in: of several replicas, the one
+  that holds the job's lease in the table `leases` runs it, every hour.
 - **Roles on the article routes.** Reading published articles stays public; creating, changing, publishing and
   deleting them, and reading drafts, need a signed-in editor. `internal/app/routes.go` puts
   `auth.Authenticate` and `auth.Require` on the groups, and of the article module's code only its endpoint
@@ -219,9 +222,9 @@ One commit per step, each of them building and passing its tests.
 `git log --reverse --oneline --no-merges origin/master..HEAD` lists them in this order, among commits that
 record changes in `CHANGELOG.standard-blog.md`, prepare a release, or fix or test earlier steps. The platform
 packages the steps build on came to `master` in v0.4.0 (`mailer`, `auth/jwt`, `password` and `random`), in
-v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use) and in v0.6.0
-(`database.InTransaction`, and the stack in the bus's record of a failed handler), as
-[CHANGELOG.md](CHANGELOG.md) records.
+v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use), in v0.6.0
+(`database.InTransaction`, and the stack in the bus's record of a failed handler) and in v0.8.0 (`cron` and
+`lease`, which step 12 uses), as [CHANGELOG.md](CHANGELOG.md) records.
 
 | Step | Commit | What to read |
 |---|---|---|
@@ -236,6 +239,7 @@ v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use) 
 | 9 | `feat(identity): record store errors with their origin` | `identity/gateway/postgres` and `identity/transport/rest/errors.go`: `errstack` at the first wrap, `httpserver.RecordError` where the response is decided |
 | 10 | `feat(identity): redact the verification code in request logs` | `identity/module.go` and `internal/app/handler.go`: a module's own secret keys in the access record's redaction |
 | 11 | `feat(comment): record store errors with their origin` | `comment/gateway/postgres` and `comment/transport/rest/errors.go`: the same for the REST endpoints; the event path's record carries the stack from master v0.6.0 on |
+| 12 | `feat(identity): remove old sessions in a scheduled job` | `identity/transport/cron`, `identity/usecase/remove_old_sessions.go` and `internal/app/service.go`: a job in batches, run on the replica that holds its lease |
 
 ### Releases of this example
 
@@ -245,6 +249,7 @@ v0.5.0 (`errstack`, and the request log in `httpserver` that steps 9 to 11 use) 
 | [`standard-blog/v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.5.0) | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | Master's request logging on the line: `identity` and `comment` record a request's unexpected error with its origin, and the verification code stays out of the logs |
 | [`standard-blog/v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.6.0) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | Master's error origins on the line: `identity`'s transactions and the comment module's event handler log where a failure came from |
 | [`standard-blog/v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.6.1) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | Master's security scans release on the line: a vulnerable dependency upgraded, and README commands that run in zsh |
+| [`standard-blog/v0.8.0`](https://github.com/snykk/go-rest-boilerplate/tree/standard-blog/v0.8.0) | [`v0.8.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.8.0) | Master's background jobs release on the line: a scheduled job, run on one replica, removes the sessions that expired more than 7 days ago |
 
 Each release is a tag `standard-blog/vX.Y.Z` on `examples/standard-blog`, built on a release of `master`;
 [CHANGELOG.standard-blog.md](CHANGELOG.standard-blog.md) records what each one changed.
@@ -285,6 +290,7 @@ counts as unset.
 | `MAIL_SMTP_STARTTLS` | `false` | `true` upgrades the connection with STARTTLS and fails when the server does not offer it |
 | `MAIL_TIMEOUT` | `10s` | The limit of one delivery as a whole |
 | `MAIL_QUEUE_SIZE` | `100` | Messages held in memory before new ones are dropped; at most `10000` |
+| `LEASE_TTL` | `30s` | How long a replica that crashed keeps its scheduled jobs before another takes them over; at least `1s` |
 | `ARTICLE_DEFAULT_PAGE_SIZE` | `20` | Articles in a list that asks for no `limit` |
 | `ARTICLE_MAX_PAGE_SIZE` | `100` | The most articles a list returns; not below `ARTICLE_DEFAULT_PAGE_SIZE` |
 | `IDENTITY_JWT_SECRET` | required | Signs and verifies access tokens (HS256); at least 32 bytes, random, kept secret; the development value of `.env.example` is refused in production |
@@ -309,8 +315,9 @@ counts as unset.
 
 A setting whose name starts with a module's name, such as `ARTICLE_`, belongs to that module and is read by
 its `config.go`; the `SEED_` settings belong to `cmd/seed`; and the `MAIL_` settings are read by
-`mailer.LoadConfig` in `internal/platform/mailer`, not by `internal/platform/config`. Every invalid or missing
-setting is reported at start-up in one error.
+`mailer.LoadConfig` in `internal/platform/mailer` and `LEASE_TTL` by `lease.LoadConfig` in
+`internal/platform/lease`, not by `internal/platform/config`. Every invalid or missing setting is reported at
+start-up in one error.
 
 `make seed` and the `SEED_` settings are for local development only: `cmd/seed` refuses to run with
 `APP_ENV=production`, and the production image, the default target of `deployment/Dockerfile`, does not contain it.
@@ -483,13 +490,13 @@ cmd/seed                    development seed data: two accounts, three articles 
 internal/app                composition root: process lifecycle, modules, route map, middleware
 internal/modules/article    the reference module: domain, usecase, transport/rest, gateway/postgres,
                             gateway/eventbus, contract, api.go
-internal/modules/identity   users and sign-in: domain, usecase, transport/rest, gateway/postgres,
-                            gateway/mail, contract, api.go
+internal/modules/identity   users and sign-in: domain, usecase, transport/rest, transport/cron,
+                            gateway/postgres, gateway/mail, contract, api.go
 internal/modules/comment    comments: domain, usecase, transport/rest, transport/event, gateway/postgres,
                             gateway/article, gateway/identity
 internal/platform/*         config, logger, errstack, telemetry, buildinfo, requestid, id, random, clock,
                             validate, database, migrate, httpserver, auth (and auth/jwt), password, mailer,
-                            events, lifecycle
+                            events, lifecycle, lease, cron, httpclient
 internal/archtest           the import rules as a test
 internal/testenv            Postgres for integration tests
 migrations/                 SQL migrations, embedded into the migrate binary
@@ -518,8 +525,8 @@ step with `master`.
 
 | Line | Built on | Modules | What it shows | Start |
 |---|---|---|---|---|
-| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
-| [`examples/advanced-ecommerce`](https://github.com/snykk/go-rest-boilerplate/tree/examples/advanced-ecommerce) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `account`, `catalog`, `inventory`, `voucher`, `cart`, `order`, `payment`, `notification` | An online store's backend, from the cart to an order paid by webhook: steps across modules without a shared transaction, an outbox and Redis Streams, scheduled jobs under a lease, a cache, rate limits, idempotency keys and a fake payment provider | `git clone --branch examples/advanced-ecommerce https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/advanced-ecommerce`](https://github.com/snykk/go-rest-boilerplate/tree/examples/advanced-ecommerce) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | `article`, `account`, `catalog`, `inventory`, `voucher`, `cart`, `order`, `payment`, `report`, `review`, `notification` | An online store's backend, from the cart to an order paid by webhook and delivered, or cancelled and refunded: steps across modules without a shared transaction, an outbox and Redis Streams, scheduled jobs under a lease, a cache, rate limits, idempotency keys, a fake payment provider, and a sales report built from events alone | `git clone --branch examples/advanced-ecommerce https://github.com/snykk/go-rest-boilerplate.git` |
 
 **Learning path.** Start on `master`, then go on to `examples/standard-blog`, then to `examples/advanced-ecommerce`:
 
@@ -527,11 +534,11 @@ step with `master`.
    [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
    endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
 2. On each line, read the section of its README named after it,
-   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#examples-standard-blog) and
-   [Examples: advanced-ecommerce](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#examples-advanced-ecommerce),
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/README.md#examples-standard-blog) and
+   [Examples: advanced-ecommerce](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/README.md#examples-advanced-ecommerce),
    for what the line adds and how to run it. The section's learning path, of
-   [the standard line](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#learning-path) and of
-   [the advanced one](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#learning-path),
+   [the standard line](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/README.md#learning-path) and of
+   [the advanced one](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/README.md#learning-path),
    then walks the line's commits in order, one step per commit.
 
 ## Testing
@@ -566,6 +573,8 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | go-rest-boilerplate request logging release | Request data, caller and the origin of errors in each request's record, with levels that decide what is written |
 | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | go-rest-boilerplate error origins release | Where a failed transaction or event handler broke, in its log record (`database.InTransaction`); the examples hub on `standard-blog/v0.5.0` |
 | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | go-rest-boilerplate security scans release | A vulnerable dependency upgraded, security scans of release branches and example lines, invalid fields named by their path; the examples hub on both lines at `v0.6.0` |
+| [`v0.7.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.7.0) | go-rest-boilerplate CORS headers release | Headers an API adds to the CORS policy, so a page on another origin can use its idempotency keys; the examples hub on `standard-blog/v0.6.1` and `advanced-ecommerce/v0.6.3` |
+| [`v0.8.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.8.0) | go-rest-boilerplate background jobs and HTTP client release | Scheduled jobs that run on one replica, under leases in Postgres, and an HTTP client for external APIs, both from the advanced example |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.
