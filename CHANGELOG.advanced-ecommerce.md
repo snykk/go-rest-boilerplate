@@ -28,6 +28,8 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
 - **The store's CORS headers, added to the core's policy**: `internal/app/handler.go` gives `httpserver.CORS`
   the headers that a page on another origin needs to check out and pay, and the line's copy of the whole
   policy is gone. Such a page may send and read what it could before.
+- **The inbox is named as a choice of this example**: the README says why the line has one, beside Redis
+  Streams and the outbox, and when a monolith needs none.
 
 ## [advanced-ecommerce/v0.6.3] - 2027-01-01
 
