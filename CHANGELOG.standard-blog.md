@@ -14,6 +14,12 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+## [standard-blog/v0.8.0] - 2027-01-03
+
+The fifth release of the standard example builds it on master v0.8.0 and gives it its first scheduled job: sessions
+that expired more than 7 days ago are removed every hour, by one replica, so the table `sessions` no longer grows
+without end. An upgrade runs two migrations and has nothing to change.
+
 ### Added
 
 - **Old sessions are removed**: every refresh stores a session, and nothing removed them, so the table `sessions`
@@ -21,21 +27,27 @@ Changes on `examples/standard-blog` that are not in a release yet.
   one replica that holds the job's lease. The setting `LEASE_TTL`, 30 seconds by default, says how long a replica
   that crashed keeps the job. An upgrade runs two migrations: the table `leases`, and an index on
   `sessions.expires_at`, whose creation blocks writes to `sessions` until it is built.
+  ([492d660](https://github.com/snykk/go-rest-boilerplate/commit/492d660fe13833e579ec3275ce2dfcacd33ada03),
+  [ea8f746](https://github.com/snykk/go-rest-boilerplate/commit/ea8f746969ab06f61e1608e3d5ff850d84b1ec89))
 
 ### Changed
 
 - **Built on master v0.8.0**: the line merges master's v0.7.0 and v0.8.0, whose changes
   [CHANGELOG.md](CHANGELOG.md) lists: headers an API adds to the CORS policy, and the packages for scheduled jobs,
   leases and calls to external APIs.
+  ([5deeeaa](https://github.com/snykk/go-rest-boilerplate/commit/5deeeaa85fd91be1c547b162968d2eed907ed0c3))
 
 ### Fixed
 
 - **A refresh whose session has just been removed answers 401**: it ended in a 500 when the session was deleted
   while the refresh waited for another change of the same user. It is now refused as `invalid_token`, like any
   unknown token.
+  ([ac7fe1f](https://github.com/snykk/go-rest-boilerplate/commit/ac7fe1ffd1808a44f8f97dbbc500d9e46accd4c0),
+  [ea8f746](https://github.com/snykk/go-rest-boilerplate/commit/ea8f746969ab06f61e1608e3d5ff850d84b1ec89))
 - **The extension guide says what holds on this line too**: `docs/extending.md` said that no module has a scheduled
   job or sends mail yet, and that `NewHandler` builds the modules, which is true of the core and not of this line.
   It now says so of the core.
+  ([28b377d](https://github.com/snykk/go-rest-boilerplate/commit/28b377d42d0a4e4326d29894955bc3a7a66e0dcd))
 
 ## [standard-blog/v0.6.1] - 2026-12-29
 
@@ -164,6 +176,7 @@ event; development seed data; and a compose stack with Mailpit, all on master v0
   verification email in Mailpit.
   ([a86e909](https://github.com/snykk/go-rest-boilerplate/commit/a86e9090ff8802613880ee4b61c6f58499d3c672))
 
+[standard-blog/v0.8.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.6.1...standard-blog/v0.8.0
 [standard-blog/v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.6.0...standard-blog/v0.6.1
 [standard-blog/v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.5.0...standard-blog/v0.6.0
 [standard-blog/v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/standard-blog/v0.4.0...standard-blog/v0.5.0
