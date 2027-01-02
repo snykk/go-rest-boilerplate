@@ -23,6 +23,51 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+## [v0.8.0] - 2027-01-02
+
+The eleventh release brings three platform packages that the advanced example proved: scheduled jobs that run on
+one replica at a time, the leases under them, and an HTTP client for external APIs that keeps its secrets out of
+traces and logs. The core wires none of them, so a project that needs none has nothing to change.
+
+### Added
+
+- **An HTTP client for external APIs**: `internal/platform/httpclient`, from the advanced example, sends a
+  service's outgoing calls with a timeout per attempt, retries with backoff for the calls the caller marks
+  idempotent, a client span per request that carries the trace on, and one log record per call. The request's
+  query, headers and bodies, where a provider takes its secrets, stay out of the spans, the log and the
+  errors. `docs/extending.md` shows how a module builds one.
+  ([61e32fb](https://github.com/snykk/go-rest-boilerplate/commit/61e32fbb765328beb044b268a225b0a46ce5b8a1))
+- **Scheduled jobs that run on one replica**: `internal/platform/cron`, from the advanced example, runs each
+  job every interval on the replica that holds its lease, which `internal/platform/lease` keeps in Postgres. A
+  run has a span, a timeout and panic recovery, and is counted in `cron_runs_total`. The core has no job, so
+  it neither creates the table `leases` nor reads `LEASE_TTL`; `docs/extending.md` shows how the first job
+  wires them, and what to keep in mind for work due once a day.
+  ([60c387e](https://github.com/snykk/go-rest-boilerplate/commit/60c387efd85fb5ec9c61fff4c9e5d8ed6626dbd9),
+  [05df085](https://github.com/snykk/go-rest-boilerplate/commit/05df0851b9223933885f52efde039618064fed89))
+
+## [v0.7.0] - 2027-01-01
+
+The tenth release lets an API add its own headers to the CORS policy: a page on another origin can then send
+an `Idempotency-Key` or read `Retry-After` without a copy of the policy. A project that adds none has nothing
+to change. The examples hub shows both example lines as their newest releases are.
+
+### Added
+
+- **CORS headers of an API's own**: `httpserver.CORS` takes the options `WithAllowedHeaders` and
+  `WithExposedHeaders`, which add to the headers a browser on another origin may send and read, such as
+  `Idempotency-Key` and `Retry-After`. Without them the policy is what it was, and no option takes a header
+  away or allows credentials. `docs/extending.md` shows the call.
+  ([e86fe49](https://github.com/snykk/go-rest-boilerplate/commit/e86fe49fed8d967929cd52f6ab0d4a6e3e3b9c15))
+
+### Changed
+
+- **The examples hub shows both lines as they are now**: the README's Examples section lists the modules
+  `report` and `review` of `examples/advanced-ecommerce`, and what follows a payment there: delivery,
+  cancelling and refunds. The links of the README and the guides lead to `standard-blog/v0.6.1` and
+  `advanced-ecommerce/v0.6.3`. `docs/extending.md` also counts the inbox among that example's choices, beside
+  Redis Streams and the outbox.
+  ([fc1ef94](https://github.com/snykk/go-rest-boilerplate/commit/fc1ef94d76596a8bc2c2a41f0db2cb1abf7a8c65))
+
 ## [v0.6.1] - 2026-12-29
 
 The ninth release closes a vulnerability in `golang.org/x/net` and makes the next one harder to miss: the
@@ -376,6 +421,8 @@ docker-compose, and unit tests on testify mocks, on Go 1.19.
 Its known issues are listed in its
 [GitHub Release](https://github.com/snykk/go-rest-boilerplate/releases/tag/v0.1.0).
 
+[v0.8.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.7.0...v0.8.0
+[v0.7.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.1...v0.7.0
 [v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/v0.6.0...v0.6.1
 [v0.6.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.5.0...v0.6.0
 [v0.5.0]: https://github.com/snykk/go-rest-boilerplate/compare/v0.4.2...v0.5.0

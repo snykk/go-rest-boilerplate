@@ -24,7 +24,7 @@ change code. The READMEs it links add the details for their folders.
 | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | How to propose a change, how to report a vulnerability privately, and the conduct expected of everyone taking part. |
 
 The reference module is `article`; its card is [internal/modules/article/README.md](internal/modules/article/README.md).
-A capability the core lacks, such as background jobs, an outbox or caching, goes where
+A capability the core lacks, such as queue consumers, an outbox or caching, goes where
 [docs/extending.md](docs/extending.md) places it.
 
 ## Architecture rules

@@ -14,6 +14,18 @@ the GitHub Release notes. The changes of `master` are in [CHANGELOG.md](CHANGELO
 
 Changes on `examples/standard-blog` that are not in a release yet.
 
+### Changed
+
+- **Built on master v0.8.0**: the line merges master's v0.7.0 and v0.8.0, whose changes
+  [CHANGELOG.md](CHANGELOG.md) lists: headers an API adds to the CORS policy, and the packages for scheduled jobs,
+  leases and calls to external APIs.
+
+### Fixed
+
+- **The extension guide says what holds on this line too**: `docs/extending.md` said that no module has a scheduled
+  job or sends mail yet, and that `NewHandler` builds the modules, which is true of the core and not of this line.
+  It now says so of the core.
+
 ## [standard-blog/v0.6.1] - 2026-12-29
 
 The fourth release of the standard example builds it on master v0.6.1, which closes a vulnerability in
