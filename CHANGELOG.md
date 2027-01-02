@@ -30,6 +30,11 @@ Changes on `master` that are not in a release yet.
   idempotent, a client span per request that carries the trace on, and one log record per call. The request's
   query, headers and bodies, where a provider takes its secrets, stay out of the spans, the log and the
   errors. `docs/extending.md` shows how a module builds one.
+- **Scheduled jobs that run on one replica**: `internal/platform/cron`, from the advanced example, runs each
+  job every interval on the replica that holds its lease, which `internal/platform/lease` keeps in Postgres. A
+  run has a span, a timeout and panic recovery, and is counted in `cron_runs_total`. The core has no job, so
+  it neither creates the table `leases` nor reads `LEASE_TTL`; `docs/extending.md` shows how the first job
+  wires them, and what to keep in mind for work due once a day.
 
 ## [v0.7.0] - 2027-01-01
 

@@ -249,7 +249,7 @@ internal/modules/article    the reference module: domain, usecase, transport/res
                             gateway/eventbus, contract, api.go
 internal/platform/*         config, logger, errstack, telemetry, buildinfo, requestid, id, random, clock,
                             validate, database, migrate, httpserver, auth (and auth/jwt), password, mailer,
-                            events, lifecycle, httpclient
+                            events, lifecycle, lease, cron, httpclient
 internal/archtest           the import rules as a test
 internal/testenv            Postgres for integration tests
 migrations/                 SQL migrations, embedded into the migrate binary
