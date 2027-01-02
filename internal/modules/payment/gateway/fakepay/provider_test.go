@@ -10,6 +10,7 @@ import (
 	"time"
 
 	metricnoop "go.opentelemetry.io/otel/metric/noop"
+	"go.opentelemetry.io/otel/propagation"
 	tracenoop "go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/payment/domain"
@@ -49,7 +50,8 @@ func ask(t *testing.T, answers []http.HandlerFunc, use func(provider *fakepay.Pr
 		answers[min(len(calls), len(answers))-1](w, r)
 	}))
 	client := httpclient.New(httpclient.Config{Timeout: timeout, Retries: 2, Backoff: time.Millisecond},
-		slog.New(slog.DiscardHandler), tracenoop.NewTracerProvider(), metricnoop.NewMeterProvider())
+		slog.New(slog.DiscardHandler), tracenoop.NewTracerProvider(), metricnoop.NewMeterProvider(),
+		propagation.TraceContext{})
 	use(fakepay.NewProvider(client, server.URL+"/", config.NewSecret("api-key"), timeout))
 	server.Close()
 	return calls

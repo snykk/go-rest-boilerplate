@@ -26,6 +26,8 @@ type provider struct {
 	sent chan webhook
 	// refundsDown makes every request for a refund fail with 503.
 	refundsDown atomic.Bool
+	// traceparent is the Traceparent header of the newest request, a string.
+	traceparent atomic.Value
 }
 
 // webhook is a webhook as the provider sent it.
@@ -60,6 +62,7 @@ func (s *shop) startProvider(t *testing.T) *provider {
 	}, p, slog.New(slog.DiscardHandler))
 	api := fake.Handler()
 	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p.traceparent.Store(r.Header.Get("Traceparent"))
 		if r.URL.Path == "/v1/refunds" && p.refundsDown.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -274,4 +277,23 @@ func TestNewServicePaymentLimit(t *testing.T) {
 
 	wantProblem(t, s.pay(s.ada, orderID, id.New()), 429, "rate_limited", "the eleventh payment")
 	wantProblem(t, s.checkout(s.ada, id.New(), ""), 409, "cart_empty", "check out")
+}
+
+// The request that opens a payment at the provider is in the trace of the customer's request.
+func TestServicePaymentTrace(t *testing.T) {
+	const traceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	s := newShop(t)
+	provider := s.startProvider(t)
+	orderID := s.orderMug(t)
+
+	payment := send(s.handler, "POST", "/v1/orders/"+orderID+"/payment", "", map[string]string{
+		"Authorization":   "Bearer " + s.ada.token,
+		"Idempotency-Key": "traced",
+		"Traceparent":     "00-" + traceID + "-00f067aa0ba902b7-01",
+	})
+	wantStatus(t, payment, 201, "pay")
+
+	if got, _ := provider.traceparent.Load().(string); !strings.HasPrefix(got, "00-"+traceID+"-") {
+		t.Errorf("traceparent at the provider = %q, want the trace %s", got, traceID)
+	}
 }

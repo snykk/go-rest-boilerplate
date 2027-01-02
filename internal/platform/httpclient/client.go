@@ -1,6 +1,10 @@
 // Package httpclient sends a service's outgoing HTTP calls. Each attempt has a timeout and is a client span, a
 // call the caller marks idempotent is sent again with backoff after a failure that may pass, and each call is one
-// log record that never holds the request's query, headers or bodies.
+// log record.
+//
+// A provider may take a secret in a header, in the body or in the URL's query, so none of them reaches a span, a log
+// record or an error. The URL's path is in the spans and the errors: a provider that takes a secret there, such as a
+// webhook address that is its own password, needs a client of its own.
 package httpclient
 
 import (
@@ -15,7 +19,9 @@ import (
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -36,12 +42,11 @@ type Client struct {
 }
 
 // New returns a Client with cfg's timeout, retries and backoff and a connection pool of its own. Each attempt is
-// a client span of tracerProvider, and its duration and sizes are recorded with meterProvider; the request
-// carries the span's trace context in its headers, through OpenTelemetry's global propagator. Each call is logged
-// through log. New panics when cfg.Timeout or cfg.Backoff is not positive or cfg.Retries is negative, as
-// LoadConfig ensures.
+// a client span of tracerProvider, and its duration and sizes are recorded with meterProvider; propagator writes the
+// span's trace context into the request's headers. Each call is logged through log. New panics when cfg.Timeout or
+// cfg.Backoff is not positive or cfg.Retries is negative, as LoadConfig ensures.
 func New(cfg Config, log *slog.Logger, tracerProvider trace.TracerProvider,
-	meterProvider metric.MeterProvider) *Client {
+	meterProvider metric.MeterProvider, propagator propagation.TextMapPropagator) *Client {
 	if cfg.Timeout <= 0 || cfg.Backoff <= 0 || cfg.Retries < 0 {
 		panic("httpclient: Timeout and Backoff must be positive, and Retries 0 or more")
 	}
@@ -49,9 +54,10 @@ func New(cfg Config, log *slog.Logger, tracerProvider trace.TracerProvider,
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	return &Client{
 		client: &http.Client{
-			Transport: otelhttp.NewTransport(transport,
+			Transport: otelhttp.NewTransport(spanURLTransport{next: transport},
 				otelhttp.WithTracerProvider(tracerProvider),
-				otelhttp.WithMeterProvider(meterProvider)),
+				otelhttp.WithMeterProvider(meterProvider),
+				otelhttp.WithPropagators(propagator)),
 			Timeout: cfg.Timeout,
 		},
 		retries: cfg.Retries,
@@ -62,7 +68,9 @@ func New(cfg Config, log *slog.Logger, tracerProvider trace.TracerProvider,
 
 // Do sends req and returns the response, as http.Client.Do does: a response of any status comes without an
 // error, and the caller closes its body. Each attempt has Config.Timeout, which covers connecting, any redirects
-// and reading the response's body, and is a client span named "HTTP <method>" in the trace of req's context.
+// and reading the response's body, and is a client span named "HTTP <method>" in the trace of req's context, or one
+// span for each request when it follows redirects. A span's url.full and the *url.Error of a failed call have the URL
+// without its user information, query and fragment.
 //
 // When idempotent is true and req has no body or has GetBody, as http.NewRequest sets for an in-memory body, Do
 // sends req again after an attempt that fails with an error, such as a refused connection or the timeout, or
@@ -98,7 +106,7 @@ func (c *Client) Do(req *http.Request, idempotent bool) (*http.Response, error) 
 	}
 
 	c.record(req, resp, err, attempt, time.Since(start))
-	return resp, err
+	return resp, withShortURL(err)
 }
 
 // delay returns the wait before retry n, as Do describes.
@@ -187,6 +195,40 @@ func discard(resp *http.Response) {
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, drainLimit))
 	_ = resp.Body.Close()
+}
+
+// spanURLTransport sends requests through next, and shortens the URL in the span of each, which otelhttp records with
+// its query.
+type spanURLTransport struct {
+	next http.RoundTripper
+}
+
+// RoundTrip sets the attribute url.full of the span in req's context to the URL as shortURL returns it, then sends
+// req through next.
+func (t spanURLTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	trace.SpanFromContext(req.Context()).SetAttributes(attribute.String("url.full", shortURL(req.URL)))
+	return t.next.RoundTrip(req)
+}
+
+// shortURL returns address with its scheme, host and path only.
+func shortURL(address *url.URL) string {
+	short := url.URL{Scheme: address.Scheme, Host: address.Host, Path: address.Path, RawPath: address.RawPath}
+	return short.String()
+}
+
+// withShortURL returns err with the URL of a *url.Error, which http.Client quotes with its query, as shortURL returns
+// it, or empty when it does not parse.
+func withShortURL(err error) error {
+	urlErr, ok := errors.AsType[*url.Error](err)
+	if !ok {
+		return err
+	}
+
+	short := &url.Error{Op: urlErr.Op, Err: urlErr.Err}
+	if address, parseErr := url.Parse(urlErr.URL); parseErr == nil {
+		short.URL = shortURL(address)
+	}
+	return short
 }
 
 // withoutURL returns the cause of err without the request's URL, which a *url.Error quotes with its query.

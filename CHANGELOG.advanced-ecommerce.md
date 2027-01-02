@@ -20,6 +20,31 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+## [advanced-ecommerce/v0.8.0] - 2027-01-02
+
+The sixth release of the advanced example builds it on master v0.8.0: the packages for scheduled jobs, leases and
+calls to external APIs, which began here, are now the core's, and the store uses them in place of its own copies.
+It answers as before, and an upgrade has nothing to run or to change.
+
+### Changed
+
+- **Built on master v0.8.0**: the line merges master's v0.8.0, whose changes [CHANGELOG.md](CHANGELOG.md)
+  lists: the packages for scheduled jobs and for calls to external APIs, which came from this line.
+  ([08b500e](https://github.com/snykk/go-rest-boilerplate/commit/08b500e458cf68a7373ce685894b6cdc5a8e1f6b))
+- **`cron`, `lease` and `httpclient` are the core's**: the line uses master's versions of the three in place of
+  its own, and keeps its migration of the table `leases`. The query of a URL that the store calls no longer
+  reaches a span or an error, and `payment` gives its HTTP client the propagator that carries the trace to the
+  provider, in place of OpenTelemetry's global one. The scheduled jobs run as before.
+  ([08b500e](https://github.com/snykk/go-rest-boilerplate/commit/08b500e458cf68a7373ce685894b6cdc5a8e1f6b),
+  [bb9bd66](https://github.com/snykk/go-rest-boilerplate/commit/bb9bd66d5a2da29a12e21668e4c4a5a3f03e0912),
+  [f568d56](https://github.com/snykk/go-rest-boilerplate/commit/f568d56551f0de355cd0c337883df07ace9a572c))
+
+### Fixed
+
+- **The extension guide says what holds on this line too**: `docs/extending.md` said that no module has a
+  scheduled job or sends mail yet, which is true of the core and not of the store. It now says so of the core.
+  ([4704917](https://github.com/snykk/go-rest-boilerplate/commit/4704917e171080969877ff4f54175b1d1eb150ae))
+
 ## [advanced-ecommerce/v0.7.0] - 2027-01-02
 
 The fifth release of the advanced example builds it on master v0.7.0: the headers that a store's page on another
@@ -237,6 +262,7 @@ webhook never comes, and shipping are for later releases of the line.
   `ReverseProxy`. `golang.org/x/crypto` follows to v0.60.0.
   ([3a1d14a](https://github.com/snykk/go-rest-boilerplate/commit/3a1d14a37ec97109899acc43914f7ec0e44e2872))
 
+[advanced-ecommerce/v0.8.0]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.7.0...advanced-ecommerce/v0.8.0
 [advanced-ecommerce/v0.7.0]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.3...advanced-ecommerce/v0.7.0
 [advanced-ecommerce/v0.6.3]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.2...advanced-ecommerce/v0.6.3
 [advanced-ecommerce/v0.6.2]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.1...advanced-ecommerce/v0.6.2

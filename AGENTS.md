@@ -27,10 +27,10 @@ change code. The READMEs it links add the details for their folders.
 | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md` | How to propose a change, how to report a vulnerability privately, and the conduct expected of everyone taking part. |
 
 The reference module is `article`; its card is [internal/modules/article/README.md](internal/modules/article/README.md).
-A capability the core lacks, such as background jobs, an outbox or caching, goes where
+A capability the core lacks, such as queue consumers, an outbox or caching, goes where
 [docs/extending.md](docs/extending.md) places it. This line has those its store needs in `internal/platform/`:
-`redis`, `outbox`, `inbox`, `stream`, `lease`, `cron`, `ratelimit`, `idempotency`, `cache` and `httpclient`;
-their package comments hold their contracts.
+`redis`, `outbox`, `inbox`, `stream`, `ratelimit`, `idempotency` and `cache`. It also wires the core's `lease`,
+`cron` and `httpclient`. Their package comments hold their contracts.
 
 ## Architecture rules
 

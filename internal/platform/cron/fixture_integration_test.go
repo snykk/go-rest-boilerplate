@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,7 +25,6 @@ import (
 	"github.com/snykk/go-rest-boilerplate/internal/platform/lease"
 	"github.com/snykk/go-rest-boilerplate/internal/platform/requestid"
 	"github.com/snykk/go-rest-boilerplate/internal/testenv"
-	"github.com/snykk/go-rest-boilerplate/migrations"
 )
 
 const (
@@ -33,6 +33,23 @@ const (
 )
 
 var errNotEnded = errors.New("run context did not end within 10s")
+
+// tables returns the migration that creates the table leases with the layout package lease documents.
+func tables() fstest.MapFS {
+	return fstest.MapFS{
+		"20261210125934_platform_create_leases.sql": &fstest.MapFile{Data: []byte(`-- +goose Up
+CREATE TABLE leases (
+    name       text        PRIMARY KEY,
+    holder     text        NOT NULL,
+    token      bigint      NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+
+-- +goose Down
+DROP TABLE leases;
+`)},
+	}
+}
 
 // run is one run of the test's job, as the fixture records it.
 type run struct {
@@ -160,7 +177,7 @@ type fixture struct {
 // newFixture returns a fixture whose job runs every 200ms with timeout and behaves as behave, under leases with
 // the TTL ttl.
 func newFixture(t *testing.T, ttl, timeout time.Duration, behave behaviour) *fixture {
-	pool := testenv.Postgres(t, migrations.FS)
+	pool := testenv.Postgres(t, tables())
 	leasePool, err := pgxpool.New(t.Context(), pool.Config().ConnString())
 	if err != nil {
 		t.Fatalf("pgxpool.New = %v", err)
