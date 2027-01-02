@@ -101,16 +101,17 @@ func newModules(config Config, deps Deps) (modules, error) {
 		Config:    config.Order,
 	})
 	payments := payment.New(payment.Deps{
-		Pool:      deps.Pool,
-		Redis:     deps.Redis,
-		Streams:   config.Stream,
-		Log:       deps.Log,
-		Tracers:   deps.Telemetry.TracerProvider,
-		Meters:    deps.Telemetry.MeterProvider,
-		Publisher: publisher,
-		Outbox:    config.Outbox,
-		Order:     orders.API(),
-		Config:    config.Payment,
+		Pool:       deps.Pool,
+		Redis:      deps.Redis,
+		Streams:    config.Stream,
+		Log:        deps.Log,
+		Tracers:    deps.Telemetry.TracerProvider,
+		Meters:     deps.Telemetry.MeterProvider,
+		Propagator: deps.Telemetry.Propagator,
+		Publisher:  publisher,
+		Outbox:     config.Outbox,
+		Order:      orders.API(),
+		Config:     config.Payment,
 	})
 	reports := report.New(report.Deps{
 		Pool:    deps.Pool,

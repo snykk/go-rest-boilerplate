@@ -4,13 +4,13 @@ package lease_test
 
 import (
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/snykk/go-rest-boilerplate/internal/platform/lease"
 	"github.com/snykk/go-rest-boilerplate/internal/testenv"
-	"github.com/snykk/go-rest-boilerplate/migrations"
 )
 
 const (
@@ -21,6 +21,23 @@ const (
 	pastTTL = ttl + 300*time.Millisecond
 )
 
+// tables returns the migration that creates the table leases with the layout the package documents.
+func tables() fstest.MapFS {
+	return fstest.MapFS{
+		"20261210125934_platform_create_leases.sql": &fstest.MapFile{Data: []byte(`-- +goose Up
+CREATE TABLE leases (
+    name       text        PRIMARY KEY,
+    holder     text        NOT NULL,
+    token      bigint      NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+
+-- +goose Down
+DROP TABLE leases;
+`)},
+	}
+}
+
 // fixture is a test's database and the Leases of each holder the test names.
 type fixture struct {
 	pool    *pgxpool.Pool
@@ -29,7 +46,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	return &fixture{
-		pool:    testenv.Postgres(t, migrations.FS),
+		pool:    testenv.Postgres(t, tables()),
 		holders: map[string]*lease.Leases{},
 	}
 }

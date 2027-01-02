@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	goredis "github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/snykk/go-rest-boilerplate/internal/modules/payment/gateway/fakepay"
@@ -37,6 +38,8 @@ type Deps struct {
 	Log     *slog.Logger
 	Tracers trace.TracerProvider
 	Meters  metric.MeterProvider
+	// Propagator carries the trace of a call to the provider in the request's headers.
+	Propagator propagation.TextMapPropagator
 	// Publisher takes the module's events to their stream, as Outbox says.
 	Publisher *stream.Publisher
 	Outbox    outbox.Config
@@ -57,7 +60,7 @@ type Module struct {
 
 // New builds the payment module over deps.
 func New(deps Deps) *Module {
-	client := httpclient.New(deps.Config.Call, deps.Log, deps.Tracers, deps.Meters)
+	client := httpclient.New(deps.Config.Call, deps.Log, deps.Tracers, deps.Meters, deps.Propagator)
 	payments := newMetered(usecase.NewPaymentUsecase(usecase.PaymentDeps{
 		Payments:       postgres.NewPaymentRepo(deps.Pool),
 		Refunds:        postgres.NewRefundRepo(deps.Pool),
