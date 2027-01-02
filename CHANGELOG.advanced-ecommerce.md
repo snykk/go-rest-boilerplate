@@ -20,6 +20,20 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Changed
+
+- **Built on master v0.8.0**: the line merges master's v0.8.0, whose changes [CHANGELOG.md](CHANGELOG.md)
+  lists: the packages for scheduled jobs and for calls to external APIs, which came from this line.
+- **`cron`, `lease` and `httpclient` are the core's**: the line uses master's versions of the three in place of
+  its own, and keeps its migration of the table `leases`. The query of a URL that the store calls no longer
+  reaches a span or an error, and `payment` gives its HTTP client the propagator that carries the trace to the
+  provider, in place of OpenTelemetry's global one. The scheduled jobs run as before.
+
+### Fixed
+
+- **The extension guide says what holds on this line too**: `docs/extending.md` said that no module has a
+  scheduled job or sends mail yet, which is true of the core and not of the store. It now says so of the core.
+
 ## [advanced-ecommerce/v0.7.0] - 2027-01-02
 
 The fifth release of the advanced example builds it on master v0.7.0: the headers that a store's page on another
