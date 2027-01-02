@@ -16,7 +16,7 @@ marked *in core* are built and tested; the others are patterns to follow when a 
 | [Cross-cutting concerns for every transport](#cross-cutting-concerns-at-the-use-case-boundary) | a decorator in the module root | pattern |
 | [Queries with a shape of their own](#queries-and-read-models) | a query port and a read model | pattern |
 | [Caching](#caching) | a decorator over a port | pattern |
-| [Calling an external API](#external-apis) | `<module>/gateway/<provider>/` | pattern |
+| [Calling an external API](#external-apis) | `<module>/gateway/<provider>/` over `internal/platform/httpclient` | package in core, not wired |
 | [Logs of a request](#logs-of-a-request) | `httpserver.AccessLog`; `httpserver.AddLogAttrs` on the request's path; `errstack` in gateways | in core |
 | [Tracing](#tracing-with-opentelemetry) | `internal/platform/telemetry`; spans around use cases and outgoing calls | in core |
 | [Metrics](#metrics) | `internal/platform/telemetry`; business metrics in a decorator | in core |
@@ -397,10 +397,25 @@ where a failure of Redis counts as a miss.
 
 ## External APIs
 
-*Pattern.* The use case declares what it needs as a port, in its own words (`Payments.Charge`), and
-`gateway/<provider>/` implements it over the provider's API.
+*Package in core, not wired.* The use case declares what it needs as a port, in its own words
+(`Payments.Charge`), and `gateway/<provider>/` implements it over the provider's API with a client of
+`internal/platform/httpclient`. Each attempt has a timeout and a span, and each call one log record.
 
-- Every call has a timeout. Only idempotent calls are retried, with backoff.
+- The module's `config.go` reads the client's settings under a prefix of its own, and `module.go` builds the
+  client:
+
+  ```go
+  call, err := httpclient.LoadConfig(source, "PAYMENT_CALL_") // PAYMENT_CALL_TIMEOUT, _RETRIES and _BACKOFF
+
+  client := httpclient.New(config.Call, deps.Log,
+  	deps.Telemetry.TracerProvider, deps.Telemetry.MeterProvider, deps.Telemetry.Propagator)
+  ```
+
+- **Retries are the caller's choice.** `client.Do(request, true)` sends the request again, with backoff, after
+  a network error, a timeout or a 502, 503 or 504. Pass `true` only for a call that has the same effect when
+  it is made twice: a `GET`, or a `POST` with the provider's idempotency key.
+- **Secrets go in a header, the body or the query**, which stay out of the spans, the log records and the
+  errors. The path does not.
 - The gateway turns the provider's errors into the module's own, as the Postgres gateway does with driver
   errors.
 - The base URL and the credentials are module settings.
@@ -408,9 +423,7 @@ where a failure of Redis counts as a miss.
 
 The [advanced example](../README.md#examples) calls a payment provider this way:
 [gateway/fakepay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/payment/gateway/fakepay/provider.go)
-in the `payment` module, over the platform package
-[httpclient](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/httpclient/client.go),
-which adds the deadline, the retries, the spans and the log record of each call.
+in the `payment` module, with the payment's ID as the idempotency key.
 
 ## Logs of a request
 
