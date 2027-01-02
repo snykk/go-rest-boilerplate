@@ -9,6 +9,15 @@
 // A lease is advisory. A holder that stalls longer than the TTL, such as in a network partition, may still act
 // for a moment after another holder has taken its lease, so work under a lease is idempotent and its writes are
 // conditional: an overlap then changes nothing twice.
+//
+// A project that uses leases creates their table in a migration of its own, with this layout:
+//
+//	CREATE TABLE leases (
+//	    name       text        PRIMARY KEY,
+//	    holder     text        NOT NULL,
+//	    token      bigint      NOT NULL,
+//	    expires_at timestamptz NOT NULL
+//	);
 package lease
 
 import (

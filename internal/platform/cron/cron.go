@@ -50,7 +50,10 @@ type Job struct {
 	// Name names the job, such as order.expire, and its lease, span, metric values and log records. It is unique
 	// among the jobs of the Runners that share a holder.
 	Name string
-	// Every is the time between the starts of two runs.
+	// Every is the time between the starts of two runs on one replica. It counts from when that replica's Run
+	// started, not from the job's last run: a replica that lives shorter than Every never starts one, and the first
+	// run after the lease has moved comes sooner or later than Every. Keep it well under the time a replica lives;
+	// work due once a day runs every hour and checks whether the day's work is done.
 	Every time.Duration
 	// Timeout bounds a run: the run's context ends Timeout after the run starts.
 	Timeout time.Duration

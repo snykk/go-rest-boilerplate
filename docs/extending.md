@@ -10,13 +10,13 @@ marked *in core* are built and tested; the others are patterns to follow when a 
 | [Writes that succeed or fail together](#units-of-work) | a `UnitOfWork` port, repositories on `database.Querier` | in core |
 | [A module's own settings](#module-settings) | `<module>/config.go`, `internal/app/config.go` | in core |
 | [Authentication and roles](#authentication) | an `auth.Authenticator`, route groups in `internal/app/routes.go` | seam in core |
-| [Background work](#background-work): consumers, the outbox relay, scheduled jobs, tickers | components of `cmd/server`, `<module>/transport/event/`, `<module>/transport/cron/` | pattern |
+| [Background work](#background-work): consumers, the outbox relay, scheduled jobs, tickers | components of `cmd/server`, `<module>/transport/event/`, `<module>/transport/cron/`; `internal/platform/cron` for scheduled jobs | pattern; scheduled jobs a package in core, not wired |
 | [Email](#email) | `internal/platform/mailer`, a component of `cmd/server`, `<module>/gateway/mail/` | package in core, not wired |
 | [Events between modules](#events-and-the-outbox) | `<module>/contract/`, `internal/platform/events`; an outbox table and a relay for what must not be lost | in-process bus in core; outbox a pattern |
 | [Cross-cutting concerns for every transport](#cross-cutting-concerns-at-the-use-case-boundary) | a decorator in the module root | pattern |
 | [Queries with a shape of their own](#queries-and-read-models) | a query port and a read model | pattern |
 | [Caching](#caching) | a decorator over a port | pattern |
-| [Calling an external API](#external-apis) | `<module>/gateway/<provider>/` | pattern |
+| [Calling an external API](#external-apis) | `<module>/gateway/<provider>/` over `internal/platform/httpclient` | package in core, not wired |
 | [Logs of a request](#logs-of-a-request) | `httpserver.AccessLog`; `httpserver.AddLogAttrs` on the request's path; `errstack` in gateways | in core |
 | [Tracing](#tracing-with-opentelemetry) | `internal/platform/telemetry`; spans around use cases and outgoing calls | in core |
 | [Metrics](#metrics) | `internal/platform/telemetry`; business metrics in a decorator | in core |
@@ -205,24 +205,73 @@ func (a *App) OutboxRelay() lifecycle.ComponentFunc {
   setting such as `SERVER_ROLES=api` and `SERVER_ROLES=events,cron`: the same image then runs as two
   deployments, each starting only its components. Until then, one deployment is simpler.
 
-The [advanced example](../README.md#examples) runs the first three kinds: the
+### Scheduled jobs
+
+*Package in core, not wired.* `internal/platform/cron` runs each job every interval on the one replica that
+holds the job's lease, a row that `internal/platform/lease` keeps in Postgres. A run has a span, a request ID,
+a timeout and panic recovery, and is counted in the metric `cron_runs_total`. The core has no job, so it has
+no table `leases` and does not read `LEASE_TTL`. A project's first job wires them:
+
+1. Create the table with `make migrate-create name=platform_create_leases`, with the layout in the comment of
+   package `lease`.
+2. Add `Lease lease.Config` to `app.Config` and compose `lease.LoadConfig` into `app.LoadConfig`. Add
+   `LEASE_TTL` to `.env.example` and the configuration table in `README.md`.
+3. Write the job in the module's `transport/cron/`, over an interface of the use case it calls, and return it
+   from a method `Jobs` of the module:
+
+   ```go
+   // RemoveExpired returns the job identity.cleanup: every hour it removes what has expired.
+   func RemoveExpired(useCases UseCases) cron.Job {
+   	return cron.Job{
+   		Name:    "identity.cleanup",
+   		Every:   time.Hour,
+   		Timeout: 30 * time.Second,
+   		Run:     useCases.RemoveExpired,
+   	}
+   }
+   ```
+
+4. Run the jobs in `internal/app`. `NewHandler` builds the modules; build them in `app.open` instead and hand
+   them to it, so the runner gets their jobs:
+
+   ```go
+   holder, err := lease.NewHolder()
+   if err != nil {
+   	return err
+   }
+   a.cron = cron.NewRunner(lease.New(pool, holder, a.cfg.Lease.TTL), a.log,
+   	providers.TracerProvider, providers.MeterProvider, featureModules.identity.Jobs()...)
+
+   // Cron returns the component that runs the scheduled jobs, and gives up their leases when it stops.
+   func (a *App) Cron() lifecycle.ComponentFunc { return a.cron.Run }
+   ```
+
+   `cmd/server` runs it with the rest: `application.Run(ctx, application.HTTPServer(), application.Cron())`.
+   `Run` closes the database only after the components have stopped, so the leases are given up in time.
+
+Two limits to design a job around:
+
+- **A lease is advisory.** A replica that stalls for longer than `LEASE_TTL` may still finish a run while
+  another one starts its own, so a job is idempotent and its writes are conditional, as
+  `DELETE … WHERE expires_at < now()` is.
+- **The interval counts from the start of each replica**, not from the job's last run. A job that runs every
+  24 hours never runs in a service that is deployed every day. Keep the interval to an hour or less; for work
+  due once a day, let the use case check whether the day's work is done.
+
+The [advanced example](../README.md#examples) runs the first three kinds of the table: the
 [relay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/outbox/relay.go)
 of its outbox, a
 [consumer of a Redis stream](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/stream/consumer.go)
-that gives an event up to a dead letter stream when it keeps failing, and
-[jobs](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/cron/cron.go)
-that each run on the replica holding their
-[lease](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/lease/lease.go),
-such as the one that
+that gives an event up to a dead letter stream when it keeps failing, and jobs, such as the one that
 [cancels the orders nobody paid](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/order/transport/cron/expire_orders.go).
 
 ## Email
 
 *Package in core, not wired.* `internal/platform/mailer` sends plain-text email, with an optional HTML version,
 over SMTP with STARTTLS and PLAIN when configured, and holds the SMTP password as a `config.Secret`. Its `Queue`
-sends in the background, so a request never waits for the mail server, and logs only a message's `Kind`. No
-module sends mail yet, so the application neither reads the `MAIL_*` settings nor runs the queue. The first
-feature that sends mail wires it:
+sends in the background, so a request never waits for the mail server, and logs only a message's `Kind`. The
+core sends no mail, so it neither reads the `MAIL_*` settings nor runs the queue. A project's first feature
+that sends mail wires it:
 
 1. Add `Mail mailer.Config` to `app.Config` and compose `mailer.LoadConfig` into `app.LoadConfig`, so its
    problems are reported with the others.
@@ -397,10 +446,25 @@ where a failure of Redis counts as a miss.
 
 ## External APIs
 
-*Pattern.* The use case declares what it needs as a port, in its own words (`Payments.Charge`), and
-`gateway/<provider>/` implements it over the provider's API.
+*Package in core, not wired.* The use case declares what it needs as a port, in its own words
+(`Payments.Charge`), and `gateway/<provider>/` implements it over the provider's API with a client of
+`internal/platform/httpclient`. Each attempt has a timeout and a span, and each call one log record.
 
-- Every call has a timeout. Only idempotent calls are retried, with backoff.
+- The module's `config.go` reads the client's settings under a prefix of its own, and `module.go` builds the
+  client:
+
+  ```go
+  call, err := httpclient.LoadConfig(source, "PAYMENT_CALL_") // PAYMENT_CALL_TIMEOUT, _RETRIES and _BACKOFF
+
+  client := httpclient.New(config.Call, deps.Log,
+  	deps.Telemetry.TracerProvider, deps.Telemetry.MeterProvider, deps.Telemetry.Propagator)
+  ```
+
+- **Retries are the caller's choice.** `client.Do(request, true)` sends the request again, with backoff, after
+  a network error, a timeout or a 502, 503 or 504. Pass `true` only for a call that has the same effect when
+  it is made twice: a `GET`, or a `POST` with the provider's idempotency key.
+- **Secrets go in a header, the body or the query**, which stay out of the spans, the log records and the
+  errors. The path does not.
 - The gateway turns the provider's errors into the module's own, as the Postgres gateway does with driver
   errors.
 - The base URL and the credentials are module settings.
@@ -408,9 +472,7 @@ where a failure of Redis counts as a miss.
 
 The [advanced example](../README.md#examples) calls a payment provider this way:
 [gateway/fakepay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/payment/gateway/fakepay/provider.go)
-in the `payment` module, over the platform package
-[httpclient](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/httpclient/client.go),
-which adds the deadline, the retries, the spans and the log record of each call.
+in the `payment` module, with the payment's ID as the idempotency key.
 
 ## Logs of a request
 

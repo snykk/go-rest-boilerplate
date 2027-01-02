@@ -135,18 +135,20 @@ others.
 
 The core's `article` stays as the store's news pages: anyone reads them, only staff write them.
 
-**Platform packages**, in this line's `internal/platform/`:
+**Platform packages** that this line adds to `internal/platform/`:
 
 | Package | What it does |
 |---|---|
 | `redis` | One client for every package below, traced and measured, with a readiness check |
 | `outbox`, `inbox` | Events written in the transaction of the change they announce and published by a relay; an event delivered twice applied once |
 | `stream` | Redis Streams consumer groups: an event is acknowledged once its handler succeeds, and one that keeps failing goes to a dead letter stream, from which `make replay-dead` brings it back |
-| `lease`, `cron` | A lease in Postgres that one replica takes with `Acquire`, which also renews it, and gives up with `Release`; jobs that each run on the replica that holds their lease |
 | `ratelimit` | Limits per client address and per account, shared by the replicas; requests pass while Redis is down |
 | `idempotency` | The first answer replayed to a request sent again with its `Idempotency-Key`; 503 while Redis is down, rather than running it unprotected |
 | `cache` | JSON kept in Redis for a while; a failure counts as a miss |
-| `httpclient` | Outgoing calls with a deadline, retries with backoff, a span per attempt and one log record per call |
+
+The line also wires three packages that the core has and leaves unwired: `cron` and `lease` for the scheduled
+jobs of six modules, each run on the one replica that holds its lease in the table `leases`, and `httpclient`
+for the calls of `payment` to its provider.
 
 **Binaries:** `cmd/fakepay`, the payment provider's stand-in; `cmd/streams`, which replays dead letters; and
 `cmd/seed`, the development data.
@@ -413,9 +415,9 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | 1 | `feat(redis): add a shared Redis client and start it with the app` | `internal/platform/redis` and `internal/app/app.go`: one more resource opened, checked and closed |
 | 2 | `feat(outbox): store events with their change and apply them once` | `internal/platform/outbox` and `inbox`: the two halves of at-least-once delivery |
 | 3 | `feat(stream): carry events over Redis Streams with dead letters` | `internal/platform/stream/consumer.go`: when an event is acknowledged, claimed or given up; `cmd/streams` |
-| 4 | `feat(cron): run each job on the replica that holds its lease` | `internal/platform/lease`, then `cron` |
+| 4 | `feat(cron): run each job on the replica that holds its lease` | `internal/platform/lease`, then `cron`; both are in the core since `v0.8.0` |
 | 5 | `feat(idempotency): limit requests and replay repeated ones` | `internal/platform/ratelimit` and `idempotency`: what each does while Redis is down |
-| 6 | `feat(httpclient): add a JSON cache and an outgoing HTTP client` | `internal/platform/cache` and `httpclient` |
+| 6 | `feat(httpclient): add a JSON cache and an outgoing HTTP client` | `internal/platform/cache` and `httpclient`, which is in the core since `v0.8.0` |
 | 7 | `feat(account): add accounts, copied from the standard example's identity` | `internal/modules/account` |
 | 8 | `feat(account): add shipping addresses` | `account/usecase` and `gateway/postgres`: a second aggregate in a module |
 | 9 | `feat(article): keep the news pages' writes for staff` | `internal/app/routes.go`: a role on a module that knows none |
@@ -766,8 +768,8 @@ internal/modules/*          account, catalog, inventory, voucher, cart, order, p
 internal/fakepay            what cmd/fakepay runs; nothing else may import it
 internal/platform/*         config, logger, errstack, telemetry, buildinfo, requestid, id, random, clock,
                             validate, database, migrate, httpserver, auth (and auth/jwt), password, mailer,
-                            events, lifecycle; and, in this line, redis, outbox, inbox, stream, lease, cron,
-                            ratelimit, idempotency, cache, httpclient
+                            events, lifecycle, lease, cron, httpclient; and, in this line, redis, outbox, inbox,
+                            stream, ratelimit, idempotency, cache
 internal/archtest           the import rules as a test
 internal/testenv            Postgres and Redis for integration tests
 migrations/                 SQL migrations, embedded into the migrate binary
@@ -846,6 +848,7 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | go-rest-boilerplate error origins release | Where a failed transaction or event handler broke, in its log record (`database.InTransaction`); the examples hub on `standard-blog/v0.5.0` |
 | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | go-rest-boilerplate security scans release | A vulnerable dependency upgraded, security scans of release branches and example lines, invalid fields named by their path; the examples hub on both lines at `v0.6.0` |
 | [`v0.7.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.7.0) | go-rest-boilerplate CORS headers release | Headers an API adds to the CORS policy, so a page on another origin can use its idempotency keys; the examples hub on `standard-blog/v0.6.1` and `advanced-ecommerce/v0.6.3` |
+| [`v0.8.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.8.0) | go-rest-boilerplate background jobs and HTTP client release | Scheduled jobs that run on one replica, under leases in Postgres, and an HTTP client for external APIs, both from the advanced example |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.
