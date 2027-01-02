@@ -326,6 +326,7 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | go-rest-boilerplate error origins release | Where a failed transaction or event handler broke, in its log record (`database.InTransaction`); the examples hub on `standard-blog/v0.5.0` |
 | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | go-rest-boilerplate security scans release | A vulnerable dependency upgraded, security scans of release branches and example lines, invalid fields named by their path; the examples hub on both lines at `v0.6.0` |
 | [`v0.7.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.7.0) | go-rest-boilerplate CORS headers release | Headers an API adds to the CORS policy, so a page on another origin can use its idempotency keys; the examples hub on `standard-blog/v0.6.1` and `advanced-ecommerce/v0.6.3` |
+| [`v0.8.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.8.0) | go-rest-boilerplate background jobs and HTTP client release | Scheduled jobs that run on one replica, under leases in Postgres, and an HTTP client for external APIs, both from the advanced example |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.
