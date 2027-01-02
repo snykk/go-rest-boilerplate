@@ -25,6 +25,9 @@ Changes on `examples/advanced-ecommerce` that are not in a release yet.
 - **Built on master v0.7.0**: the line merges master's v0.7.0, whose changes [CHANGELOG.md](CHANGELOG.md)
   lists: options that add headers to the CORS policy, and an Examples section that shows both lines as they
   are now.
+- **The store's CORS headers, added to the core's policy**: `internal/app/handler.go` gives `httpserver.CORS`
+  the headers that a page on another origin needs to check out and pay, and the line's copy of the whole
+  policy is gone. Such a page may send and read what it could before.
 
 ## [advanced-ecommerce/v0.6.3] - 2027-01-01
 
