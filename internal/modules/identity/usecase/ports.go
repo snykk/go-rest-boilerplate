@@ -69,6 +69,10 @@ type SessionRepository interface {
 	// running at the same time either finishes first, and the session it stored is revoked too, or starts
 	// after and finds its token revoked. No session that was live before the call is live after it.
 	RevokeAll(ctx context.Context, userID string, now time.Time) error
+	// RemoveExpired removes at most limit sessions that expired before the given time, oldest expiry first, and
+	// returns how many it removed. It may pass over a session that another call is changing. A removed session's
+	// token is unknown from then on.
+	RemoveExpired(ctx context.Context, before time.Time, limit int) (int, error)
 }
 
 // UnitOfWork runs writes that succeed or fail together.

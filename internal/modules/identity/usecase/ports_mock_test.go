@@ -208,6 +208,21 @@ func (mr *MockSessionRepositoryMockRecorder) Create(ctx, session any) *gomock.Ca
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Create", reflect.TypeOf((*MockSessionRepository)(nil).Create), ctx, session)
 }
 
+// RemoveExpired mocks base method.
+func (m *MockSessionRepository) RemoveExpired(ctx context.Context, before time.Time, limit int) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RemoveExpired", ctx, before, limit)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RemoveExpired indicates an expected call of RemoveExpired.
+func (mr *MockSessionRepositoryMockRecorder) RemoveExpired(ctx, before, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveExpired", reflect.TypeOf((*MockSessionRepository)(nil).RemoveExpired), ctx, before, limit)
+}
+
 // Revoke mocks base method.
 func (m *MockSessionRepository) Revoke(ctx context.Context, tokenHash string, now time.Time) error {
 	m.ctrl.T.Helper()

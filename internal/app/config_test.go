@@ -12,8 +12,8 @@ import (
 // jwtSecret is a JWT secret of the 32 bytes the identity module requires at least.
 const jwtSecret = "0123456789abcdef0123456789abcdef"
 
-// LoadConfig reads the platform's settings, the mailer's and every module's from one source, and reports the
-// problems of all of them in one error, the development JWT secret in production among them: the value
+// LoadConfig reads the platform's settings, the leases', the mailer's and every module's from one source, and reports
+// the problems of all of them in one error, the development JWT secret in production among them: the value
 // .env.example publishes, whatever that file says.
 func TestLoadConfig(t *testing.T) {
 	tCases := []struct {
@@ -22,9 +22,10 @@ func TestLoadConfig(t *testing.T) {
 		wantProblems []string // the keys the error must name; none means no error
 	}{
 		{
-			name: "valid settings give the platform's, the mailer's and the modules' configuration",
+			name: "valid settings give the platform's, the packages' and the modules' configuration",
 			env: map[string]string{
 				"DATABASE_URL":          "postgres://x",
+				"LEASE_TTL":             "1m",
 				"MAIL_SMTP_ADDR":        "mail:25",
 				"ARTICLE_MAX_PAGE_SIZE": "50",
 				"IDENTITY_JWT_SECRET":   jwtSecret,
@@ -33,14 +34,16 @@ func TestLoadConfig(t *testing.T) {
 			},
 		},
 		{
-			name: "problems of the platform, the mailer and the modules are reported together",
+			name: "problems of the platform, the packages and the modules are reported together",
 			env: map[string]string{
 				"ARTICLE_MAX_PAGE_SIZE": "0",
+				"LEASE_TTL":             "0s",
 				"MAIL_FROM":             "nobody",
 				"COMMENT_MAX_PAGE_SIZE": "0",
 			},
 			wantProblems: []string{
 				"DATABASE_URL",
+				"LEASE_TTL",
 				"MAIL_FROM",
 				"ARTICLE_MAX_PAGE_SIZE",
 				"IDENTITY_JWT_SECRET",
@@ -85,10 +88,11 @@ func TestLoadConfig(t *testing.T) {
 			}
 			if got.Platform.Database.URL.Reveal() != "postgres://x" || got.Mail.Addr != "mail:25" ||
 				got.Article.MaxPageSize != 50 || got.Identity.AccessTTL != 5*time.Minute ||
-				got.Comment.MaxPageSize != 30 {
-				t.Errorf("LoadConfig = URL %q, mail %q, max pages %d and %d, access TTL %v; want %q, %q, 50 and 30, 5m",
+				got.Comment.MaxPageSize != 30 || got.Lease.TTL != time.Minute {
+				t.Errorf("LoadConfig = URL %q, mail %q, max pages %d and %d, access TTL %v, lease TTL %v; "+
+					"want %q, %q, 50 and 30, 5m, 1m",
 					got.Platform.Database.URL.Reveal(), got.Mail.Addr, got.Article.MaxPageSize, got.Comment.MaxPageSize,
-					got.Identity.AccessTTL, "postgres://x", "mail:25")
+					got.Identity.AccessTTL, got.Lease.TTL, "postgres://x", "mail:25")
 			}
 		})
 	}

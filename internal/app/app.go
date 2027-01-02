@@ -133,6 +133,12 @@ func (a *App) MailQueue() lifecycle.ComponentFunc {
 	return a.mailQueue.Run
 }
 
+// Cron returns the component that runs the modules' scheduled jobs, as Service.Cron describes it. Run closes the
+// database only after the components have stopped or run out of time, so it can release its leases.
+func (a *App) Cron() lifecycle.ComponentFunc {
+	return a.service.Cron()
+}
+
 // Run runs the components with lifecycle.Run. Once ctx ends they get cfg.Platform.HTTP.ShutdownTimeout and one
 // second more to stop, so the HTTP server can report requests that outlive its own timeout. Run then closes the
 // resources in reverse order within cfg.Platform.HTTP.ShutdownTimeout, and returns the components' error joined

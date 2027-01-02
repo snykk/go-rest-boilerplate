@@ -79,7 +79,7 @@ func rotate(
 // revokeIfReused revokes at now the family of the session with the token hash when that session is not
 // revoked and was spent grace or more before now: its token came back after its successor was handed out, so
 // someone who should not hold it may have it. It then returns the session's user and reused true; otherwise
-// it changes nothing and returns no user, also when the session has been deleted since.
+// it changes nothing and returns no user, also when RemoveExpired has removed the session since.
 func revokeIfReused(
 	ctx context.Context, transaction pgx.Tx, tokenHash string, now time.Time, grace time.Duration,
 ) (userID string, reused bool, err error) {

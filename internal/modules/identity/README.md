@@ -135,7 +135,8 @@ The verifier accepts an access token up to 10 seconds past its expiry, for clock
 | `created_at`, `updated_at` | `timestamptz` | |
 
 `sessions`: one row per refresh token: `id`, `user_id` (cascades from `users`), `family`, `token_hash` (unique,
-SHA-256), `expires_at`, `spent_at`, `revoked_at`, `created_at`; indexes on `user_id` and `family`.
+SHA-256), `expires_at`, `spent_at`, `revoked_at`, `created_at`; indexes on `user_id`, `family` and
+`expires_at`.
 
 `email_verifications` and `password_resets`: at most one secret per user: `user_id` (primary key, cascades
 from `users`), `hash` (SHA-256; unique for reset tokens, not for six-digit codes), `expires_at`, `attempts`,
@@ -143,22 +144,14 @@ from `users`), `hash` (SHA-256; unique for reset tokens, not for six-digit codes
 
 The foreign keys stay inside the module.
 
-Nothing deletes old rows. Every refresh adds a `sessions` row, and spent, revoked and expired ones stay, as do
-expired codes and reset tokens until a new one replaces them, so these tables grow with use. An operator can
-run this cleanup; it keeps every session of a family that still has a live token, so a spent token presented
-again still revokes its family, and keeps a secret a day past its expiry, so the cooldown still counts from it:
+Every refresh adds a `sessions` row, so the module removes old ones itself: the job `identity.session-cleanup`
+deletes each session 7 days after it expired, every hour, in batches of 1,000 and at most 100,000 in a run. A
+larger backlog, such as that of a service that ran for long without the job, takes several runs. A spent token
+that comes back before its session is removed still revokes its family; one that comes back later is refused
+as an unknown token and revokes nothing. It had been of no use since it expired.
 
-```sql
-DELETE FROM sessions s
- WHERE s.expires_at < now()
-   AND NOT EXISTS (SELECT 1 FROM sessions f
-                    WHERE f.family = s.family AND f.revoked_at IS NULL AND f.expires_at > now());
-DELETE FROM email_verifications WHERE expires_at < now() - interval '1 day';
-DELETE FROM password_resets WHERE expires_at < now() - interval '1 day';
-```
-
-To run it on a schedule, make it a job of the module, as
-[Background work](../../../docs/extending.md#background-work) shows.
+`email_verifications` and `password_resets` need no job: a user has at most one row in each, which the next
+code or token replaces.
 
 ## Ports
 
@@ -186,6 +179,7 @@ so they keep exported fields; their rules sit in the use cases, the store's cond
 - `api.go`: `(*Module).API()` returns `API`, whose `User(ctx, id)` looks a user up. A consumer wraps it in its
   own `gateway/identity/`.
 - `(*Module).Provision(ctx, input)`: a verified account with roles, for seed data; no route reaches it.
+- `(*Module).Jobs()`: the module's scheduled jobs, which `internal/app` runs.
 - `(*Module).RedactKeys()`: the keys of the module's request bodies whose values are secrets though no secret
   word names them (`code`).
 
@@ -199,6 +193,7 @@ No other module. The application gives it the mail queue and the name of the ser
 2. `usecase/ports.go`, `user.go` (`UserUsecase`, `UserView`, `TokenPair`, `Settings`), then `register.go`,
    `login.go` and `refresh.go`.
 3. `gateway/postgres/`: `user_repo.go`, `session_repo.go`, then `session_rotate.go`; `gateway/mail/`.
-4. `transport/rest/`: `routes.go`, `handler.go`, then one endpoint, such as `login.go`, and `errors.go`.
+4. `transport/rest/`: `routes.go`, `handler.go`, then one endpoint, such as `login.go`, and `errors.go`;
+   `transport/cron/`: the scheduled job.
 5. `contract/contract.go` and `api.go`: what other modules see.
 6. `config.go`, then `module.go`.
