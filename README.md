@@ -101,7 +101,7 @@ only, a REST API.
 > here, and the payment provider is a fake.
 
 **The infrastructure is an example too.** Pick the simplest design that keeps your events from being lost;
-these two are choices made here for what they teach, not what every monolith needs:
+these three are choices made here for what they teach, not what every monolith needs:
 
 - **Redis Streams** carries the events between modules because it shows a broker behind adapters, one that
   could be swapped when modules become services. In a real monolith, each module reading an outbox straight
@@ -111,6 +111,8 @@ these two are choices made here for what they teach, not what every monolith nee
   dual-write problem). A simpler monolith that lets one transaction span its modules, with no broker, needs no
   outbox for reactions inside the database. An effect outside it, such as an email or a call to a payment
   provider, still needs a durable record first: an outbox, or a plain table of jobs.
+- **The inbox** is needed here because the relay and the stream can deliver an event twice. Where a reaction
+  runs in the same transaction as its change, or doing it twice changes nothing, no inbox is needed.
 
 ### What it adds to `master`
 
@@ -434,7 +436,7 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | 24 | `feat(payment): give the money of a payment back at the provider` | `payment/usecase/refund_payment.go` and `fail_refund.go`: an effect outside the database, made once |
 | 25 | `feat(order): give back a payment that comes after the cancellation` | `order/usecase/mark_paid.go` and `internal/app/refunds_integration_test.go`: compensation, and a provider that is down |
 | 26 | `feat(cart): remove carts nobody touched for a month` | `cart/gateway/postgres/cart_remove_stale.go`: a cleanup that waits for nobody |
-| 27 | `fix(app): let browsers on other origins send idempotency keys` | `internal/app/cors.go`: a policy of the line's own, and the test that holds it to the core's |
+| 27 | `fix(app): let browsers on other origins send idempotency keys` | `internal/app/cors_integration_test.go`: what a store's page on another origin has to send and read |
 | 28 | `build: put the streams tool in the image` | `deployment/Dockerfile`: an operator's tool where the operator is |
 | 29 | `feat(order): ship and deliver paid orders` | `order/domain/order.go` and `order/usecase/ship_order.go`: states that only move forward, and who may move them |
 | 30 | `feat(notification): email shipped and delivered orders` | `notification/transport/event/order_shipped.go`: one more reaction, with nothing changed where the event comes from |
@@ -446,6 +448,7 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | 36 | `fix(notification): record a sent email even after its deadline` | `recording` in `notification/usecase/notification.go`: what must still happen after an effect that cannot be taken back |
 | 37 | `feat(inventory): announce products that are available again` | `inventory/usecase/announce.go` and `gateway/postgres/stock_set_on_hand.go`: a change told from what the locked row held before |
 | 38 | `feat(notification): email customers when a product is back in stock` | `notification/usecase/send_stock_alerts.go`: many effects of one event, each tried on its own |
+| 39 | `refactor(app): add the store's headers to the core's CORS policy` | `internal/app/handler.go`: the core's policy with three headers more, in place of the copy that step 27 made |
 
 ### Releases of this example
 
@@ -455,6 +458,7 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | [`advanced-ecommerce/v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.1) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | Master's security scans release on the line: a weekly vulnerability scan, and invalid fields named by their path |
 | [`advanced-ecommerce/v0.6.2`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.2) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | The failure paths of a payment: one whose webhook never comes is settled all the same, and one that comes after its order was cancelled is refunded; old carts are removed, and a browser on another origin can check out |
 | [`advanced-ecommerce/v0.6.3`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.6.3) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | The operations of the store: staff ship and deliver orders and read a sales report, a paid order can be cancelled and is refunded, buyers review what they received, and customers hear when a product is back in stock |
+| [`advanced-ecommerce/v0.7.0`](https://github.com/snykk/go-rest-boilerplate/tree/advanced-ecommerce/v0.7.0) | [`v0.7.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.7.0) | Master's CORS headers release on the line: the store adds its headers to the core's CORS policy and drops its own copy; when a monolith needs no inbox |
 
 Each release is a tag `advanced-ecommerce/vX.Y.Z` on `examples/advanced-ecommerce`, built on a release of
 `master`; [CHANGELOG.advanced-ecommerce.md](CHANGELOG.advanced-ecommerce.md) records what each one changed.
@@ -792,8 +796,8 @@ step with `master`.
 
 | Line | Built on | Modules | What it shows | Start |
 |---|---|---|---|---|
-| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
-| [`examples/advanced-ecommerce`](https://github.com/snykk/go-rest-boilerplate/tree/examples/advanced-ecommerce) | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | `article`, `account`, `catalog`, `inventory`, `voucher`, `cart`, `order`, `payment`, `notification` | An online store's backend, from the cart to an order paid by webhook: steps across modules without a shared transaction, an outbox and Redis Streams, scheduled jobs under a lease, a cache, rate limits, idempotency keys and a fake payment provider | `git clone --branch examples/advanced-ecommerce https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/standard-blog`](https://github.com/snykk/go-rest-boilerplate/tree/examples/standard-blog) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | `article`, `identity`, `comment` | Sign-in with JWT and roles, modules calling each other through their APIs, an in-process event, email through Mailpit, seed data, and request logs where each module records its unexpected errors with their stack and `identity` declares its own secret keys | `git clone --branch examples/standard-blog https://github.com/snykk/go-rest-boilerplate.git` |
+| [`examples/advanced-ecommerce`](https://github.com/snykk/go-rest-boilerplate/tree/examples/advanced-ecommerce) | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | `article`, `account`, `catalog`, `inventory`, `voucher`, `cart`, `order`, `payment`, `report`, `review`, `notification` | An online store's backend, from the cart to an order paid by webhook and delivered, or cancelled and refunded: steps across modules without a shared transaction, an outbox and Redis Streams, scheduled jobs under a lease, a cache, rate limits, idempotency keys, a fake payment provider, and a sales report built from events alone | `git clone --branch examples/advanced-ecommerce https://github.com/snykk/go-rest-boilerplate.git` |
 
 **Learning path.** Start on `master`, then go on to `examples/standard-blog`, then to `examples/advanced-ecommerce`:
 
@@ -801,11 +805,11 @@ step with `master`.
    [card of the `article` module](internal/modules/article/README.md) for one module from its domain to its
    endpoints, and [docs/extending.md](docs/extending.md) for where each capability plugs in.
 2. On each line, read the section of its README named after it,
-   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#examples-standard-blog) and
-   [Examples: advanced-ecommerce](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#examples-advanced-ecommerce),
+   [Examples: standard-blog](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/README.md#examples-standard-blog) and
+   [Examples: advanced-ecommerce](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/README.md#examples-advanced-ecommerce),
    for what the line adds and how to run it. The section's learning path, of
-   [the standard line](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.0/README.md#learning-path) and of
-   [the advanced one](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.0/README.md#learning-path),
+   [the standard line](https://github.com/snykk/go-rest-boilerplate/blob/standard-blog/v0.6.1/README.md#learning-path) and of
+   [the advanced one](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/README.md#learning-path),
    then walks the line's commits in order, one step per commit.
 
 ## Testing
@@ -841,6 +845,7 @@ running the packages one at a time (`make test-integration` does).
 | [`v0.5.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.5.0) | go-rest-boilerplate request logging release | Request data, caller and the origin of errors in each request's record, with levels that decide what is written |
 | [`v0.6.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.0) | go-rest-boilerplate error origins release | Where a failed transaction or event handler broke, in its log record (`database.InTransaction`); the examples hub on `standard-blog/v0.5.0` |
 | [`v0.6.1`](https://github.com/snykk/go-rest-boilerplate/tree/v0.6.1) | go-rest-boilerplate security scans release | A vulnerable dependency upgraded, security scans of release branches and example lines, invalid fields named by their path; the examples hub on both lines at `v0.6.0` |
+| [`v0.7.0`](https://github.com/snykk/go-rest-boilerplate/tree/v0.7.0) | go-rest-boilerplate CORS headers release | Headers an API adds to the CORS policy, so a page on another origin can use its idempotency keys; the examples hub on `standard-blog/v0.6.1` and `advanced-ecommerce/v0.6.3` |
 
 `git checkout v0.2.0` shows an earlier structure in full. [CHANGELOG.md](CHANGELOG.md) records what each
 release changed, and [RELEASING.md](RELEASING.md) describes how a change becomes a release.

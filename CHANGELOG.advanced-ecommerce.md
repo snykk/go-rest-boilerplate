@@ -20,6 +20,26 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+## [advanced-ecommerce/v0.7.0] - 2027-01-02
+
+The fifth release of the advanced example builds it on master v0.7.0: the headers that a store's page on another
+origin needs are now added to the core's CORS policy, in place of a copy of it. The store answers as before, and
+an upgrade has nothing to run or to change. The README also says when a monolith needs no inbox.
+
+### Changed
+
+- **Built on master v0.7.0**: the line merges master's v0.7.0, whose changes [CHANGELOG.md](CHANGELOG.md)
+  lists: options that add headers to the CORS policy, and an Examples section that shows both lines as they
+  are now.
+  ([90aba6e](https://github.com/snykk/go-rest-boilerplate/commit/90aba6e6f910b9925eb9844220bb0c27afb26610))
+- **The store's CORS headers, added to the core's policy**: `internal/app/handler.go` gives `httpserver.CORS`
+  the headers that a page on another origin needs to check out and pay, and the line's copy of the whole
+  policy is gone. Such a page may send and read what it could before.
+  ([a949c19](https://github.com/snykk/go-rest-boilerplate/commit/a949c1971862ec4045bbc3908b708f84a48b7196))
+- **The inbox is named as a choice of this example**: the README says why the line has one, beside Redis
+  Streams and the outbox, and when a monolith needs none.
+  ([37f065c](https://github.com/snykk/go-rest-boilerplate/commit/37f065ca54baaa3e9febf8f3f9927fe307b02616))
+
 ## [advanced-ecommerce/v0.6.3] - 2027-01-01
 
 The fourth release of the advanced example, still on master v0.6.1, brings the work after the payment. Staff ship
@@ -217,6 +237,7 @@ webhook never comes, and shipping are for later releases of the line.
   `ReverseProxy`. `golang.org/x/crypto` follows to v0.60.0.
   ([3a1d14a](https://github.com/snykk/go-rest-boilerplate/commit/3a1d14a37ec97109899acc43914f7ec0e44e2872))
 
+[advanced-ecommerce/v0.7.0]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.3...advanced-ecommerce/v0.7.0
 [advanced-ecommerce/v0.6.3]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.2...advanced-ecommerce/v0.6.3
 [advanced-ecommerce/v0.6.2]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.1...advanced-ecommerce/v0.6.2
 [advanced-ecommerce/v0.6.1]: https://github.com/snykk/go-rest-boilerplate/compare/advanced-ecommerce/v0.6.0...advanced-ecommerce/v0.6.1

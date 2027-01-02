@@ -32,7 +32,8 @@ type Deps struct {
 // request ID, access log, recover, security header, CORS and body limit middleware, in that order. The access
 // record redacts, besides the keys of LOG_REDACT_KEYS, the request-body keys the modules declare as secret:
 // the account module's code. The health probes, /health and /ready, get no span and no metrics, and are
-// logged at DEBUG.
+// logged at DEBUG. A page on another origin that CORS allows may also send Idempotency-Key, which a checkout and
+// a payment require, and read Retry-After and Idempotency-Replayed.
 func newHandler(config Config, deps Deps, featureModules modules) http.Handler {
 	router := httpserver.NewRouter()
 	routes(router, config, deps, featureModules)
@@ -48,7 +49,10 @@ func newHandler(config Config, deps Deps, featureModules modules) http.Handler {
 		}, probes...),
 		httpserver.Recover(deps.Log),
 		httpserver.SecurityHeaders(config.Platform.Production()),
-		corsPolicy(config.Platform.HTTP.CORSAllowedOrigins),
+		httpserver.CORS(config.Platform.HTTP.CORSAllowedOrigins,
+			httpserver.WithAllowedHeaders("Idempotency-Key"),
+			httpserver.WithExposedHeaders("Retry-After", "Idempotency-Replayed"),
+		),
 		httpserver.BodyLimit(config.Platform.HTTP.BodyLimitBytes),
 	)
 }
