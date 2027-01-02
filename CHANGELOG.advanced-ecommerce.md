@@ -20,6 +20,11 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Changed
+
+- **The inbox is named as a choice of this example**: the README says why the line has one, beside Redis
+  Streams and the outbox, and when a monolith needs none.
+
 ## [advanced-ecommerce/v0.6.3] - 2027-01-01
 
 The fourth release of the advanced example, still on master v0.6.1, brings the work after the payment. Staff ship
