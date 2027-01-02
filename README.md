@@ -434,7 +434,7 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | 24 | `feat(payment): give the money of a payment back at the provider` | `payment/usecase/refund_payment.go` and `fail_refund.go`: an effect outside the database, made once |
 | 25 | `feat(order): give back a payment that comes after the cancellation` | `order/usecase/mark_paid.go` and `internal/app/refunds_integration_test.go`: compensation, and a provider that is down |
 | 26 | `feat(cart): remove carts nobody touched for a month` | `cart/gateway/postgres/cart_remove_stale.go`: a cleanup that waits for nobody |
-| 27 | `fix(app): let browsers on other origins send idempotency keys` | `internal/app/cors.go`: a policy of the line's own, and the test that holds it to the core's |
+| 27 | `fix(app): let browsers on other origins send idempotency keys` | `internal/app/cors_integration_test.go`: what a store's page on another origin has to send and read |
 | 28 | `build: put the streams tool in the image` | `deployment/Dockerfile`: an operator's tool where the operator is |
 | 29 | `feat(order): ship and deliver paid orders` | `order/domain/order.go` and `order/usecase/ship_order.go`: states that only move forward, and who may move them |
 | 30 | `feat(notification): email shipped and delivered orders` | `notification/transport/event/order_shipped.go`: one more reaction, with nothing changed where the event comes from |
@@ -446,6 +446,7 @@ origin/master..HEAD` lists them in this order, among commits that record changes
 | 36 | `fix(notification): record a sent email even after its deadline` | `recording` in `notification/usecase/notification.go`: what must still happen after an effect that cannot be taken back |
 | 37 | `feat(inventory): announce products that are available again` | `inventory/usecase/announce.go` and `gateway/postgres/stock_set_on_hand.go`: a change told from what the locked row held before |
 | 38 | `feat(notification): email customers when a product is back in stock` | `notification/usecase/send_stock_alerts.go`: many effects of one event, each tried on its own |
+| 39 | `refactor(app): add the store's headers to the core's CORS policy` | `internal/app/handler.go`: the core's policy with three headers more, in place of the copy that step 27 made |
 
 ### Releases of this example
 
