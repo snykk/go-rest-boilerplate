@@ -23,6 +23,14 @@ Before v1.0.0:
 
 Changes on `master` that are not in a release yet.
 
+### Added
+
+- **An HTTP client for external APIs**: `internal/platform/httpclient`, from the advanced example, sends a
+  service's outgoing calls with a timeout per attempt, retries with backoff for the calls the caller marks
+  idempotent, a client span per request that carries the trace on, and one log record per call. The request's
+  query, headers and bodies, where a provider takes its secrets, stay out of the spans, the log and the
+  errors. `docs/extending.md` shows how a module builds one.
+
 ## [v0.7.0] - 2027-01-01
 
 The tenth release lets an API add its own headers to the CORS policy: a page on another origin can then send
