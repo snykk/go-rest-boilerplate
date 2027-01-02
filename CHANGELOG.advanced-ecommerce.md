@@ -20,6 +20,12 @@ section below as the GitHub Release notes. The changes of `master` are in [CHANG
 
 Changes on `examples/advanced-ecommerce` that are not in a release yet.
 
+### Changed
+
+- **Built on master v0.7.0**: the line merges master's v0.7.0, whose changes [CHANGELOG.md](CHANGELOG.md)
+  lists: options that add headers to the CORS policy, and an Examples section that shows both lines as they
+  are now.
+
 ## [advanced-ecommerce/v0.6.3] - 2027-01-01
 
 The fourth release of the advanced example, still on master v0.6.1, brings the work after the payment. Staff ship
