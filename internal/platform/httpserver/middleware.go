@@ -184,17 +184,49 @@ func SecurityHeaders(production bool) Middleware {
 	}
 }
 
+// CORSOption adds to the headers CORS lets a browser send or read.
+type CORSOption func(headers *corsHeaders)
+
+type corsHeaders struct {
+	allowed []string
+	exposed []string
+}
+
+// WithAllowedHeaders lets a browser also send the named request headers, whatever their case; "*" allows every
+// header.
+func WithAllowedHeaders(names ...string) CORSOption {
+	return func(headers *corsHeaders) {
+		headers.allowed = append(headers.allowed, names...)
+	}
+}
+
+// WithExposedHeaders lets a browser also read the named response headers.
+func WithExposedHeaders(names ...string) CORSOption {
+	return func(headers *corsHeaders) {
+		headers.exposed = append(headers.exposed, names...)
+	}
+}
+
 // CORS answers preflight requests and adds CORS headers for the listed origins; "*" allows every origin.
 // Browsers may send Content-Type, Authorization, X-Request-ID and the W3C trace context headers (traceparent,
-// tracestate and baggage), and may read X-Request-ID and Location. Credentials are never allowed.
-func CORS(origins []string) Middleware {
+// tracestate and baggage), and may read X-Request-ID and Location. options add to these headers and take none
+// away. Credentials are never allowed.
+func CORS(origins []string, options ...CORSOption) Middleware {
+	headers := corsHeaders{
+		allowed: []string{"Content-Type", "Authorization", requestid.Header, "traceparent", "tracestate", "baggage"},
+		exposed: []string{requestid.Header, "Location"},
+	}
+	for _, option := range options {
+		option(&headers)
+	}
+
 	policy := cors.New(cors.Options{
 		AllowedOrigins: origins,
 		AllowedMethods: []string{
 			http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodOptions,
 		},
-		AllowedHeaders: []string{"Content-Type", "Authorization", requestid.Header, "traceparent", "tracestate", "baggage"},
-		ExposedHeaders: []string{requestid.Header, "Location"},
+		AllowedHeaders: headers.allowed,
+		ExposedHeaders: headers.exposed,
 		MaxAge:         600,
 	})
 	return policy.Handler
