@@ -209,8 +209,8 @@ func (a *App) OutboxRelay() lifecycle.ComponentFunc {
 
 *Package in core, not wired.* `internal/platform/cron` runs each job every interval on the one replica that
 holds the job's lease, a row that `internal/platform/lease` keeps in Postgres. A run has a span, a request ID,
-a timeout and panic recovery, and is counted in the metric `cron_runs_total`. No module has a job yet, so the
-application has no table `leases` and does not read `LEASE_TTL`. The first job wires them:
+a timeout and panic recovery, and is counted in the metric `cron_runs_total`. The core has no job, so it has
+no table `leases` and does not read `LEASE_TTL`. A project's first job wires them:
 
 1. Create the table with `make migrate-create name=platform_create_leases`, with the layout in the comment of
    package `lease`.
@@ -231,8 +231,8 @@ application has no table `leases` and does not read `LEASE_TTL`. The first job w
    }
    ```
 
-4. Run the jobs in `internal/app`. `NewHandler` builds the modules; build them in `app.open` instead and hand
-   them to it, so the runner gets their jobs:
+4. Run the jobs in `internal/app`. In the core, `NewHandler` builds the modules; build them in `app.open`
+   instead and hand them to it, so the runner gets their jobs:
 
    ```go
    holder, err := lease.NewHolder()
@@ -269,9 +269,9 @@ that gives an event up to a dead letter stream when it keeps failing, and jobs, 
 
 *Package in core, not wired.* `internal/platform/mailer` sends plain-text email, with an optional HTML version,
 over SMTP with STARTTLS and PLAIN when configured, and holds the SMTP password as a `config.Secret`. Its `Queue`
-sends in the background, so a request never waits for the mail server, and logs only a message's `Kind`. No
-module sends mail yet, so the application neither reads the `MAIL_*` settings nor runs the queue. The first
-feature that sends mail wires it:
+sends in the background, so a request never waits for the mail server, and logs only a message's `Kind`. The
+core sends no mail, so it neither reads the `MAIL_*` settings nor runs the queue. A project's first feature
+that sends mail wires it:
 
 1. Add `Mail mailer.Config` to `app.Config` and compose `mailer.LoadConfig` into `app.LoadConfig`, so its
    problems are reported with the others.
