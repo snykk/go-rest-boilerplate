@@ -47,7 +47,7 @@ func newModules(config Config, deps Deps) (modules, error) {
 	}, nil
 }
 
-// NewIdentity builds the identity module as NewHandler builds the one it serves: on deps' pool, logger and mail
+// NewIdentity builds the identity module as NewService builds the one it serves: on deps' pool, logger and mail
 // queue, with config's service name and identity settings. It returns the error of identity.New, such as for
 // JWT settings or a bcrypt cost the module refuses.
 func NewIdentity(config Config, deps Deps) (*identity.Module, error) {

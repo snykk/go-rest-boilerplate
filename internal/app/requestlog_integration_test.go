@@ -72,11 +72,11 @@ func decodeRecords[R any](t *testing.T, logs, msg string) []R {
 	return records
 }
 
-// NewHandler writes one log record, the access record, for a request whose store fails: at ERROR, with the
+// NewService writes one log record, the access record, for a request whose store fails: at ERROR, with the
 // problem's code, the signed-in user's ID when there is one, the request's query and body with the values of
 // secret keys and of the LOG_REDACT_KEYS names redacted, the error, and an error_stack that runs from the gateway
 // that met the error up through the use case that called it. No module writes a failure record of its own.
-func TestNewHandlerRequestLog(t *testing.T) {
+func TestNewServiceRequestLog(t *testing.T) {
 	tCases := []struct {
 		name string
 		// prepare signs in the request's caller and stores what the request needs. It returns the caller's user
@@ -144,7 +144,7 @@ func TestNewHandlerRequestLog(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			f.config.Platform.Log.RedactKeys = []string{"title"}
-			f.handler = newHandler(t, f.config, f.deps)
+			f.handler = newService(t, f.config, f.deps).Handler()
 			userID, token, body := tc.prepare(t, f)
 			wantBody := tc.wantBody
 			if wantBody == "" {
@@ -203,9 +203,9 @@ func TestNewHandlerRequestLog(t *testing.T) {
 	}
 }
 
-// NewHandler serves an article's deletion during which the comment module's ArticleDeleted handler fails: the
+// NewService serves an article's deletion during which the comment module's ArticleDeleted handler fails: the
 // bus logs the failure with its stack and the deleting request's request_id, and the request still answers 204.
-func TestNewHandlerEventHandlerRecord(t *testing.T) {
+func TestNewServiceEventHandlerRecord(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "editor@example.com", "editor-password", contract.RoleReader, contract.RoleEditor)
 	editor := f.signIn(t, "editor@example.com", "editor-password").access

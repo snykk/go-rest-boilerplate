@@ -43,7 +43,7 @@ var (
 	tokenPattern = regexp.MustCompile(`(?m)^[A-Za-z0-9_-]{43}$`)
 )
 
-// fixture is the application's handler on a database of its own, built as the server builds it except that its
+// fixture is the application on a database of its own, built as the server builds it except that its
 // mail is recorded, with the logs and the log level for the test to read. Its identity module provisions the
 // accounts no endpoint creates.
 type fixture struct {
@@ -53,6 +53,7 @@ type fixture struct {
 	level    *slog.LevelVar
 	mail     *mailer.Recorder
 	identity *identity.Module
+	service  *app.Service
 	handler  http.Handler
 }
 
@@ -96,18 +97,19 @@ func newFixture(t *testing.T) *fixture {
 		Telemetry: providers,
 		Mail:      f.mail,
 	}
-	f.handler = newHandler(t, config, f.deps)
+	f.service = newService(t, config, f.deps)
+	f.handler = f.service.Handler()
 	f.identity = newIdentity(t, config, f.deps)
 	return f
 }
 
-func newHandler(t *testing.T, config app.Config, deps app.Deps) http.Handler {
+func newService(t *testing.T, config app.Config, deps app.Deps) *app.Service {
 	t.Helper()
-	handler, err := app.NewHandler(config, deps)
+	service, err := app.NewService(config, deps)
 	if err != nil {
-		t.Fatalf("NewHandler = %v", err)
+		t.Fatalf("NewService = %v", err)
 	}
-	return handler
+	return service
 }
 
 func newIdentity(t *testing.T, config app.Config, deps app.Deps) *identity.Module {
@@ -250,14 +252,14 @@ func wantProblem(t *testing.T, recorder *httptest.ResponseRecorder, status int, 
 	}
 }
 
-// NewHandler serves the application end to end on a real database: the article lifecycle for an editor, with
+// NewService serves the application end to end on a real database: the article lifecycle for an editor, with
 // changes refused to anyone else; the identity flows from registration to sign-out, concurrent refreshes and the
 // reuse of a spent refresh token, password resets and lockouts, with no password, verification code or token
 // reaching the logs; comments on published articles, which a reader cannot delete for another and an editor
 // can, and which go when their article is deleted; request IDs that follow the caller's trace; readiness; a
 // Swagger UI that can load its scripts; and an operator endpoint for the log level that exists only with an
 // admin token and requires it.
-func TestNewHandler(t *testing.T) {
+func TestNewService(t *testing.T) {
 	f := newFixture(t)
 	f.provision(t, "editor@example.com", "editor-password", contract.RoleReader, contract.RoleEditor)
 	editor := f.signIn(t, "editor@example.com", "editor-password").access
@@ -479,7 +481,7 @@ func refreshRotation(t *testing.T, f *fixture) {
 
 	config := f.config
 	config.Identity.RefreshReuseGrace = time.Millisecond
-	shortGrace := newHandler(t, config, f.deps)
+	shortGrace := newService(t, config, f.deps).Handler()
 	time.Sleep(10 * config.Identity.RefreshReuseGrace)
 	wantProblem(t, send(shortGrace, "POST", "/v1/auth/refresh", refreshBody(signedIn.refresh), nil), 401,
 		"invalid_token", "the first token again after the grace")
@@ -862,7 +864,7 @@ func platformRoutes(t *testing.T, f *fixture) {
 
 	config := f.config
 	config.Platform.Admin = platformconfig.Admin{}
-	withoutAdmin := newHandler(t, config, f.deps)
+	withoutAdmin := newService(t, config, f.deps).Handler()
 	wantStatus(t, send(withoutAdmin, "GET", "/admin/log-level", "", nil), 404,
 		"log level without an admin token configured")
 }
