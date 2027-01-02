@@ -101,7 +101,7 @@ only, a REST API.
 > here, and the payment provider is a fake.
 
 **The infrastructure is an example too.** Pick the simplest design that keeps your events from being lost;
-these two are choices made here for what they teach, not what every monolith needs:
+these three are choices made here for what they teach, not what every monolith needs:
 
 - **Redis Streams** carries the events between modules because it shows a broker behind adapters, one that
   could be swapped when modules become services. In a real monolith, each module reading an outbox straight
@@ -111,6 +111,8 @@ these two are choices made here for what they teach, not what every monolith nee
   dual-write problem). A simpler monolith that lets one transaction span its modules, with no broker, needs no
   outbox for reactions inside the database. An effect outside it, such as an email or a call to a payment
   provider, still needs a durable record first: an outbox, or a plain table of jobs.
+- **The inbox** is needed here because the relay and the stream can deliver an event twice. Where a reaction
+  runs in the same transaction as its change, or doing it twice changes nothing, no inbox is needed.
 
 ### What it adds to `master`
 
