@@ -10,7 +10,7 @@ marked *in core* are built and tested; the others are patterns to follow when a 
 | [Writes that succeed or fail together](#units-of-work) | a `UnitOfWork` port, repositories on `database.Querier` | in core |
 | [A module's own settings](#module-settings) | `<module>/config.go`, `internal/app/config.go` | in core |
 | [Authentication and roles](#authentication) | an `auth.Authenticator`, route groups in `internal/app/routes.go` | seam in core |
-| [Background work](#background-work): consumers, the outbox relay, scheduled jobs, tickers | components of `cmd/server`, `<module>/transport/event/`, `<module>/transport/cron/` | pattern |
+| [Background work](#background-work): consumers, the outbox relay, scheduled jobs, tickers | components of `cmd/server`, `<module>/transport/event/`, `<module>/transport/cron/`; `internal/platform/cron` for scheduled jobs | pattern; scheduled jobs a package in core, not wired |
 | [Email](#email) | `internal/platform/mailer`, a component of `cmd/server`, `<module>/gateway/mail/` | package in core, not wired |
 | [Events between modules](#events-and-the-outbox) | `<module>/contract/`, `internal/platform/events`; an outbox table and a relay for what must not be lost | in-process bus in core; outbox a pattern |
 | [Cross-cutting concerns for every transport](#cross-cutting-concerns-at-the-use-case-boundary) | a decorator in the module root | pattern |
@@ -205,15 +205,64 @@ func (a *App) OutboxRelay() lifecycle.ComponentFunc {
   setting such as `SERVER_ROLES=api` and `SERVER_ROLES=events,cron`: the same image then runs as two
   deployments, each starting only its components. Until then, one deployment is simpler.
 
-The [advanced example](../README.md#examples) runs the first three kinds: the
+### Scheduled jobs
+
+*Package in core, not wired.* `internal/platform/cron` runs each job every interval on the one replica that
+holds the job's lease, a row that `internal/platform/lease` keeps in Postgres. A run has a span, a request ID,
+a timeout and panic recovery, and is counted in the metric `cron_runs_total`. No module has a job yet, so the
+application has no table `leases` and does not read `LEASE_TTL`. The first job wires them:
+
+1. Create the table with `make migrate-create name=platform_create_leases`, with the layout in the comment of
+   package `lease`.
+2. Add `Lease lease.Config` to `app.Config` and compose `lease.LoadConfig` into `app.LoadConfig`. Add
+   `LEASE_TTL` to `.env.example` and the configuration table in `README.md`.
+3. Write the job in the module's `transport/cron/`, over an interface of the use case it calls, and return it
+   from a method `Jobs` of the module:
+
+   ```go
+   // RemoveExpired returns the job identity.cleanup: every hour it removes what has expired.
+   func RemoveExpired(useCases UseCases) cron.Job {
+   	return cron.Job{
+   		Name:    "identity.cleanup",
+   		Every:   time.Hour,
+   		Timeout: 30 * time.Second,
+   		Run:     useCases.RemoveExpired,
+   	}
+   }
+   ```
+
+4. Run the jobs in `internal/app`. `NewHandler` builds the modules; build them in `app.open` instead and hand
+   them to it, so the runner gets their jobs:
+
+   ```go
+   holder, err := lease.NewHolder()
+   if err != nil {
+   	return err
+   }
+   a.cron = cron.NewRunner(lease.New(pool, holder, a.cfg.Lease.TTL), a.log,
+   	providers.TracerProvider, providers.MeterProvider, featureModules.identity.Jobs()...)
+
+   // Cron returns the component that runs the scheduled jobs, and gives up their leases when it stops.
+   func (a *App) Cron() lifecycle.ComponentFunc { return a.cron.Run }
+   ```
+
+   `cmd/server` runs it with the rest: `application.Run(ctx, application.HTTPServer(), application.Cron())`.
+   `Run` closes the database only after the components have stopped, so the leases are given up in time.
+
+Two limits to design a job around:
+
+- **A lease is advisory.** A replica that stalls for longer than `LEASE_TTL` may still finish a run while
+  another one starts its own, so a job is idempotent and its writes are conditional, as
+  `DELETE … WHERE expires_at < now()` is.
+- **The interval counts from the start of each replica**, not from the job's last run. A job that runs every
+  24 hours never runs in a service that is deployed every day. Keep the interval to an hour or less; for work
+  due once a day, let the use case check whether the day's work is done.
+
+The [advanced example](../README.md#examples) runs the first three kinds of the table: the
 [relay](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/outbox/relay.go)
 of its outbox, a
 [consumer of a Redis stream](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/stream/consumer.go)
-that gives an event up to a dead letter stream when it keeps failing, and
-[jobs](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/cron/cron.go)
-that each run on the replica holding their
-[lease](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/platform/lease/lease.go),
-such as the one that
+that gives an event up to a dead letter stream when it keeps failing, and jobs, such as the one that
 [cancels the orders nobody paid](https://github.com/snykk/go-rest-boilerplate/blob/advanced-ecommerce/v0.6.3/internal/modules/order/transport/cron/expire_orders.go).
 
 ## Email
